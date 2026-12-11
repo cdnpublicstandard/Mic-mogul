@@ -1,0 +1,181 @@
+import { useMemo, useState } from 'react'
+import { useGame } from '../../store/game'
+import { Button, Card, Delta, Empty, Field, Modal, Pill, cx, fmt, inputCls, money } from '../components/kit'
+import { GUEST_ARCHETYPES } from '../../engine/content/guests'
+import { guestById, themeName } from '../../engine/systems/util'
+import { mutualConnections } from '../../engine/systems/booking'
+import type { BookingResult, Guest, GameState } from '../../engine/types'
+import { legendDisplay } from '../../engine/licensing'
+
+const ARCH_LABEL: Record<string, string> = Object.fromEntries(GUEST_ARCHETYPES.map((a) => [a.id, a.label]))
+
+export function leanLabel(v: number): string {
+  return v < -0.45 ? 'strongly left' : v < -0.15 ? 'left-leaning' : v > 0.45 ? 'strongly right' : v > 0.15 ? 'right-leaning' : 'centrist'
+}
+function knownLevel(g: GameState, guest: Guest): number {
+  const r = g.relationships[guest.id]
+  return (g.researchBank[guest.id] ?? 0) + (r ? Math.max(0, r.trust) : 0) + guest.timesOnPlayerShow * 40
+}
+
+export function Guests() {
+  const { game, selectedGuestId, selectGuest } = useGame()
+  const g = game!
+  const [q, setQ] = useState('')
+  const [cat, setCat] = useState('')
+  const [sort, setSort] = useState<'fame' | 'name' | 'relationship' | 'expertise'>('fame')
+  const [onlyKnown, setOnlyKnown] = useState(false)
+  const [maxFame, setMaxFame] = useState(100)
+  const legend = legendDisplay(g.config.realPersonContent)
+  const list = useMemo(() => {
+    const needle = q.trim().toLowerCase()
+    return g.guests
+      .filter((x) => x.id !== g.endgame.legendGuestId)
+      .filter((x) => !cat || x.category === cat)
+      .filter((x) => x.fame <= maxFame)
+      .filter((x) => !onlyKnown || (g.relationships[x.id]?.trust ?? 0) > 0)
+      .filter((x) => !needle || x.name.toLowerCase().includes(needle) || x.title.toLowerCase().includes(needle) || x.interests.some((t) => themeName(t).toLowerCase().includes(needle)))
+      .sort((a, b) => sort === 'name' ? a.name.localeCompare(b.name) : sort === 'relationship' ? (g.relationships[b.id]?.trust ?? 0) - (g.relationships[a.id]?.trust ?? 0) : sort === 'expertise' ? b.expertise - a.expertise : b.fame - a.fame)
+  }, [g, q, cat, sort, onlyKnown, maxFame])
+  const [page, setPage] = useState(0)
+  const per = 40
+  const selected = selectedGuestId ? guestById(g, selectedGuestId) : null
+  return (
+    <div className="space-y-4">
+      <h1 className="text-2xl font-bold">Guest directory <span className="text-base font-normal text-muted">({g.guests.length - 1} fictional people)</span></h1>
+      <Card>
+        <div className="grid gap-2 sm:grid-cols-5">
+          <Field label="Search"><input className={inputCls} placeholder="Name, title or topic" value={q} onChange={(e) => { setQ(e.target.value); setPage(0) }} /></Field>
+          <Field label="Category"><select className={inputCls} value={cat} onChange={(e) => { setCat(e.target.value); setPage(0) }}><option value="">All</option>{GUEST_ARCHETYPES.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}</select></Field>
+          <Field label="Sort by"><select className={inputCls} value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}><option value="fame">Fame</option><option value="name">Name</option><option value="relationship">Relationship</option><option value="expertise">Expertise</option></select></Field>
+          <Field label={`Max fame: ${maxFame}`}><input type="range" min={5} max={100} value={maxFame} onChange={(e) => { setMaxFame(Number(e.target.value)); setPage(0) }} /></Field>
+          <label className="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" checked={onlyKnown} onChange={(e) => setOnlyKnown(e.target.checked)} /> People I know</label>
+        </div>
+      </Card>
+      <p className="text-xs text-muted">{legend.name} is not in the directory: approach them through the objective screen once you have earned it.</p>
+      <div className="grid gap-4 xl:grid-cols-[1fr_420px]">
+        <Card title={`${list.length} results`}>
+          {list.length === 0 ? <Empty>No guests match. Try widening the filters.</Empty> : (
+            <>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead><tr className="text-left text-xs text-muted"><th className="py-1">Name</th><th>Role</th><th className="text-right">Fame</th><th className="text-right">Relationship</th><th></th></tr></thead>
+                  <tbody>
+                    {list.slice(page * per, page * per + per).map((x) => {
+                      const r = g.relationships[x.id]
+                      const booked = g.bookings.some((b) => b.guestId === x.id && b.status === 'scheduled')
+                      return (
+                        <tr key={x.id} className={cx('border-t border-line', selectedGuestId === x.id && 'bg-panel2')}>
+                          <td className="py-1.5"><button className="text-left font-medium hover:text-accent" onClick={() => selectGuest(x.id)}>{x.name}</button>{x.timesOnPlayerShow > 0 && <span className="ml-1 text-xs text-good">★{x.timesOnPlayerShow}</span>}</td>
+                          <td className="text-muted">{x.title}</td>
+                          <td className="text-right tabular-nums">{x.fame}</td>
+                          <td className="text-right tabular-nums">{r ? <Delta v={Math.round(r.trust)} /> : <span className="text-muted">—</span>}</td>
+                          <td className="text-right">{booked ? <Pill tone="good">booked</Pill> : <Button size="sm" onClick={() => selectGuest(x.id)}>View</Button>}</td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <div className="mt-3 flex items-center justify-between text-sm">
+                <Button size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</Button>
+                <span className="text-muted">Page {page + 1} of {Math.max(1, Math.ceil(list.length / per))}</span>
+                <Button size="sm" disabled={(page + 1) * per >= list.length} onClick={() => setPage(page + 1)}>Next</Button>
+              </div>
+            </>
+          )}
+        </Card>
+        <div>{selected ? <GuestProfile guest={selected} /> : <Card><Empty>Select a guest to see their profile and invite them.</Empty></Card>}</div>
+      </div>
+    </div>
+  )
+}
+
+export function GuestProfile({ guest }: { guest: Guest }) {
+  const { game, selectGuest } = useGame()
+  const g = game!
+  const r = g.relationships[guest.id]
+  const known = knownLevel(g, guest)
+  const mutual = mutualConnections(g, guest)
+  const [inviting, setInviting] = useState(false)
+  return (
+    <Card title={ARCH_LABEL[guest.category]}>
+      <h2 className="text-xl font-bold">{guest.name}</h2>
+      <p className="text-sm text-muted">{guest.title}</p>
+      <p className="mt-2 text-sm">{guest.bio}</p>
+      <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs">
+        <div className="rounded bg-panel2 p-2"><div className="text-muted">Fame</div><div className="text-base font-semibold">{guest.fame}</div></div>
+        <div className="rounded bg-panel2 p-2"><div className="text-muted">Expertise</div><div className="text-base font-semibold">{known > 20 ? guest.expertise : '?'}</div></div>
+        <div className="rounded bg-panel2 p-2"><div className="text-muted">Charisma</div><div className="text-base font-semibold">{known > 20 ? guest.charisma : '?'}</div></div>
+        <div className="rounded bg-panel2 p-2"><div className="text-muted">Controversy</div><div className="text-base font-semibold">{guest.controversy > 60 ? 'High' : guest.controversy > 35 ? 'Some' : 'Low'}</div></div>
+        <div className="rounded bg-panel2 p-2"><div className="text-muted">Public lean</div><div className="font-semibold">{leanLabel(guest.politics.economic * 0.5 + guest.politics.social * 0.5)}</div></div>
+        <div className="rounded bg-panel2 p-2"><div className="text-muted">Usual fee</div><div className="font-semibold">{guest.appearanceCost ? money(guest.appearanceCost) : 'None'}</div></div>
+      </div>
+      <div className="mt-3 text-sm"><span className="text-muted">Talks about:</span> {guest.interests.map((t) => <Pill key={t}>{themeName(t)}</Pill>)}</div>
+      {known > 40 && guest.sensitiveTopics.length > 0 && <div className="mt-1 text-sm"><span className="text-muted">Avoids:</span> {guest.sensitiveTopics.map((t) => <Pill key={t} tone="bad">{themeName(t)}</Pill>)}</div>}
+      {known > 60 && <div className="mt-1 text-xs text-muted">Your research suggests they {guest.debateAppetite > 0.6 ? 'enjoy a sparring match' : guest.prefersFriendly > 0.6 ? 'prefer a warm, friendly conversation' : 'like a balanced conversation'}.</div>}
+      {guest.agentId && <p className="mt-1 text-xs text-muted">Represented by an agent.</p>}
+      <h3 className="mb-1 mt-4 text-sm font-semibold">Your relationship</h3>
+      {r ? (
+        <div className="text-sm">
+          <div className="flex gap-3"><span>Trust <Delta v={Math.round(r.trust)} /></span><span>Respect <Delta v={Math.round(r.respect)} /></span><span>Friendship <Delta v={Math.round(r.friendship)} /></span></div>
+          <ul className="mt-1 max-h-28 overflow-auto text-xs text-muted">{[...r.memories].reverse().map((m, i) => <li key={i}>wk {m.week % 52 + 1}: {m.text}</li>)}</ul>
+        </div>
+      ) : <p className="text-sm text-muted">You have never interacted.</p>}
+      {mutual.length > 0 && <p className="mt-2 text-sm">Mutual connections: {mutual.map((m) => <button key={m.id} className="mr-1 underline" onClick={() => selectGuest(m.id)}>{m.name}</button>)}</p>}
+      <h3 className="mb-1 mt-3 text-sm font-semibold">Known associates</h3>
+      <div className="flex flex-wrap gap-1 text-xs">{guest.connections.slice(0, 10).map((id) => { const c = guestById(g, id); if (!c) return null; return id === g.endgame.legendGuestId ? <Pill key={id} tone="warn">Knows {legendDisplay(g.config.realPersonContent).name}</Pill> : <button key={id} className="rounded border border-line px-1.5 py-0.5 hover:border-accent" onClick={() => selectGuest(id)}>{c.name}</button> })}</div>
+      <div className="mt-4"><Button variant="primary" onClick={() => setInviting(true)} disabled={g.bookings.some((b) => b.guestId === guest.id && b.status === 'scheduled')}>Invite to the show</Button></div>
+      {inviting && <InviteModal guest={guest} onClose={() => setInviting(false)} />}
+    </Card>
+  )
+}
+
+function InviteModal({ guest, onClose }: { guest: Guest; onClose: () => void }) {
+  const { game, dispatch, toast } = useGame()
+  const g = game!
+  const [themes, setThemes] = useState<string[]>(guest.interests.slice(0, 1))
+  const [fee, setFee] = useState(guest.appearanceCost)
+  const [weeksOut, setWeeksOut] = useState(2)
+  const [result, setResult] = useState<BookingResult | null>(null)
+  const pool = Array.from(new Set([...guest.interests, ...g.player.interests]))
+  const input = { guestId: guest.id, themes, fee, weeksOut }
+  const send = () => {
+    const r = dispatch({ type: 'invite', input })
+    setResult((r.data as BookingResult) ?? null)
+    if (r.ok && (r.data as BookingResult)?.outcome === 'accepted') toast(r.message ?? 'Booked!', 'good')
+  }
+  return (
+    <Modal open onClose={onClose} title={`Invite ${guest.name}`}>
+      {!result ? (
+        <div className="space-y-3">
+          <div>
+            <div className="mb-1 text-xs text-muted">Proposed topics (up to 3)</div>
+            <div className="flex flex-wrap gap-1">{pool.map((t) => { const on = themes.includes(t); return <button key={t} aria-pressed={on} onClick={() => setThemes(on ? themes.filter((x) => x !== t) : [...themes, t].slice(-3))} className={cx('rounded-full border px-2 py-0.5 text-xs', on ? 'border-accent bg-accent text-black' : 'border-line text-muted')}>{themeName(t)}</button> })}</div>
+          </div>
+          <Field label="Appearance fee / honorarium ($)" hint={guest.appearanceCost ? `Their usual fee is ${money(guest.appearanceCost)}.` : 'Most guests appear for free.'}><input className={inputCls} type="number" min={0} max={1_000_000} value={fee} onChange={(e) => setFee(Math.max(0, Math.min(1_000_000, Number(e.target.value) || 0)))} /></Field>
+          <Field label="Preferred recording week"><select className={inputCls} value={weeksOut} onChange={(e) => setWeeksOut(Number(e.target.value))}>{[1, 2, 3, 4, 6, 8].map((w) => <option key={w} value={w}>In {w} week{w > 1 ? 's' : ''}</option>)}</select></Field>
+          {fee > g.finance.cash && <p className="text-sm text-bad">You can’t currently afford that fee.</p>}
+          <p className="text-xs text-muted">Repeatedly inviting the same person, or blasting invitations to everyone, hurts your chances.</p>
+          <div className="flex justify-end gap-2"><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!themes.length || fee > g.finance.cash} onClick={send}>Send invitation</Button></div>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <p className={cx('text-sm font-semibold', result.outcome === 'accepted' ? 'text-good' : result.outcome === 'declined' ? 'text-bad' : 'text-warn')}>{result.message}</p>
+          <div className="rounded-lg bg-panel2 p-3 text-sm">
+            <div className="mb-1 text-xs font-semibold text-muted">Why (visible factors)</div>
+            <ul className="space-y-0.5">
+              {result.factors.filter((f) => f.visible && f.impact !== 0).sort((a, b) => Math.abs(b.impact) - Math.abs(a.impact)).map((f, i) => <li key={i} className="flex justify-between gap-2"><span>{f.label}</span><span className={f.impact > 0 ? 'text-good' : 'text-bad'}>{f.impact > 0 ? '▲' : '▼'}{Math.abs(f.impact) >= 15 ? '▲'.repeat(0) : ''} {Math.abs(f.impact) >= 15 ? 'major' : Math.abs(f.impact) >= 6 ? 'moderate' : 'minor'}</span></li>)}
+              {result.factors.some((f) => !f.visible) && <li className="text-xs text-muted">…plus factors you can’t see (their private preferences and schedule).</li>}
+            </ul>
+          </div>
+          {result.referralGuestId && <p className="text-sm">Referral: <span className="font-semibold">{guestById(g, result.referralGuestId)?.name}</span></p>}
+          <div className="flex justify-end gap-2">
+            {result.outcome === 'counter' && <Button variant="primary" disabled={(result.counterFee ?? 0) > g.finance.cash} onClick={() => { const r = dispatch({ type: 'acceptCounter', input, result }); toast(r.message ?? '', r.ok ? 'good' : 'bad'); onClose() }}>Accept their terms{result.counterFee ? ` (${money(result.counterFee)})` : ''}</Button>}
+            <Button onClick={onClose}>Close</Button>
+          </div>
+          <p className="text-xs text-muted">Booking odds shown qualitatively. Exact numbers stay hidden: you learn people by working with them. ({fmt(g.audience.totalListeners)} listeners right now.)</p>
+        </div>
+      )}
+    </Modal>
+  )
+}

@@ -1,0 +1,265 @@
+import { clamp, type Rng } from '../rng'
+import type { GameState } from '../types'
+import { CATEGORY_BY_ID } from '../content/categories'
+import { ECONOMY, EQUIPMENT_BY_ID, SPONSOR_BY_ID, SPONSORS, STUDIO_LEVELS } from '../content/economy'
+import { BACKGROUND_BY_ID } from '../content/backgrounds'
+import { DIFFICULTY } from '../config'
+import { addRep, addTrait, cancellationRisk, log, overallReputation } from './util'
+
+/** Production quality: best item per equipment kind, capped by studio level, plus skill. */
+export function recomputeProduction(state: GameState): void {
+  const best: Record<string, number> = {}
+  for (const id of state.equipment) {
+    const e = EQUIPMENT_BY_ID[id]
+    if (!e) continue
+    best[e.kind] = Math.max(best[e.kind] ?? 0, e.quality)
+  }
+  const gear = Object.values(best).reduce((s, v) => s + v, 0) // max ~ 200
+  const skill = state.player.skills.technicalProduction
+  const cap = STUDIO_LEVELS[state.studioLevel - 1].qualityCap
+  state.productionQuality = Math.round(clamp(10 + gear * 0.38 + skill * 0.2, 0, cap))
+}
+
+export function equipmentUpkeep(state: GameState): number {
+  return state.equipment.reduce((s, id) => s + (EQUIPMENT_BY_ID[id]?.upkeep ?? 0), 0)
+}
+
+export function buyEquipment(state: GameState, id: string): string | null {
+  const e = EQUIPMENT_BY_ID[id]
+  if (!e) return 'Unknown item.'
+  if (state.equipment.includes(id)) return 'You already own this.'
+  if (e.minStudio > state.studioLevel) return `Requires a ${STUDIO_LEVELS[e.minStudio - 1].name}.`
+  if (state.finance.cash < e.cost) return 'Not enough cash.'
+  state.finance.cash -= e.cost
+  state.finance.totalSpent += e.cost
+  state.equipment.push(id)
+  recomputeProduction(state)
+  log(state, 'money', `Bought ${e.name} for $${e.cost.toLocaleString()}. Production quality now ${state.productionQuality}.`)
+  return null
+}
+
+export function sellEquipment(state: GameState, id: string): string | null {
+  const e = EQUIPMENT_BY_ID[id]
+  if (!e || !state.equipment.includes(id)) return 'You do not own this.'
+  const value = Math.round(e.cost * 0.4)
+  state.equipment = state.equipment.filter((x) => x !== id)
+  state.finance.cash += value
+  recomputeProduction(state)
+  log(state, 'money', `Sold ${e.name} for $${value.toLocaleString()}.`)
+  return null
+}
+
+export function upgradeStudio(state: GameState): string | null {
+  const next = STUDIO_LEVELS[state.studioLevel]
+  if (!next) return 'Already at the top studio level.'
+  if (state.audience.totalListeners < next.minListeners) return `Needs ${next.minListeners.toLocaleString()} listeners to justify.`
+  if (state.finance.cash < next.upgradeCost) return 'Not enough cash.'
+  state.finance.cash -= next.upgradeCost
+  state.finance.totalSpent += next.upgradeCost
+  state.studioLevel = next.level
+  recomputeProduction(state)
+  addRep(state, 'podcastIndustry', 2)
+  log(state, 'milestone', `Moved into a ${next.name}.`)
+  return null
+}
+
+export function creditLimit(state: GameState): number {
+  return Math.round(ECONOMY.baseCreditLimit + overallReputation(state) * ECONOMY.creditLimitPerReputation + state.audience.totalListeners * 0.5 + state.sponsors.reduce((s, c) => s + c.weeklyPay * 4, 0))
+}
+
+export function borrow(state: GameState, amount: number): string | null {
+  const limit = creditLimit(state)
+  const available = Math.max(0, limit - state.finance.debt)
+  if (amount <= 0) return 'Enter an amount.'
+  if (amount > available) return `Lenders will only extend $${available.toLocaleString()} more.`
+  state.finance.debt += amount
+  state.finance.cash += amount
+  log(state, 'money', `Borrowed $${amount.toLocaleString()}.`)
+  return null
+}
+
+export function repay(state: GameState, amount: number): string | null {
+  const a = Math.min(amount, state.finance.debt, Math.max(0, state.finance.cash))
+  if (a <= 0) return 'Nothing to repay (or no cash).'
+  state.finance.debt -= a
+  state.finance.cash -= a
+  log(state, 'money', `Repaid $${a.toLocaleString()} of debt.`)
+  return null
+}
+
+export function findDayJob(state: GameState): string | null {
+  if (state.player.hasDayJob) return 'You already have a day job.'
+  state.player.hasDayJob = true
+  const bg = BACKGROUND_BY_ID[state.player.backgroundId]
+  state.timePlan.dayJob = Math.max(20, bg?.dayJobHours || 30)
+  log(state, 'info', 'You took a day job to steady your finances.')
+  return null
+}
+
+export function quitDayJob(state: GameState): string | null {
+  if (!state.player.hasDayJob) return 'You have no day job.'
+  state.player.hasDayJob = false
+  state.timePlan.dayJob = 0
+  log(state, 'milestone', 'You quit your day job to podcast full-time.')
+  return null
+}
+
+export function dayJobIncome(state: GameState): number {
+  if (!state.player.hasDayJob) return 0
+  const bg = BACKGROUND_BY_ID[state.player.backgroundId]
+  const base = bg?.weeklyDayJobIncome || 700
+  const hours = bg?.dayJobHours || 30
+  return Math.round((base * state.timePlan.dayJob) / Math.max(1, hours))
+}
+
+// ------------------------------------------------------------- Sponsors
+export function generateSponsorOffers(state: GameState, rng: Rng): void {
+  state.sponsorOffers = state.sponsorOffers.filter((o) => o.expiresWeek >= state.week)
+  if (state.sponsorOffers.length >= 4) return
+  const L = state.audience.totalListeners
+  const risk = cancellationRisk(state)
+  const active = new Set(state.sponsors.map((s) => SPONSOR_BY_ID[s.sponsorId]?.exclusivityCategory))
+  const eligible = SPONSORS.filter((s) => s.minListeners <= L && !state.sponsors.some((c) => c.sponsorId === s.id) && !state.sponsorOffers.some((o) => o.sponsorId === s.id) && !active.has(s.exclusivityCategory))
+  if (eligible.length === 0) return
+  const p = 0.15 + state.player.skills.businessManagement / 400 + state.timePlan.business * 0.02 + state.reputation.sponsors / 400
+  if (!rng.chance(p)) return
+  const s = rng.weighted(eligible, (x) => (x.categories.length === 0 || x.categories.includes(state.podcast.categoryId) ? 3 : 1) * (1 - x.brandSafety * risk / 100))
+  // pay scales with audience beyond the minimum (sublinear)
+  const scale = Math.sqrt(Math.max(1, L / Math.max(1, s.minListeners)))
+  const weeklyPay = Math.round(s.weeklyPay * Math.min(scale, 8) * (0.8 + state.reputation.sponsors / 250) * (0.9 + rng.next() * 0.2))
+  state.sponsorOffers.push({ sponsorId: s.id, expiresWeek: state.week + 3, weeklyPay })
+  log(state, 'money', `Sponsorship offer from ${s.name}: $${weeklyPay.toLocaleString()}/week.`)
+}
+
+export function acceptSponsor(state: GameState, sponsorId: string): string | null {
+  const offer = state.sponsorOffers.find((o) => o.sponsorId === sponsorId)
+  const s = SPONSOR_BY_ID[sponsorId]
+  if (!offer || !s) return 'Offer no longer available.'
+  state.sponsorOffers = state.sponsorOffers.filter((o) => o !== offer)
+  state.sponsors.push({ sponsorId, startWeek: state.week, endWeek: state.week + s.durationWeeks, weeklyPay: offer.weeklyPay, readsRequired: 1, readsDone: 0, strikes: 0 })
+  if (s.trustCost > 0) {
+    for (const seg of state.audience.segments) seg.trust = clamp(seg.trust - s.trustCost * (0.5 + seg.controversySensitivity), 0, 100)
+    addTrait(state, 'independence', -s.trustCost * 0.4)
+  }
+  addRep(state, 'sponsors', 2)
+  log(state, 'money', `Signed ${s.name} for ${s.durationWeeks} weeks at $${offer.weeklyPay.toLocaleString()}/week.${s.trustCost > 3 ? ' Some listeners are wary of this sponsor.' : ''}`)
+  return null
+}
+
+export function declineSponsor(state: GameState, sponsorId: string): void {
+  state.sponsorOffers = state.sponsorOffers.filter((o) => o.sponsorId !== sponsorId)
+}
+
+export function dropSponsor(state: GameState, sponsorId: string): void {
+  const c = state.sponsors.find((x) => x.sponsorId === sponsorId)
+  if (!c) return
+  state.sponsors = state.sponsors.filter((x) => x !== c)
+  addRep(state, 'sponsors', -4)
+  addTrait(state, 'commercialReliability', -3)
+  log(state, 'bad', `You ended the ${SPONSOR_BY_ID[sponsorId]?.name} deal early. Other sponsors noticed.`)
+}
+
+// ------------------------------------------------------------- Weekly ledger
+export function weeklyFinance(state: GameState, episodesThisWeek: number, guestFees: number, rng: Rng): void {
+  const f = state.finance
+  const diff = DIFFICULTY[state.config.difficulty]
+  const income: Record<string, number> = {}
+  const expenses: Record<string, number> = {}
+  const L = state.audience.totalListeners
+  const cat = CATEGORY_BY_ID[state.podcast.categoryId]
+  const adMult = state.week < (state.flags.adRateUntil as number) ? (state.flags.adRateMult as number) : 1
+  if (episodesThisWeek > 0 && L >= 300) {
+    const downloads = L * ECONOMY.downloadsPerListenerPerEpisode * episodesThisWeek
+    const qualityFactor = 0.6 + state.productionQuality / 250
+    income.advertising = Math.round((downloads / 1000) * ECONOMY.adRevenuePerThousandDownloads * (cat?.adValue ?? 1) * adMult * qualityFactor)
+  }
+  // sponsors
+  let sponsorIncome = 0
+  for (const c of state.sponsors) {
+    c.readsDone = episodesThisWeek
+    if (episodesThisWeek >= c.readsRequired) sponsorIncome += c.weeklyPay
+    else {
+      c.strikes++
+      if (c.strikes >= 3) log(state, 'bad', `${SPONSOR_BY_ID[c.sponsorId]?.name} is frustrated by missed ad reads.`)
+    }
+  }
+  if (sponsorIncome) income.sponsorships = sponsorIncome
+  // memberships: loyal fans paying a configurable $5/month
+  const members = Math.round(state.audience.segments.reduce((s, seg) => s + seg.loyal * 0.004 * (seg.trust / 100) * (0.5 + seg.incomeLevel), 0))
+  state.audience.payingMembers = members
+  if (members > 0 && state.flags.membershipsEnabled) income.memberships = Math.round(members * 5 / 4.33)
+  const dj = dayJobIncome(state)
+  if (dj) income.dayJob = dj
+
+  expenses.living = f.livingCost
+  const studio = STUDIO_LEVELS[state.studioLevel - 1]
+  if (studio.rent) expenses.rent = Math.round(studio.rent * diff.costs)
+  const upkeep = equipmentUpkeep(state)
+  if (upkeep) expenses.equipment = Math.round(upkeep * diff.costs)
+  if (guestFees) expenses.guestFees = guestFees
+  if (f.marketingBudget) expenses.marketing = f.marketingBudget
+  if (f.debt > 0) expenses.interest = Math.round((f.debt * f.loanRate) / 52)
+  const businessSavings = clamp(state.timePlan.business * 0.01 + state.player.skills.financialManagement / 1000, 0, 0.12)
+  for (const k of Object.keys(expenses)) if (k !== 'interest' && k !== 'guestFees') expenses[k] = Math.round(expenses[k] * (1 - businessSavings))
+  // equipment failure (reliability)
+  for (const id of state.equipment) {
+    const e = EQUIPMENT_BY_ID[id]
+    if (e && e.cost > 0 && rng.chance((1 - e.reliability) * 0.02)) {
+      const repair = Math.round(e.cost * 0.25)
+      expenses.repairs = (expenses.repairs ?? 0) + repair
+      log(state, 'bad', `Your ${e.name} broke. Repairs cost $${repair.toLocaleString()}.`)
+    }
+  }
+  const totalIn = Object.values(income).reduce((s, v) => s + v, 0)
+  const totalOut = Object.values(expenses).reduce((s, v) => s + v, 0)
+  f.cash += totalIn - totalOut
+  f.totalEarned += totalIn
+  f.totalSpent += totalOut
+  f.weeklyLedger.push({ week: state.week, income, expenses })
+  if (f.weeklyLedger.length > ECONOMY.maxLedgerHistory) f.weeklyLedger.shift()
+  // sponsor expiry
+  for (const c of [...state.sponsors]) {
+    if (state.week >= c.endWeek) {
+      state.sponsors = state.sponsors.filter((x) => x !== c)
+      const s = SPONSOR_BY_ID[c.sponsorId]
+      if (c.strikes < 2 && rng.chance(0.5 + state.reputation.sponsors / 200 - cancellationRisk(state) / 200)) {
+        state.sponsorOffers.push({ sponsorId: c.sponsorId, expiresWeek: state.week + 3, weeklyPay: Math.round(c.weeklyPay * 1.1) })
+        log(state, 'money', `${s?.name} wants to renew at a higher rate.`)
+        addTrait(state, 'commercialReliability', 2)
+      } else log(state, 'info', `${s?.name} contract ended.`)
+    }
+  }
+  f.creditLimit = creditLimit(state)
+  // insolvency: auto-borrow, then count insolvent weeks
+  if (f.cash < 0) {
+    const need = -f.cash
+    const avail = Math.max(0, f.creditLimit - f.debt)
+    const take = Math.min(need, avail)
+    if (take > 0) {
+      f.debt += take
+      f.cash += take
+      log(state, 'bad', `Overdraft: automatically borrowed $${Math.round(take).toLocaleString()}.`)
+    }
+  }
+  if (f.cash < 0) f.weeksInsolvent++
+  else f.weeksInsolvent = Math.max(0, f.weeksInsolvent - 1)
+  f.personalWealth = Math.round(f.cash - f.debt + state.equipment.reduce((s, id) => s + (EQUIPMENT_BY_ID[id]?.cost ?? 0) * 0.4, 0))
+}
+
+export function lastLedgerTotals(state: GameState, weeks = 4): { revenue: number; expenses: number; profit: number } {
+  const rows = state.finance.weeklyLedger.slice(-weeks)
+  let revenue = 0
+  let expenses = 0
+  for (const r of rows) {
+    revenue += Object.entries(r.income).filter(([k]) => k !== 'dayJob').reduce((s, [, v]) => s + v, 0)
+    expenses += Object.values(r.expenses).reduce((s, v) => s + v, 0)
+  }
+  return { revenue, expenses, profit: revenue - expenses }
+}
+
+export function companyValuation(state: GameState): number {
+  const { revenue, expenses } = lastLedgerTotals(state, 13)
+  const annualProfit = ((revenue - expenses) / 13) * 52
+  const audienceValue = state.audience.totalListeners * 2.5
+  return Math.max(0, Math.round(audienceValue + Math.max(0, annualProfit) * 4 + state.equipment.reduce((s, id) => s + (EQUIPMENT_BY_ID[id]?.cost ?? 0) * 0.4, 0) - state.finance.debt))
+}

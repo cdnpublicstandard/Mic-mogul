@@ -1,0 +1,2 @@
+# Financial engine
+Weekly ledger: ad revenue (per listener, by quality), sponsors, memberships, day job, minus rent/studio, equipment upkeep, guest fees, marketing, interest. Ledger totals match cash change exactly (tested). Credit limit from income and reputation; auto-borrow when short; 10 insolvent weeks = bankruptcy. 52 equipment items, 7 studio levels, 56 sponsors with category fit and brand-safety rules. Company valuation shown on Finance.

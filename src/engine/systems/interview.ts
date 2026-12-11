@@ -1,0 +1,287 @@
+import { clamp, Rng } from '../rng'
+import type { GameState, Guest, InterviewMetrics, InterviewSession, InterviewTurn, QuestionCategory } from '../types'
+import { THEME_BY_ID } from '../content/themes'
+import { guestById, politicalDistance, rel, themeName } from './util'
+
+/**
+ * Interview engine (deterministic + procedural dialogue). See docs/INTERVIEW_ENGINE.md.
+ * Each turn's effect depends on question category × guest personality × host skills ×
+ * preparation × in-interview trust × repetition. Optional AI dialogue may replace the
+ * *text* only; numbers always come from this module.
+ */
+
+export type InterviewAction =
+  | { kind: 'question'; category: QuestionCategory; text: string }
+  | { kind: 'custom'; text: string }
+  | { kind: 'followup' }
+  | { kind: 'evidence' }
+  | { kind: 'changeTopic'; themeId: string }
+  | { kind: 'letTalk' }
+  | { kind: 'interrupt' }
+  | { kind: 'end' }
+
+export const CATEGORY_LABELS: Record<QuestionCategory, string> = {
+  friendly: 'Friendly', personal: 'Personal', investigative: 'Investigative', challenging: 'Challenging', humorous: 'Humorous',
+  philosophical: 'Philosophical', technical: 'Technical', political: 'Political', controversial: 'Controversial', emotional: 'Emotional',
+  adversarial: 'Adversarial', evidence: 'Evidence-based',
+}
+
+const Q_TEMPLATES: Record<QuestionCategory, string[]> = {
+  friendly: ['What got you into {theme} in the first place?', 'What’s the most fun part of your work on {theme}?', 'Who inspired you early on?'],
+  personal: ['What did you sacrifice to get where you are?', 'When did you nearly give up?', 'How has your family shaped how you think about {theme}?'],
+  investigative: ['Walk me through what really happened behind the scenes with {theme}.', 'Who benefits most from the way {theme} works today?', 'What’s the part of the {theme} story nobody reports?'],
+  challenging: ['Critics say you’re wrong about {theme}. What’s your best answer to them?', 'Isn’t that a convenient position for someone in your shoes?', 'What would change your mind about {theme}?'],
+  humorous: ['What’s the dumbest thing you’ve ever heard about {theme}?', 'Be honest: what’s your most embarrassing on-air moment?', 'If {theme} were a person, would you get a beer with it?'],
+  philosophical: ['What does {theme} tell us about human nature?', 'Is there a moral line in {theme} you wouldn’t cross?', 'What will people a century from now think about {theme}?'],
+  technical: ['Explain the mechanics of {theme} like I’m a smart twelve-year-old.', 'What’s the single most misunderstood technical detail in {theme}?', 'Which number about {theme} should everyone know?'],
+  political: ['Which policy on {theme} do you think is most wrong-headed?', 'Where do you split from your own side on {theme}?', 'Should government stay out of {theme}?'],
+  controversial: ['Say the thing about {theme} you’re not supposed to say.', 'What’s your most unpopular opinion on {theme}?', 'Do you regret anything you’ve said publicly about {theme}?'],
+  emotional: ['What moment in your life still stays with you?', 'What do you hope people say about you when you’re gone?', 'When was the last time {theme} made you cry?'],
+  adversarial: ['Frankly, that sounds like spin. Why should anyone believe you?', 'You’ve been accused of hypocrisy on {theme}. Fair?', 'Aren’t you part of the problem with {theme}?'],
+  evidence: ['What’s the strongest evidence for your view on {theme}?', 'Which study on {theme} do you rely on most, and what are its limits?', 'How would we test that claim about {theme}?'],
+}
+
+const ANSWERS: Record<'good' | 'ok' | 'bad', string[]> = {
+  good: [
+    '{guest} leans in. “Nobody asks me that. Okay, here’s the real story…” and launches into a vivid, surprising answer.',
+    '{guest} laughs, then gets thoughtful, giving a candid, quotable answer that clearly lands with the audience.',
+    '{guest} pauses. “That’s a great question.” The answer that follows is the best moment of the episode so far.',
+    '{guest} lights up and tells a story you’ve never heard before, full of detail.',
+  ],
+  ok: [
+    '{guest} gives a solid, familiar answer — the kind they have given before.',
+    '{guest} answers carefully, hitting their usual talking points.',
+    '{guest} nods along and offers a reasonable but unremarkable take.',
+  ],
+  bad: [
+    '{guest} stiffens. “I’m not sure that’s fair,” they say, and the room cools noticeably.',
+    '{guest} deflects and changes the subject. The energy dips.',
+    '{guest} gives a clipped one-line answer and checks the time.',
+    '{guest} looks irritated and pushes back sharply on the premise.',
+  ],
+}
+
+export function startInterview(state: GameState, bookingId: string): InterviewSession | string {
+  const b = state.bookings.find((x) => x.id === bookingId)
+  if (!b || b.status !== 'scheduled') return 'Booking not found.'
+  if (b.week > state.week) return 'This interview is scheduled for a later week.'
+  const g = guestById(state, b.guestId)
+  if (!g) return 'Guest not found.'
+  const prep = clamp((state.researchBank[g.id] ?? 0) + state.player.skills.research * 0.3, 0, 100)
+  const r = rel(state, g.id)
+  const themes = b.agreedThemes.length ? b.agreedThemes : g.interests.slice(0, 2)
+  const s: InterviewSession = {
+    bookingId,
+    guestId: g.id,
+    themes,
+    prep,
+    round: 0,
+    maxRounds: b.isLegend ? 10 : 7,
+    trust: clamp(45 + r.trust * 0.3 + (state.player.skills.emotionalIntelligence - 30) * 0.2, 5, 95),
+    momentum: 50,
+    currentTheme: themes[0],
+    lastCategory: null,
+    categoryCounts: {},
+    metrics: { guestSatisfaction: 55, engagement: 45, credibility: 45, entertainment: 40, information: 40, viral: 10, controversy: 5, quality: 45 },
+    turns: [],
+    ended: null,
+    isLegend: b.isLegend,
+  }
+  state.activeInterview = s
+  return s
+}
+
+/** Solo episode session (no guest): a shortened sequence of segments. */
+export function startSolo(state: GameState, themes: string[]): InterviewSession {
+  const s: InterviewSession = {
+    bookingId: '',
+    guestId: '',
+    themes,
+    prep: clamp(state.timePlan.research * 4 + state.player.skills.research * 0.4, 0, 100),
+    round: 0,
+    maxRounds: 4,
+    trust: 60,
+    momentum: 50,
+    currentTheme: themes[0],
+    lastCategory: null,
+    categoryCounts: {},
+    metrics: { guestSatisfaction: 0, engagement: 42, credibility: 45, entertainment: 38, information: 40, viral: 6, controversy: 3, quality: 40 },
+    turns: [],
+    ended: null,
+    isLegend: false,
+  }
+  state.activeInterview = s
+  return s
+}
+
+export function suggestedQuestions(state: GameState, session: InterviewSession, seed: number): { category: QuestionCategory; text: string }[] {
+  const rng = new Rng(seed + session.round * 7919)
+  const cats = Object.keys(Q_TEMPLATES) as QuestionCategory[]
+  const picks = rng.shuffle([...cats]).slice(0, 5)
+  const theme = (THEME_BY_ID[session.currentTheme]?.name ?? 'your work').toLowerCase()
+  void state
+  return picks.map((c) => ({ category: c, text: rng.pick(Q_TEMPLATES[c]).replace('{theme}', theme) }))
+}
+
+/** Classify free-text questions so custom questions still run through the deterministic engine. */
+export function classifyQuestion(text: string): { category: QuestionCategory; quality: number } {
+  const t = text.toLowerCase()
+  const rules: [QuestionCategory, RegExp][] = [
+    ['adversarial', /\b(liar|lying|hypocri|spin|fraud|shame|disgrace|why should anyone)\b/],
+    ['evidence', /\b(evidence|study|studies|data|source|prove|proof|research shows|test)\b/],
+    ['controversial', /\b(unpopular|controvers|not supposed to|taboo|cancel|offensive)\b/],
+    ['political', /\b(policy|government|election|vote|party|left|right|conservative|progressive|liberal|politic)\b/],
+    ['emotional', /\b(feel|cry|grief|loss|love|afraid|fear|regret|hurt)\b/],
+    ['humorous', /\b(funny|joke|laugh|dumbest|weirdest|embarrass|ridiculous)\b/],
+    ['philosophical', /\b(meaning|moral|ethic|nature|truth|purpose|why do we|consciousness)\b/],
+    ['technical', /\b(how does|mechanism|explain|technical|detail|number|works)\b/],
+    ['challenging', /\b(critics|wrong|disagree|but isn|convenient|change your mind|counter)\b/],
+    ['investigative', /\b(behind the scenes|really happened|who benefits|cover|hidden|investigat)\b/],
+    ['personal', /\b(childhood|family|sacrifice|grew up|personal|your life|give up)\b/],
+  ]
+  let category: QuestionCategory = 'friendly'
+  for (const [c, re] of rules) if (re.test(t)) { category = c; break }
+  // Quality heuristic: specific, open-ended questions score higher; bounded so text can't be exploited.
+  const words = t.split(/\s+/).filter(Boolean).length
+  const open = /^(what|how|why|walk|tell|describe|explain|when|where|which)/.test(t) ? 8 : 0
+  const quality = clamp(40 + Math.min(words, 25) * 1.2 + open - (words > 45 ? (words - 45) : 0), 20, 80)
+  return { category, quality }
+}
+
+interface Profile { sat: number; eng: number; cred: number; ent: number; info: number; viral: number; contro: number; trust: number }
+
+function categoryEffect(state: GameState, s: InterviewSession, g: Guest | undefined, cat: QuestionCategory | 'followup' | 'evidence' | 'letTalk' | 'interrupt' | 'changeTopic'): Profile {
+  const sk = state.player.skills
+  const p: Profile = { sat: 0, eng: 0, cred: 0, ent: 0, info: 0, viral: 0, contro: 0, trust: 0 }
+  const prep = s.prep / 100
+  const trust = s.trust / 100
+  const debate = g?.debateAppetite ?? 0.5
+  const friendly = g?.prefersFriendly ?? 0.5
+  const expertise = (g?.expertise ?? 50) / 100
+  const charisma = (g?.charisma ?? 50) / 100
+  const theme = THEME_BY_ID[s.currentTheme]
+  const sensitive = g?.sensitiveTopics.includes(s.currentTheme) ?? false
+  const polDist = g ? politicalDistance(g.politics, state.player.outlook) : 0
+  switch (cat) {
+    case 'friendly': p.sat = 6 * friendly + 2; p.eng = 2; p.ent = 2; p.info = 1; p.trust = 6; p.cred = -0.5; break
+    case 'personal': p.sat = trust > 0.5 ? 4 : -4; p.eng = trust > 0.5 ? 7 : 1; p.info = 3; p.ent = 3; p.trust = trust > 0.5 ? 3 : -5; p.viral = trust > 0.6 ? 3 : 0; break
+    case 'investigative': p.info = 4 + prep * 8; p.cred = 2 + prep * 5; p.eng = 3 + prep * 3; p.sat = (debate - 0.5) * 6 - (1 - prep) * 4; p.trust = -2; p.viral = 2 + prep * 3; break
+    case 'challenging': p.cred = 3 + sk.debating / 25; p.eng = 5; p.viral = 4; p.contro = 4; p.sat = (debate - 0.55) * 12; p.trust = debate > 0.6 ? 0 : -6; p.ent = 3; break
+    case 'humorous': p.ent = 3 + sk.humour / 12 + charisma * 3; p.eng = 3 + sk.humour / 25; p.sat = 3 + charisma * 2; p.trust = 4; p.viral = sk.humour / 20; p.info = -1; break
+    case 'philosophical': p.info = 3 + expertise * 4; p.eng = (g?.politics.openness ?? 0) > 0 ? 4 : 1; p.sat = 2 + (g?.politics.openness ?? 0) * 3; p.cred = 2; break
+    case 'technical': p.info = 2 + expertise * 9 * (0.5 + prep / 2); p.eng = expertise > 0.65 ? 1 : -3; p.cred = 3; p.ent = -2; p.sat = expertise > 0.6 ? 4 : -2; break
+    case 'political': p.contro = 6 + (theme?.politicalSensitivity ?? 0.5) * 6; p.eng = 5; p.viral = 4; p.sat = polDist < 0.4 ? 4 : (debate - 0.5) * 10; p.trust = polDist < 0.4 ? 2 : -3; break
+    case 'controversial': p.contro = 12; p.viral = 9; p.eng = 6; p.ent = 4; p.sat = sensitive ? -18 : ((g?.riskTolerance ?? 0.5) - 0.55) * 18; p.trust = sensitive ? -15 : -4; p.cred = -2; break
+    case 'emotional': p.eng = trust > 0.6 ? 9 : -2; p.sat = trust > 0.6 ? 5 : -6; p.viral = trust > 0.6 ? 6 : 0; p.trust = trust > 0.6 ? 4 : -6; p.ent = 2; break
+    case 'adversarial': p.contro = 10; p.viral = 8; p.eng = 6; p.sat = -12 + debate * 10; p.trust = -12 + debate * 6; p.cred = sk.debating > 40 ? 2 : -3; p.ent = 4; break
+    case 'evidence': p.cred = 4 + sk.factChecking / 15; p.info = 4 + expertise * 4; p.sat = expertise > 0.6 ? 3 : -5; p.trust = expertise > 0.6 ? 1 : -4; p.eng = 1; break
+    case 'followup': {
+      const last = s.turns[s.turns.length - 1]
+      const good = last ? (last.deltas.engagement ?? 0) > 2 : false
+      p.info = good ? 5 : 2; p.eng = good ? 5 : 1; p.sat = good ? 3 : 0; p.cred = 2; p.trust = 2; p.viral = good ? 3 : 0
+      const m = sk.listening / 50
+      p.info *= 0.6 + m; p.eng *= 0.6 + m
+      break
+    }
+    case 'letTalk': p.info = 3 + expertise * 3; p.eng = charisma * 8 - 3; p.ent = charisma * 5 - 1; p.sat = 6; p.trust = 6; break
+    case 'interrupt': p.sat = -6; p.trust = -6; p.eng = (g?.interviewAbility ?? 50) < 45 ? 4 : -2; p.ent = 2; p.contro = 1; break
+    case 'changeTopic': p.eng = -1; p.sat = 1; p.info = 1; break
+  }
+  return p
+}
+
+export function takeTurn(state: GameState, action: InterviewAction, rng: Rng): InterviewTurn | null {
+  const s = state.activeInterview
+  if (!s || s.ended) return null
+  const g = s.guestId ? guestById(state, s.guestId) : undefined
+  if (action.kind === 'end') {
+    s.ended = 'endedEarly'
+    s.metrics.guestSatisfaction = clamp(s.metrics.guestSatisfaction - (g ? 10 : 0), 0, 100)
+    finalizeMetrics(state, s)
+    return null
+  }
+  let category: InterviewTurn['category']
+  let question = ''
+  let qualityBonus = 0
+  if (action.kind === 'question') { category = action.category; question = action.text }
+  else if (action.kind === 'custom') {
+    const c = classifyQuestion(action.text)
+    category = c.category
+    question = action.text.slice(0, 280)
+    qualityBonus = (c.quality - 50) / 10
+  } else if (action.kind === 'changeTopic') {
+    category = 'changeTopic'
+    s.currentTheme = action.themeId
+    if (!s.themes.includes(action.themeId)) s.themes.push(action.themeId)
+    question = `Let’s switch gears and talk about ${themeName(action.themeId).toLowerCase()}.`
+  } else if (action.kind === 'followup') { category = 'followup'; question = 'Hold on — go deeper on that.' }
+  else if (action.kind === 'evidence') { category = 'evidence'; question = 'What’s the evidence behind that claim?' }
+  else if (action.kind === 'letTalk') { category = 'letTalk'; question = '(You sit back and let them run with it.)' }
+  else { category = 'interrupt'; question = '(You cut in.) Sorry — let me stop you there.' }
+
+  const p = categoryEffect(state, s, g, category as never)
+  // repetition fatigue: same category three times running is stale
+  const count = (s.categoryCounts[category] ?? 0) + 1
+  s.categoryCounts[category] = count
+  const repeat = s.lastCategory === category ? 0.55 : count > 2 ? 0.75 : 1
+  // host skill multiplier with diminishing returns
+  const skill = 0.65 + (state.player.skills.interviewing / 100) * 0.7
+  // guest interest in current theme
+  const themeFit = g ? (g.interests.includes(s.currentTheme) ? 1.2 : 0.85) : 1
+  const noise = () => rng.normal() * 1.6
+  const k = repeat * skill * themeFit
+  const d: Partial<InterviewMetrics> = {
+    guestSatisfaction: g ? (p.sat >= 0 ? p.sat * k : p.sat / Math.max(0.6, skill)) + noise() : 0,
+    engagement: p.eng * k + qualityBonus + noise(),
+    credibility: p.cred * k + qualityBonus * 0.5 + noise() * 0.5,
+    entertainment: p.ent * k + noise(),
+    information: p.info * k + qualityBonus * 0.5 + noise(),
+    viral: p.viral * k + Math.max(0, noise()),
+    controversy: p.contro,
+  }
+  const m = s.metrics
+  for (const key of Object.keys(d) as (keyof InterviewMetrics)[]) {
+    const v = d[key] ?? 0
+    d[key] = Math.round(v * 10) / 10
+    m[key] = clamp(m[key] + v, 0, 100)
+  }
+  s.trust = clamp(s.trust + p.trust * (g ? 1 : 0) + noise(), 0, 100)
+  s.momentum = clamp(s.momentum + (d.engagement ?? 0) * 1.5, 0, 100)
+  s.lastCategory = category
+  s.round++
+  const total = (d.guestSatisfaction ?? 0) + (d.engagement ?? 0) + (d.information ?? 0) + (d.entertainment ?? 0)
+  const mood: 'good' | 'ok' | 'bad' = total > 9 ? 'good' : total < 0 ? 'bad' : 'ok'
+  const answer = g ? rng.pick(ANSWERS[mood]).replace('{guest}', g.name.split(' ')[0]) : soloLine(mood, rng)
+  const turn: InterviewTurn = { question, category, answer, deltas: d }
+  s.turns.push(turn)
+  if (g && s.trust < 8 && (g.debateAppetite < 0.6 || s.metrics.guestSatisfaction < 15)) {
+    s.ended = 'walkout'
+    turn.answer += ` ${g.name.split(' ')[0]} takes off their headphones. “I think we’re done here.” They walk out.`
+  } else if (s.round >= s.maxRounds) s.ended = 'completed'
+  if (s.ended) finalizeMetrics(state, s)
+  return turn
+}
+
+function soloLine(mood: 'good' | 'ok' | 'bad', rng: Rng): string {
+  const lines = {
+    good: ['You hit your stride — this segment flows beautifully.', 'You land a great riff that you know will clip well.'],
+    ok: ['A solid segment. Nothing special, nothing wrong.', 'You cover the topic competently.'],
+    bad: ['You lose the thread and ramble for a while.', 'The segment falls flat; you’ll want to edit this.'],
+  }
+  return rng.pick(lines[mood])
+}
+
+export function finalizeMetrics(state: GameState, s: InterviewSession): void {
+  const m = s.metrics
+  const prod = state.productionQuality
+  const completion = s.ended === 'completed' ? 1 : s.ended === 'walkout' ? 0.55 : 0.7
+  const guestFactor = s.guestId ? m.guestSatisfaction * 0.15 : 8
+  m.quality = clamp(Math.round((m.engagement * 0.25 + m.information * 0.2 + m.entertainment * 0.17 + m.credibility * 0.13 + guestFactor + prod * 0.1) * completion), 0, 100)
+}
+
+export function interviewOutcomeText(s: InterviewSession): string {
+  if (s.ended === 'walkout') return 'The guest walked out. The episode is usable but tense, and the relationship took a hit.'
+  if (s.ended === 'endedEarly') return 'You ended the interview early.'
+  const q = s.metrics.quality
+  return q >= 75 ? 'An outstanding conversation.' : q >= 60 ? 'A strong episode.' : q >= 45 ? 'A decent episode.' : 'A weak episode.'
+}

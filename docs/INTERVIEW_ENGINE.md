@@ -1,0 +1,2 @@
+# Interview engine
+Rounds; each turn the player asks a question from a category (warm-up, background, expertise, personal, controversy, challenge, humour, follow-up) or types one, which `classifyQuestion` maps to a category. Guest personality and trust decide the response; trust can collapse into a walkout. Research bank items unlock stronger follow-ups. Results: quality, guest satisfaction, clip potential, controversy, slant.

@@ -1,0 +1,245 @@
+/**
+ * Public engine API. The UI never mutates GameState directly: it calls `apply(state, action)`
+ * which clones, runs the deterministic systems, and returns { state, message }.
+ * Batch simulations call the mutable `*Mut` functions directly for speed.
+ */
+import type { GameState, Skill, TimeAllocation } from './types'
+import { HOURS_PER_EPISODE } from './config'
+import { audienceSummary, weeklyAudience } from './systems/audience'
+import { acceptCounter, inviteGuest, weeklyBookings, type InvitationInput } from './systems/booking'
+import { weeklyCompetitors } from './systems/competitors'
+import { discloseHistory, respondToCrisis, weeklyCrises, weeklyHistory, type CrisisResponseId } from './systems/crisis'
+import { checkAchievements } from './systems/achievements'
+import { evaluateLegendEpisode, requestLegendBooking, weeklyEndgame, type LegendTerms } from './systems/endgame'
+import { discardRecording, episodesThisWeek, publishDraft, canRecord, type PublishOptions } from './systems/episodes'
+import { acceptSponsor, borrow, buyEquipment, declineSponsor, dropSponsor, findDayJob, generateSponsorOffers, quitDayJob, repay, sellEquipment, upgradeStudio, weeklyFinance } from './systems/finance'
+import { startInterview, startSolo, takeTurn, type InterviewAction } from './systems/interview'
+import { setPlan, setTrainingFocus, weeklyPersonal } from './systems/personal'
+import { resolveDecision, resolveTip, weeklyDecisions, weeklyWorld } from './systems/world'
+import { careerYear, credibility, fameFromListeners, guestById, log, overallReputation, playerRank, rngOf, saveRng } from './systems/util'
+import { clamp } from './rng'
+import { ECONOMY } from './content/economy'
+import { POLITICAL_AXES, type BookingResult } from './types'
+
+export type Action =
+  | { type: 'setPlan'; plan: TimeAllocation }
+  | { type: 'setTrainingFocus'; skill: Skill }
+  | { type: 'setMarketingBudget'; amount: number }
+  | { type: 'invite'; input: InvitationInput }
+  | { type: 'acceptCounter'; input: InvitationInput; result: BookingResult }
+  | { type: 'startInterview'; bookingId: string }
+  | { type: 'startSolo'; themes: string[] }
+  | { type: 'turn'; action: InterviewAction }
+  | { type: 'publish'; options: PublishOptions }
+  | { type: 'discardRecording' }
+  | { type: 'buyEquipment'; id: string }
+  | { type: 'sellEquipment'; id: string }
+  | { type: 'upgradeStudio' }
+  | { type: 'borrow'; amount: number }
+  | { type: 'repay'; amount: number }
+  | { type: 'acceptSponsor'; sponsorId: string }
+  | { type: 'declineSponsor'; sponsorId: string }
+  | { type: 'dropSponsor'; sponsorId: string }
+  | { type: 'findDayJob' }
+  | { type: 'quitDayJob' }
+  | { type: 'resolveDecision'; decisionId: string; optionId: string }
+  | { type: 'crisisResponse'; crisisId: string; response: CrisisResponseId }
+  | { type: 'disclose'; historyId: string }
+  | { type: 'tip'; choice: 'investigate' | 'publish' | 'pass' }
+  | { type: 'legendRequest'; terms: LegendTerms }
+  | { type: 'changeFormat'; categoryId?: string; format?: GameState['podcast']['format']; interviewStyle?: GameState['podcast']['interviewStyle'] }
+  | { type: 'toggleMemberships' }
+  | { type: 'togglePlatform'; platform: string }
+  | { type: 'advanceWeek' }
+
+export interface ApplyResult {
+  state: GameState
+  message: string | null
+  ok: boolean
+  data?: unknown
+}
+
+export function apply(prev: GameState, action: Action): ApplyResult {
+  const state = structuredClone(prev)
+  const r = applyMut(state, action)
+  return { state, ...r }
+}
+
+/** Mutating variant. Returns a message (error or info) and ok flag. */
+export function applyMut(state: GameState, action: Action): { message: string | null; ok: boolean; data?: unknown } {
+  if (state.status !== 'active' && action.type !== 'publish') return { message: 'This career has ended.', ok: false }
+  const rng = rngOf(state)
+  let message: string | null = null
+  let ok = true
+  let data: unknown
+  const err = (m: string | null) => { if (m) { message = m; ok = false } }
+  switch (action.type) {
+    case 'setPlan': err(setPlan(state, action.plan)); break
+    case 'setTrainingFocus': setTrainingFocus(state, action.skill); break
+    case 'setMarketingBudget': state.finance.marketingBudget = clamp(Math.round(action.amount), 0, 1_000_000); break
+    case 'invite': {
+      if (state.flags.forcedRestWeeks) { err('You are on forced rest this week.'); break }
+      const res = inviteGuest(state, action.input, rng)
+      data = res
+      message = res.message
+      ok = res.outcome === 'accepted' || res.outcome === 'counter'
+      break
+    }
+    case 'acceptCounter': {
+      const g = guestById(state, action.input.guestId)
+      const fee = action.result.counterFee ?? 0
+      if (fee > state.finance.cash) { err('You cannot afford that fee.'); break }
+      err(acceptCounter(state, action.input, action.result))
+      if (ok && g) message = `Booked ${g.name}.`
+      break
+    }
+    case 'startInterview': {
+      const c = canRecord(state)
+      if (c) { err(c); break }
+      const s = startInterview(state, action.bookingId)
+      if (typeof s === 'string') err(s)
+      else {
+        const b = state.bookings.find((x) => x.id === action.bookingId)
+        if (b && b.feePaid > 0) state.flags.weekGuestFees = ((state.flags.weekGuestFees as number) ?? 0) + b.feePaid
+      }
+      break
+    }
+    case 'startSolo': {
+      const c = canRecord(state)
+      if (c) { err(c); break }
+      if (!action.themes.length) { err('Pick at least one theme.'); break }
+      startSolo(state, action.themes.slice(0, 3))
+      break
+    }
+    case 'turn': {
+      const t = takeTurn(state, action.action, rng)
+      data = t
+      break
+    }
+    case 'publish': {
+      const s = state.activeInterview
+      const ended = s?.ended ?? null
+      const ep = publishDraft(state, action.options, rng)
+      if (typeof ep === 'string') err(ep)
+      else {
+        data = ep
+        state.player.energy = clamp(state.player.energy - 8, 0, 100)
+        if (ep.isLegend) evaluateLegendEpisode(state, ep, ended)
+        checkAchievements(state)
+      }
+      break
+    }
+    case 'discardRecording': discardRecording(state); break
+    case 'buyEquipment': err(buyEquipment(state, action.id)); break
+    case 'sellEquipment': err(sellEquipment(state, action.id)); break
+    case 'upgradeStudio': err(upgradeStudio(state)); break
+    case 'borrow': err(borrow(state, action.amount)); if (ok) state.flags.hadDebt = true; break
+    case 'repay': err(repay(state, action.amount)); break
+    case 'acceptSponsor': err(acceptSponsor(state, action.sponsorId)); break
+    case 'declineSponsor': declineSponsor(state, action.sponsorId); break
+    case 'dropSponsor': dropSponsor(state, action.sponsorId); break
+    case 'findDayJob': err(findDayJob(state)); break
+    case 'quitDayJob': err(quitDayJob(state)); break
+    case 'resolveDecision': message = resolveDecision(state, action.decisionId, action.optionId, rng); break
+    case 'crisisResponse': message = respondToCrisis(state, action.crisisId, action.response, rng); break
+    case 'disclose': message = discloseHistory(state, action.historyId); break
+    case 'tip': message = resolveTip(state, action.choice, rng); break
+    case 'legendRequest': {
+      const res = requestLegendBooking(state, action.terms, rng)
+      message = res.message
+      ok = res.ok
+      break
+    }
+    case 'changeFormat': {
+      const p = state.podcast
+      const changed = (action.categoryId && action.categoryId !== p.categoryId) || (action.format && action.format !== p.format)
+      if (action.categoryId) p.categoryId = action.categoryId
+      if (action.format) p.format = action.format
+      if (action.interviewStyle) p.interviewStyle = action.interviewStyle
+      if (changed) {
+        // existing listeners partly leave; new category audiences open up
+        for (const seg of state.audience.segments) { seg.listeners *= 0.85; seg.loyal *= 0.92 }
+        p.formatChangedWeek = state.week
+        log(state, 'info', 'You changed the show’s direction. Some listeners left; new audiences may follow.')
+      }
+      break
+    }
+    case 'toggleMemberships': state.flags.membershipsEnabled = !state.flags.membershipsEnabled; break
+    case 'togglePlatform': {
+      const p = state.podcast.platforms
+      state.podcast.platforms = p.includes(action.platform) ? p.filter((x) => x !== action.platform) : [...p, action.platform]
+      break
+    }
+    case 'advanceWeek': message = advanceWeekMut(state, rng); break
+  }
+  saveRng(state, rng)
+  return { message, ok, data }
+}
+
+/** The weekly simulation tick. Order matters and is documented in SIMULATION_ENGINE.md. */
+function advanceWeekMut(state: GameState, rng: ReturnType<typeof rngOf>): string {
+  if (state.activeInterview && !state.activeInterview.ended) return 'Finish or end the current recording before advancing.'
+  if (state.activeInterview?.ended) discardRecording(state) // unpublished recordings are shelved
+  if (state.player.hasDayJob) state.flags.hadDayJob = true
+  const eps = episodesThisWeek(state)
+  const fees = (state.flags.weekGuestFees as number) ?? 0
+  weeklyAudience(state, eps)
+  weeklyFinance(state, eps, fees, rng)
+  weeklyPersonal(state, eps, rng)
+  weeklyBookings(state, rng)
+  weeklyEndgame(state, rng)
+  weeklyCompetitors(state, rng)
+  weeklyWorld(state, rng)
+  weeklyHistory(state, rng)
+  weeklyCrises(state, rng)
+  weeklyDecisions(state, rng)
+  generateSponsorOffers(state, rng)
+  // fame and influence drift toward targets implied by reach and credibility
+  const fameTarget = fameFromListeners(state.audience.totalListeners)
+  state.fame = clamp(state.fame + (fameTarget - state.fame) * 0.08, 0, 100)
+  state.influence = clamp(Math.round(state.fame * 0.5 + credibility(state) * 0.3 + overallReputation(state) * 0.2) * Math.min(1, state.audience.totalListeners / 50_000 + 0.2), 0, 100)
+  // weekly reputation regression (slow) toward trait-implied values
+  state.reputation.potentialListeners = clamp(state.reputation.potentialListeners + (state.reputation.generalPublic - state.reputation.potentialListeners) * 0.05, 0, 100)
+  state.reputation.employees = clamp(state.reputation.employees + (50 - state.reputation.employees) * 0.02, 0, 100)
+  state.traits.professionalism = clamp(state.traits.professionalism + (eps > 0 ? 0.2 : -0.3), 0, 100)
+  // sanity safeguards
+  for (const a of POLITICAL_AXES) state.publicPolitics[a] = clamp(state.publicPolitics[a], -1, 1)
+  if (!Number.isFinite(state.finance.cash)) state.finance.cash = 0
+  delete state.flags[`invites-${state.week}`]
+  state.flags.weekGuestFees = 0
+  const ledger = state.finance.weeklyLedger[state.finance.weeklyLedger.length - 1]
+  state.stats.push({
+    week: state.week,
+    listeners: state.audience.totalListeners,
+    cash: Math.round(state.finance.cash),
+    rank: playerRank(state),
+    credibility: credibility(state),
+    fame: Math.round(state.fame),
+    revenue: ledger ? Object.values(ledger.income).reduce((s, v) => s + v, 0) : 0,
+    expenses: ledger ? Object.values(ledger.expenses).reduce((s, v) => s + v, 0) : 0,
+  })
+  if (state.stats.length > 1100) state.stats.shift()
+  state.week++
+  checkAchievements(state)
+  checkFailure(state)
+  return `Advanced to week ${state.week + 1}.`
+}
+
+export function checkFailure(state: GameState): void {
+  if (state.status !== 'active') return
+  const f = state.finance
+  if (f.weeksInsolvent >= ECONOMY.bankruptcyWeeksInsolvent) return fail(state, 'Bankruptcy: you could not pay your bills for ten weeks and creditors forced the show to close.')
+  if (state.player.health <= 0) return fail(state, 'Forced retirement: your health collapsed under the strain.')
+  if (state.config.careerLimitYears && careerYear(state) > state.config.careerLimitYears) return fail(state, `Career deadline: ${state.config.careerLimitYears} years passed without the interview.`)
+  const avgRep = overallReputation(state)
+  if (avgRep < 6 && state.week > 26) return fail(state, 'Loss of professional viability: no guest, sponsor or platform will work with you anymore.')
+  if (state.crises.some((c) => c.status === 'escalated') && state.reputation.platforms <= 0) return fail(state, 'Permanent de-platforming: no distributor will carry your show.')
+}
+
+function fail(state: GameState, reason: string): void {
+  state.status = 'lost'
+  state.outcome = reason
+  log(state, 'bad', `CAREER OVER. ${reason}`)
+}
+
+export { HOURS_PER_EPISODE, audienceSummary }

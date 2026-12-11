@@ -1,0 +1,2 @@
+# Audience engine
+20 segments (`content/segments.ts`), each with population, interests, politics, quality sensitivity and platform mix. Per episode each segment gets an appeal score; weekly listeners grow logistically toward segment population and lose to churn, fatigue (same topics) and trust loss. Listeners are always ≥0 and ≤ population (tested). Chart reach only applies inside the top 100; below that rank is a long-tail estimate.

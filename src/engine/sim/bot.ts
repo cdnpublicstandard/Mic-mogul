@@ -1,0 +1,249 @@
+/**
+ * Automated players used for balancing and tests. Bots only use information a human
+ * player can see (public profiles, meters, explanations); they never read hidden prefs.
+ */
+import { Rng, clamp } from '../rng'
+import type { Difficulty, GameState, QuestionCategory, Skill } from '../types'
+import { BACKGROUNDS } from '../content/backgrounds'
+import { EQUIPMENT, STUDIO_LEVELS } from '../content/economy'
+import { SPONSOR_BY_ID } from '../content/economy'
+import { THEMES } from '../content/themes'
+import { applyMut } from '../engine'
+import { newGame, randomPlayerInput } from '../systems/newGame'
+import { suggestedGuests, upcomingBookings } from '../systems/booking'
+import { suggestedQuestions } from '../systems/interview'
+import { legendAccess } from '../systems/endgame'
+import { lastLedgerTotals } from '../systems/finance'
+import { recordingCapacity, episodesThisWeek } from '../systems/episodes'
+import { politicalDistance, playerRank } from '../systems/util'
+import type { CrisisResponseId } from '../systems/crisis'
+
+export type Strategy = 'balanced' | 'grinder' | 'sensational' | 'credible' | 'networker' | 'leftLean' | 'rightLean' | 'idle'
+export const STRATEGIES: Strategy[] = ['balanced', 'grinder', 'sensational', 'credible', 'networker', 'leftLean', 'rightLean']
+
+export interface CareerResult {
+  seed: number
+  strategy: Strategy
+  background: string
+  difficulty: Difficulty
+  status: GameState['status']
+  outcome: string | null
+  weeks: number
+  peakListeners: number
+  finalListeners: number
+  finalCash: number
+  maxDebt: number
+  bestRank: number
+  episodes: number
+  guestEpisodes: number
+  avgQuality: number
+  legendAttempts: number
+  legendBooked: boolean
+  burnouts: number
+  crises: number
+  crisesResolved: number
+  firstEligibleWeek: number | null
+  bankrupt: boolean
+}
+
+export function runCareer(seed: number, strategy: Strategy, difficulty: Difficulty = 'normal', maxWeeks = 1040, backgroundId?: string): { result: CareerResult; state: GameState } {
+  const base = randomPlayerInput(seed)
+  if (backgroundId) base.player.backgroundId = backgroundId
+  if (strategy === 'leftLean') { base.player.outlook.economic = -0.6; base.player.outlook.social = -0.6 }
+  if (strategy === 'rightLean') { base.player.outlook.economic = 0.6; base.player.outlook.social = 0.6 }
+  const state = newGame({ seed, difficulty, player: base.player, podcast: base.podcast })
+  const rng = new Rng(seed ^ 0x777)
+  let maxDebt = 0
+  let bestRank = 9999
+  let firstEligibleWeek: number | null = null
+  while (state.status === 'active' && state.week < maxWeeks) {
+    botWeek(state, strategy, rng)
+    maxDebt = Math.max(maxDebt, state.finance.debt)
+    bestRank = Math.min(bestRank, playerRank(state))
+    if (firstEligibleWeek === null && legendAccess(state).eligible) firstEligibleWeek = state.week
+  }
+  const geps = state.episodes.filter((e) => e.guestId)
+  return {
+    state,
+    result: {
+      seed, strategy, background: state.player.backgroundId, difficulty, status: state.status, outcome: state.outcome, weeks: state.week,
+      peakListeners: state.audience.peakListeners, finalListeners: state.audience.totalListeners, finalCash: Math.round(state.finance.cash), maxDebt,
+      bestRank, episodes: state.episodes.length, guestEpisodes: geps.length,
+      avgQuality: state.episodes.length ? Math.round(state.episodes.reduce((s, e) => s + e.metrics.quality, 0) / state.episodes.length) : 0,
+      legendAttempts: state.endgame.attempts, legendBooked: state.bookings.some((b) => b.isLegend), burnouts: (state.flags.burnouts as number) ?? 0,
+      crises: state.crises.length, crisesResolved: state.crises.filter((c) => c.status === 'resolved').length, firstEligibleWeek,
+      bankrupt: (state.outcome ?? '').startsWith('Bankruptcy'),
+    },
+  }
+}
+
+function plan(state: GameState, strategy: Strategy) {
+  const dj = state.player.hasDayJob ? Math.max(10, state.timePlan.dayJob) : 0
+  const hours = state.config.weeklyHours
+  const tired = state.player.stress > 60 || state.player.burnout > 50 || state.player.energy < 35
+  const p = { dayJob: dj, recording: 10, research: 5, networking: 4, marketing: 4, business: 2, training: 3, family: 6, health: 5, rest: 10 }
+  if (strategy === 'grinder' && !tired) { p.recording = 15; p.marketing = 7; p.rest = 5; p.family = 2; p.health = 2 }
+  if (strategy === 'networker') { p.networking = 9; p.marketing = 3 }
+  if (strategy === 'credible') { p.research = 9; p.training = 5 }
+  if (strategy === 'sensational') { p.marketing = 8; p.research = 2 }
+  if (tired) { p.rest += 6; p.health += 3; p.training = 0; p.business = 0 }
+  // fit in the budget by trimming flexible work then recovery
+  const order: (keyof typeof p)[] = ['business', 'training', 'networking', 'marketing', 'research', 'family', 'health', 'rest', 'recording']
+  let total = Object.values(p).reduce((s, v) => s + v, 0)
+  for (const k of order) {
+    while (total > hours && p[k] > (k === 'recording' ? 5 : k === 'rest' ? 3 : 0)) { p[k]--; total-- }
+  }
+  return p
+}
+
+export function botWeek(state: GameState, strategy: Strategy, rng: Rng): void {
+  if (strategy === 'idle') { applyMut(state, { type: 'advanceWeek' }); return }
+  const r = lastLedgerTotals(state, 4)
+  // quit day job once the show can carry living costs (or we have a buffer)
+  if (state.player.hasDayJob && (r.profit > state.finance.livingCost * 4 * 0.5 || state.finance.cash > 40_000) && state.week > 8) applyMut(state, { type: 'quitDayJob' })
+  if (!state.player.hasDayJob && state.finance.cash < 500 && r.profit < 0) applyMut(state, { type: 'findDayJob' })
+  applyMut(state, { type: 'setPlan', plan: plan(state, strategy) })
+  const weakest = (['interviewing', 'research', 'charisma', 'humour', 'listening', 'networking', 'marketing'] as Skill[]).sort((a, b) => state.player.skills[a] - state.player.skills[b])[0]
+  applyMut(state, { type: 'setTrainingFocus', skill: weakest })
+  if (!state.flags.membershipsEnabled && state.audience.totalListeners > 2_000) applyMut(state, { type: 'toggleMemberships' })
+
+  for (const d of [...state.decisions]) applyMut(state, { type: 'resolveDecision', decisionId: d.id, optionId: rng.pick(d.options).id })
+  for (const c of state.crises.filter((x) => x.status === 'active')) {
+    const seq: CrisisResponseId[] = ['investigate']
+    if (c.truthKnown) seq.push(c.truth === 'verified' ? 'apologize' : c.truth === 'disputed' ? 'dispute' : 'evidence')
+    for (const resp of seq) if (!c.responses.includes(resp) && state.finance.cash > 600) applyMut(state, { type: 'crisisResponse', crisisId: c.id, response: resp })
+  }
+  if (state.flags.pendingTip) applyMut(state, { type: 'tip', choice: strategy === 'sensational' ? 'publish' : state.finance.cash > 1000 ? 'investigate' : 'pass' })
+  for (const o of [...state.sponsorOffers]) {
+    const s = SPONSOR_BY_ID[o.sponsorId]
+    if (!s) continue
+    if (strategy === 'credible' && s.trustCost > 2) applyMut(state, { type: 'declineSponsor', sponsorId: o.sponsorId })
+    else if (s.trustCost <= 6 || strategy === 'sensational') applyMut(state, { type: 'acceptSponsor', sponsorId: o.sponsorId })
+  }
+
+  // invitations
+  const upcoming = upcomingBookings(state)
+  if (upcoming.length < 3) {
+    let cands = suggestedGuests(state, 12)
+    if (strategy === 'leftLean') cands = cands.filter((g) => g.politics.economic < 0.2)
+    if (strategy === 'rightLean') cands = cands.filter((g) => g.politics.economic > -0.2)
+    if (strategy === 'credible') cands.sort((a, b) => b.expertise - a.expertise)
+    if (strategy === 'sensational') cands.sort((a, b) => b.controversy - a.controversy)
+    if (strategy === 'networker' || strategy === 'balanced') cands.sort((a, b) => Number(b.isLegendCircle) - Number(a.isLegendCircle) || (state.relationships[b.id]?.trust ?? 0) - (state.relationships[a.id]?.trust ?? 0))
+    let sent = 0
+    for (const g of cands) {
+      if (sent >= 3) break
+      const rr = state.relationships[g.id]
+      if (rr?.lastInviteWeek != null && state.week - rr.lastInviteWeek < 8) continue
+      sent++
+      const input = { guestId: g.id, themes: g.interests.slice(0, 2), fee: Math.min(g.appearanceCost, Math.max(0, state.finance.cash - 2_000)) }
+      const res = applyMut(state, { type: 'invite', input })
+      const br = res.data as { outcome: string; counterFee?: number } | undefined
+      if (br?.outcome === 'counter' && (br.counterFee ?? 0) < state.finance.cash * 0.25) applyMut(state, { type: 'acceptCounter', input, result: res.data as never })
+    }
+  }
+
+  // record & publish up to capacity
+  let guard = 0
+  while (episodesThisWeek(state) < Math.min(recordingCapacity(state), 2) && state.player.energy > 15 && guard++ < 3) {
+    const due = upcomingBookings(state).find((b) => b.week <= state.week)
+    if (due) {
+      const res = applyMut(state, { type: 'startInterview', bookingId: due.id })
+      if (!res.ok) break
+    } else {
+      const themes = state.player.interests.length ? state.player.interests.slice(0, 2) : [rng.pick(THEMES).id]
+      if (strategy === 'sensational') themes[0] = THEMES.filter((t) => t.controversy > 0.7).map((t) => t.id)[rng.int(0, 5)]
+      const res = applyMut(state, { type: 'startSolo', themes })
+      if (!res.ok) break
+    }
+    conductInterview(state, strategy, rng)
+    applyMut(state, { type: 'publish', options: { title: '', editLevel: strategy === 'grinder' ? 'light' : 'tight', headlineStyle: strategy === 'sensational' ? 'sensational' : 'curious', clips: strategy === 'grinder' || strategy === 'sensational' ? 4 : 2, cutControversy: strategy === 'credible' } })
+  }
+
+  // equipment & studio
+  const kinds = new Set(EQUIPMENT.map((e) => e.kind))
+  for (const k of kinds) {
+    const owned = state.equipment.map((id) => EQUIPMENT.find((e) => e.id === id)).filter((e) => e && e.kind === k)
+    const best = Math.max(0, ...owned.map((e) => e!.quality))
+    const next = EQUIPMENT.filter((e) => e.kind === k && e.quality > best && e.minStudio <= state.studioLevel).sort((a, b) => a.cost - b.cost)[0]
+    if (next && next.cost < state.finance.cash * 0.2 && state.finance.debt === 0) applyMut(state, { type: 'buyEquipment', id: next.id })
+  }
+  const ns = STUDIO_LEVELS[state.studioLevel]
+  if (ns && state.finance.cash > ns.upgradeCost * 3 && state.audience.totalListeners >= ns.minListeners && r.profit > ns.rent * 8) applyMut(state, { type: 'upgradeStudio' })
+  if (state.finance.debt > 0 && state.finance.cash > 5_000) applyMut(state, { type: 'repay', amount: state.finance.cash - 3_000 })
+  state.finance.marketingBudget = clamp(Math.round(Math.max(0, r.profit) / 4 * (strategy === 'grinder' ? 0.3 : 0.15)), 0, 50_000)
+
+  // the endgame
+  if (legendAccess(state).eligible && !state.bookings.some((b) => b.isLegend && b.status === 'scheduled')) {
+    const legend = state.guests.find((g) => g.id === state.endgame.legendGuestId)!
+    applyMut(state, { type: 'legendRequest', terms: { location: 'theirStudio', length: 'three', topics: legend.interests.slice(0, 3), editorial: 'noEdits' } })
+  }
+  applyMut(state, { type: 'advanceWeek' })
+}
+
+/** Heuristic interviewer that adapts to visible signals: the trust meter and per-turn reactions. */
+export function conductInterview(state: GameState, strategy: Strategy, rng: Rng): void {
+  let guard = 0
+  while (state.activeInterview && !state.activeInterview.ended && guard++ < 20) {
+    const s = state.activeInterview
+    const g = state.guests.find((x) => x.id === s.guestId)
+    const opts = suggestedQuestions(state, s, state.seed + state.week)
+    const last = s.turns[s.turns.length - 1]
+    const lastGood = last && (last.deltas.engagement ?? 0) + (last.deltas.guestSatisfaction ?? 0) > 6
+    const lastBad = last && (last.deltas.guestSatisfaction ?? 0) < -3
+    if (lastGood && s.lastCategory !== 'followup' && rng.chance(0.6)) { applyMut(state, { type: 'turn', action: { kind: 'followup' } }); continue }
+    const pref: Record<Strategy, QuestionCategory[]> = {
+      balanced: ['friendly', 'personal', 'philosophical', 'humorous', 'investigative', 'emotional', 'evidence'],
+      grinder: ['humorous', 'friendly', 'personal', 'controversial', 'emotional'],
+      sensational: ['controversial', 'adversarial', 'political', 'challenging', 'humorous'],
+      credible: ['evidence', 'investigative', 'technical', 'philosophical', 'challenging', 'personal'],
+      networker: ['friendly', 'personal', 'humorous', 'emotional', 'philosophical'],
+      leftLean: ['political', 'friendly', 'personal', 'philosophical', 'investigative'],
+      rightLean: ['political', 'friendly', 'personal', 'philosophical', 'investigative'],
+      idle: ['friendly'],
+    }
+    let choices = opts.filter((o) => pref[strategy].includes(o.category))
+    const cautious = s.trust < 40 || lastBad
+    if (cautious) choices = opts.filter((o) => ['friendly', 'humorous', 'personal'].includes(o.category))
+    if (g && politicalDistance(g.politics, state.publicPolitics) > 0.6) choices = choices.filter((o) => o.category !== 'political')
+    if (!choices.length) {
+      if (cautious) { applyMut(state, { type: 'turn', action: { kind: 'letTalk' } }); continue }
+      choices = opts
+    }
+    const q = choices[0]
+    applyMut(state, { type: 'turn', action: { kind: 'question', category: q.category, text: q.text } })
+  }
+}
+
+export function summarize(results: CareerResult[]) {
+  const by = <K extends keyof CareerResult>(k: K) => {
+    const groups: Record<string, CareerResult[]> = {}
+    for (const r of results) (groups[String(r[k])] ??= []).push(r)
+    return Object.fromEntries(Object.entries(groups).map(([key, rs]) => [key, stats(rs)]))
+  }
+  return { overall: stats(results), byStrategy: by('strategy'), byDifficulty: by('difficulty'), byBackground: by('background') }
+}
+
+function stats(rs: CareerResult[]) {
+  const n = rs.length
+  const pct = (f: (r: CareerResult) => boolean) => Math.round((rs.filter(f).length / n) * 1000) / 10
+  const avg = (f: (r: CareerResult) => number) => Math.round(rs.reduce((s, r) => s + f(r), 0) / n)
+  const median = (f: (r: CareerResult) => number) => { const a = rs.map(f).sort((x, y) => x - y); return a[Math.floor(a.length / 2)] }
+  const won = rs.filter((r) => r.status === 'won')
+  return {
+    n,
+    victoryPct: pct((r) => r.status === 'won'),
+    lossPct: pct((r) => r.status === 'lost'),
+    bankruptcyPct: pct((r) => r.bankrupt),
+    deadlinePct: pct((r) => (r.outcome ?? '').startsWith('Career deadline')),
+    avgWeeks: avg((r) => r.weeks),
+    medianWinWeek: won.length ? median((r) => r.weeks) : null,
+    medianPeakListeners: median((r) => r.peakListeners),
+    avgQuality: avg((r) => r.avgQuality),
+    legendBookedPct: pct((r) => r.legendBooked),
+    avgBurnouts: Math.round((rs.reduce((s, r) => s + r.burnouts, 0) / n) * 10) / 10,
+    crisisRecoveryPct: Math.round((rs.reduce((s, r) => s + r.crisesResolved, 0) / Math.max(1, rs.reduce((s, r) => s + r.crises, 0))) * 1000) / 10,
+  }
+}
+
+export const ALL_BACKGROUNDS = BACKGROUNDS.map((b) => b.id)

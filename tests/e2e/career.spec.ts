@@ -1,0 +1,70 @@
+import { test, expect, type Page } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
+
+async function newCareer(page: Page) {
+  await page.goto('/')
+  await page.evaluate(() => localStorage.clear())
+  await page.reload()
+  await page.getByRole('button', { name: 'New career' }).click()
+  await expect(page.getByRole('heading', { name: 'New career' })).toBeVisible()
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Next' }).click()
+  await page.getByRole('button', { name: 'Launch the podcast' }).click()
+  await expect(page.getByRole('heading', { name: 'How to play' })).toBeVisible()
+}
+
+async function openNav(page: Page, label: string) {
+  const toggle = page.getByRole('button', { name: 'Toggle navigation' })
+  if (await toggle.isVisible()) await toggle.click()
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: label, exact: false }).first().click()
+}
+
+test('create a career, record and publish a solo episode, advance a week, save and reload', async ({ page }) => {
+  await newCareer(page)
+  await openNav(page, 'Record')
+  await expect(page.getByRole('heading', { name: 'Record', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Record solo episode' }).click()
+  await expect(page.getByRole('heading', { name: 'Solo recording' })).toBeVisible()
+  for (let i = 0; i < 4; i++) {
+    const q = page.locator('button:has(span.uppercase)').first()
+    await q.click()
+  }
+  await page.getByRole('button', { name: /Edit & publish/ }).click()
+  await page.getByRole('button', { name: 'Publish episode' }).click()
+  await expect(page.getByRole('heading', { name: 'Episodes', exact: true })).toBeVisible()
+  await expect(page.locator('table tbody tr')).toHaveCount(1)
+  await page.getByRole('button', { name: /Next week/ }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await expect(page.getByRole('banner').getByText(/Week 2, 2027/)).toBeVisible()
+  // reload: autosave should allow continuing
+  await page.reload()
+  await page.getByRole('button', { name: 'Continue career' }).click()
+  await expect(page.getByRole('banner').getByText(/Week 2, 2027/)).toBeVisible()
+})
+
+test('guest directory search, profile and invitation explanation', async ({ page }) => {
+  await newCareer(page)
+  await openNav(page, 'Guests')
+  await page.getByLabel('Search', { exact: true }).fill('comedian')
+  await page.getByRole('button', { name: 'View' }).first().click()
+  await page.getByRole('button', { name: 'Invite to the show' }).click()
+  await page.getByRole('button', { name: 'Send invitation' }).click()
+  await expect(page.getByText('Why (visible factors)')).toBeVisible()
+})
+
+test('every main screen renders without placeholder errors', async ({ page }) => {
+  await newCareer(page)
+  const screens = ['Dashboard', 'Weekly planner', 'Rex Calloway', 'Guests', 'Record', 'Episodes', 'Audience', 'Reputation & politics', 'Rankings', 'News & trends', 'Finances', 'Sponsors', 'Studio & gear', 'Personal life', 'Crises & history', 'Achievements', 'Career log', 'Saves', 'Settings', 'How to play']
+  for (const s of screens) {
+    await openNav(page, s)
+    await expect(page.locator('main h1')).toBeVisible()
+  }
+})
+
+test('dashboard has no serious accessibility violations', async ({ page }) => {
+  await newCareer(page)
+  await openNav(page, 'Dashboard')
+  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).disableRules(['color-contrast']).analyze()
+  const serious = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')
+  expect(serious.map((v) => `${v.id}: ${v.nodes.length}`)).toEqual([])
+})

@@ -1,0 +1,527 @@
+/**
+ * Core simulation types. Pure data: no functions, no class instances,
+ * so the whole GameState is JSON-serializable for saves.
+ */
+
+export const SAVE_VERSION = 1
+
+export type Difficulty = 'beginner' | 'normal' | 'professional' | 'expert' | 'legendary'
+export type GameMode = 'career' | 'alternate' | 'sandbox'
+
+/** Political/ideological axes. Each value is in [-1, 1]. See POLITICAL_ENGINE.md. */
+export const POLITICAL_AXES = [
+  'economic', // -1 redistributive … +1 free-market
+  'social', // -1 progressive … +1 traditional
+  'cultural', // -1 cosmopolitan … +1 nationalist/heritage
+  'institutionalTrust', // -1 distrust … +1 trust
+  'establishment', // -1 anti-establishment … +1 establishment
+  'civilLiberties', // -1 security-first … +1 liberty-first
+  'internationalism', // -1 isolationist … +1 internationalist
+  'environment', // -1 low priority … +1 high priority
+  'populism', // -1 technocratic … +1 populist
+  'engagement', // -1 apolitical … +1 highly engaged
+  'openness', // -1 closed to opposing views … +1 seeks them
+  'evidence', // -1 intuition-led … +1 evidence-led
+  'partisanship', // -1 non-partisan … +1 strongly partisan
+] as const
+export type PoliticalAxis = (typeof POLITICAL_AXES)[number]
+export type PoliticalVector = Record<PoliticalAxis, number>
+
+export const SKILLS = [
+  'interviewing', 'listening', 'charisma', 'humour', 'research', 'criticalThinking',
+  'factChecking', 'publicSpeaking', 'debating', 'negotiation', 'networking', 'marketing',
+  'businessManagement', 'financialManagement', 'crisisManagement', 'leadership',
+  'storytelling', 'technicalProduction', 'emotionalIntelligence',
+] as const
+export type Skill = (typeof SKILLS)[number]
+export type SkillSet = Record<Skill, number> // 0..100
+
+export const REPUTATION_GROUPS = [
+  'generalPublic', 'listeners', 'potentialListeners', 'guests', 'journalists', 'sponsors',
+  'business', 'political', 'entertainment', 'academic', 'podcastIndustry', 'employees', 'platforms',
+] as const
+export type ReputationGroup = (typeof REPUTATION_GROUPS)[number]
+
+export const REPUTATION_TRAITS = [
+  'honesty', 'reliability', 'professionalism', 'interviewQuality', 'independence', 'accuracy',
+  'fairness', 'transparency', 'entertainment', 'commercialReliability',
+] as const
+export type ReputationTrait = (typeof REPUTATION_TRAITS)[number]
+
+export type QuestionCategory =
+  | 'friendly' | 'personal' | 'investigative' | 'challenging' | 'humorous' | 'philosophical'
+  | 'technical' | 'political' | 'controversial' | 'emotional' | 'adversarial' | 'evidence'
+
+export type TimeActivity =
+  | 'recording' | 'research' | 'networking' | 'marketing' | 'business' | 'training'
+  | 'family' | 'health' | 'rest' | 'dayJob'
+
+export type TimeAllocation = Record<TimeActivity, number>
+
+export interface Background {
+  id: string
+  name: string
+  description: string
+  startingCash: number
+  weeklyDayJobIncome: number
+  dayJobHours: number
+  skillBonuses: Partial<SkillSet>
+  reputationBonuses: Partial<Record<ReputationGroup, number>>
+  startingContacts: number // number of guests with a pre-existing relationship
+  contactCategories: string[] // guest categories the contacts come from
+  advantages: string[]
+  disadvantages: string[]
+  historyBias: number // -1..1, shifts personal-history generation toward negative/positive
+}
+
+export interface Player {
+  name: string
+  age: number
+  gender: string
+  appearance: string
+  nationality: string
+  country: string
+  city: string
+  education: string
+  backgroundId: string
+  family: string
+  personality: { openness: number; conscientiousness: number; extraversion: number; agreeableness: number; neuroticism: number } // 0..1
+  communicationStyle: 'warm' | 'analytical' | 'provocative' | 'comedic' | 'calm'
+  interests: string[] // theme ids
+  outlook: PoliticalVector // private outlook chosen at creation
+  ambition: string
+  skills: SkillSet
+  skillXp: SkillSet
+  energy: number // 0..100
+  stress: number // 0..100
+  burnout: number // 0..100
+  health: number // 0..100
+  satisfaction: number // 0..100
+  relationshipStability: number // 0..100
+  motivation: number // 0..100
+  hasDayJob: boolean
+}
+
+export type PodcastFormat =
+  | 'solo' | 'interview' | 'cohosted' | 'panel' | 'debate' | 'investigative' | 'storytelling'
+  | 'documentary' | 'educational' | 'comedy' | 'live'
+
+export interface Podcast {
+  name: string
+  description: string
+  logoColor: string
+  logoGlyph: string
+  categoryId: string
+  format: PodcastFormat
+  targetAudience: string
+  episodeMinutes: number
+  episodesPerWeek: number // 0.25..3
+  platforms: string[]
+  editorialPhilosophy: 'neutral' | 'advocacy' | 'contrarian' | 'entertainment' | 'investigative'
+  interviewStyle: 'friendly' | 'balanced' | 'hard-hitting'
+  contentRestrictions: 'family' | 'standard' | 'unrestricted'
+  launchedWeek: number
+  formatChangedWeek: number
+}
+
+export interface AudienceSegment {
+  id: string
+  name: string
+  population: number // simulated addressable pool
+  listeners: number // currently listening (0..population)
+  loyal: number // subset of listeners that are loyal (0..listeners)
+  trust: number // 0..100
+  fatigue: number // 0..100
+  sentiment: number // -100..100
+  ageBand: string
+  region: string
+  categoryAffinity: Record<string, number> // categoryId -> 0..1
+  politics: PoliticalVector
+  controversySensitivity: number // 0..1 (1 = very sensitive)
+  incomeLevel: number // 0..1, affects sponsor value & memberships
+  platformPref: string
+  recentThemes: string[] // last themes heard, for fatigue
+}
+
+export interface AudienceState {
+  segments: AudienceSegment[]
+  totalListeners: number
+  peakListeners: number
+  weeklyGrowth: number
+  retention: number // 0..1
+  completion: number // 0..1
+  payingMembers: number
+}
+
+export interface Guest {
+  id: string
+  name: string
+  category: string // guest category e.g. 'scientist'
+  title: string
+  bio: string
+  fame: number // 0..100
+  influence: number
+  expertise: number
+  charisma: number
+  interviewAbility: number
+  politics: PoliticalVector
+  controversy: number // 0..100
+  professionalReputation: number // 0..100
+  availability: number // 0..1 base availability
+  appearanceCost: number // $ expected fee (0 for most)
+  interests: string[] // theme ids
+  loyalty: number // 0..1
+  riskTolerance: number // 0..1
+  debateAppetite: number // 0..1
+  prefersFriendly: number // 0..1
+  sensitiveTopics: string[] // theme ids they refuse
+  connections: string[] // other guest ids (graph)
+  agentId: string | null
+  isLegendCircle: boolean
+  lastAppearanceWeek: number | null // on any show (player or competitor)
+  timesOnPlayerShow: number
+  /** Hidden personal preferences revealed only partially to the player. */
+  dealbreakers: string[] // 'controversialGuests' | 'lowQualityAudio' | 'hostileHosts' | 'partisanShows' | 'smallShows'
+  isReal: false // fictional guests only in default builds
+}
+
+export interface Relationship {
+  targetId: string
+  trust: number // -100..100
+  respect: number // -100..100
+  friendship: number // -100..100
+  memories: { week: number; text: string; delta: number }[]
+  lastContactWeek: number | null
+  invitationsSent: number
+  lastInviteWeek: number | null
+  referralsGiven: number
+}
+
+export type BookingStatus = 'scheduled' | 'completed' | 'cancelled' | 'rescheduled'
+
+export interface Booking {
+  id: string
+  guestId: string
+  week: number // week the interview is scheduled for
+  feePaid: number
+  agreedThemes: string[]
+  conditions: string[]
+  status: BookingStatus
+  isLegend: boolean
+}
+
+export interface BookingFactor {
+  label: string
+  impact: number // signed contribution
+  visible: boolean // hidden factors are summarized vaguely
+}
+
+export interface BookingResult {
+  outcome: 'accepted' | 'declined' | 'counter' | 'needsInfo'
+  score: number
+  factors: BookingFactor[]
+  message: string
+  counterFee?: number
+  counterThemes?: string[]
+  referralGuestId?: string
+}
+
+export interface InterviewTurn {
+  question: string
+  category: QuestionCategory | 'followup' | 'evidence' | 'changeTopic' | 'letTalk' | 'interrupt'
+  answer: string
+  deltas: Partial<InterviewMetrics>
+}
+
+export interface InterviewMetrics {
+  guestSatisfaction: number // 0..100
+  engagement: number
+  credibility: number
+  entertainment: number
+  information: number
+  viral: number
+  controversy: number
+  quality: number
+}
+
+export interface InterviewSession {
+  bookingId: string
+  guestId: string
+  themes: string[]
+  prep: number // 0..100 preparation level
+  round: number
+  maxRounds: number
+  trust: number // guest's in-interview comfort 0..100
+  momentum: number // 0..100
+  currentTheme: string
+  lastCategory: string | null
+  categoryCounts: Record<string, number>
+  metrics: InterviewMetrics
+  turns: InterviewTurn[]
+  ended: 'completed' | 'walkout' | 'endedEarly' | null
+  isLegend: boolean
+}
+
+export interface Episode {
+  id: string
+  number: number
+  week: number
+  title: string
+  guestId: string | null
+  themes: string[]
+  metrics: InterviewMetrics
+  editLevel: 'raw' | 'light' | 'tight'
+  headlineStyle: 'descriptive' | 'curious' | 'sensational'
+  clips: number
+  downloads: number
+  newListeners: number
+  lostListeners: number
+  revenue: number
+  slant: PoliticalVector
+  isLegend: boolean
+  summary: string
+}
+
+export interface DraftEpisode {
+  session: InterviewSession
+  title: string
+}
+
+export interface Competitor {
+  id: string
+  name: string
+  host: string
+  categoryId: string
+  listeners: number
+  trend: number // weekly growth rate
+  quality: number // 0..100
+  cash: number
+  strategy: 'bigGuests' | 'quality' | 'controversy' | 'niche' | 'volume' | 'network'
+  politics: PoliticalVector
+  aggression: number // 0..1 reaction to player
+  status: 'active' | 'hiatus' | 'retired' | 'defunct'
+  staff: number
+  isLegendShow: boolean
+  dataKind: 'simulated' // real-data records live in the source registry and are never mutated
+  recentGuests: string[]
+}
+
+export interface ThemeState {
+  popularity: number // 0..100
+  saturation: number // 0..100 (industry-wide)
+}
+
+export interface Theme {
+  id: string
+  name: string
+  categoryId: string
+  basePopularity: number
+  politicalSensitivity: number // 0..1
+  controversy: number // 0..1
+  educational: number // 0..1
+  commercial: number // 0..1
+  evergreen: number // 0..1
+  slant: Partial<PoliticalVector> // signal sent by covering it
+}
+
+export type HistoryTruth = 'verified' | 'disputed' | 'misleading' | 'fabricated'
+
+export interface PersonalHistoryEvent {
+  id: string
+  title: string
+  description: string
+  valence: 'positive' | 'negative' | 'neutral'
+  truth: HistoryTruth
+  severity: number // 0..100
+  hidden: boolean
+  discoveryFame: number // fame needed before it can surface
+  discoveredWeek: number | null
+  discoverySource: string | null
+  resolved: boolean
+  response: string | null
+}
+
+export interface CrisisOption {
+  id: string
+  label: string
+  description: string
+  cost: number
+}
+
+export interface Crisis {
+  id: string
+  title: string
+  description: string
+  week: number
+  severity: number // 0..100
+  truth: HistoryTruth
+  truthKnown: boolean
+  investigated: boolean
+  sourceHistoryId: string | null
+  status: 'active' | 'resolved' | 'escalated'
+  responses: string[]
+  weeksActive: number
+}
+
+export interface DecisionOption {
+  id: string
+  label: string
+  hint: string
+}
+
+export interface PendingDecision {
+  id: string
+  templateId: string
+  title: string
+  body: string
+  week: number
+  options: DecisionOption[]
+  expiresWeek: number
+}
+
+export interface NewsItem {
+  id: string
+  week: number
+  headline: string
+  body: string
+  kind: 'world' | 'industry' | 'competitor' | 'player' | 'tip'
+  themeId?: string
+}
+
+export interface LogEntry {
+  week: number
+  kind: 'info' | 'good' | 'bad' | 'money' | 'milestone'
+  text: string
+}
+
+export interface SponsorTemplate {
+  id: string
+  name: string
+  industry: string
+  weeklyPay: number
+  minListeners: number
+  brandSafety: number // 0..1, higher = more sensitive to controversy
+  politics: Partial<PoliticalVector>
+  categories: string[]
+  trustCost: number // audience trust hit from accepting (e.g. dubious products)
+  durationWeeks: number
+  exclusivityCategory: string
+}
+
+export interface SponsorContract {
+  sponsorId: string
+  startWeek: number
+  endWeek: number
+  weeklyPay: number
+  readsRequired: number // ad reads per week
+  readsDone: number
+  strikes: number
+}
+
+export interface EquipmentItem {
+  id: string
+  name: string
+  kind: 'microphone' | 'camera' | 'computer' | 'lighting' | 'interface' | 'software' | 'acoustics' | 'furniture' | 'remote' | 'broadcast' | 'facility'
+  cost: number
+  quality: number // contribution to production quality
+  reliability: number // 0..1
+  upkeep: number // weekly
+  minStudio: number
+}
+
+export interface FinanceState {
+  cash: number
+  debt: number
+  loanRate: number // annual
+  creditLimit: number
+  weeklyLedger: { week: number; income: Record<string, number>; expenses: Record<string, number> }[]
+  totalEarned: number
+  totalSpent: number
+  weeksInsolvent: number
+  marketingBudget: number // weekly
+  livingCost: number
+  personalWealth: number
+}
+
+export interface WeeklyStat {
+  week: number
+  listeners: number
+  cash: number
+  rank: number
+  credibility: number
+  fame: number
+  revenue: number
+  expenses: number
+}
+
+export interface EndgameState {
+  legendGuestId: string
+  attempts: number
+  cooldownUntil: number
+  lastResponse: string | null
+  bookingId: string | null
+  failedInterviews: number
+  referralsFromCircle: string[]
+  completed: boolean
+}
+
+export interface GameConfig {
+  difficulty: Difficulty
+  mode: GameMode
+  careerLimitYears: number | null
+  realPersonContent: boolean // licensing flag; must stay false unless a license is on record
+  weeklyHours: number
+  startingCashMultiplier: number
+}
+
+export interface Flags {
+  [key: string]: number | boolean | string
+}
+
+export interface GameState {
+  saveVersion: number
+  id: string
+  createdAt: string
+  seed: number
+  rngState: number
+  config: GameConfig
+  week: number
+  startYear: number
+  player: Player
+  podcast: Podcast
+  audience: AudienceState
+  reputation: Record<ReputationGroup, number>
+  traits: Record<ReputationTrait, number>
+  fame: number
+  influence: number
+  publicPolitics: PoliticalVector
+  politicsSamples: number
+  guests: Guest[]
+  relationships: Record<string, Relationship>
+  bookings: Booking[]
+  episodes: Episode[]
+  activeInterview: InterviewSession | null
+  draft: DraftEpisode | null
+  competitors: Competitor[]
+  themes: Record<string, ThemeState>
+  history: PersonalHistoryEvent[]
+  crises: Crisis[]
+  decisions: PendingDecision[]
+  news: NewsItem[]
+  log: LogEntry[]
+  achievements: { id: string; week: number }[]
+  finance: FinanceState
+  sponsors: SponsorContract[]
+  sponsorOffers: { sponsorId: string; expiresWeek: number; weeklyPay: number }[]
+  equipment: string[]
+  studioLevel: number // 1..7
+  productionQuality: number // 0..100
+  timePlan: TimeAllocation
+  stats: WeeklyStat[]
+  endgame: EndgameState
+  status: 'active' | 'won' | 'lost'
+  outcome: string | null
+  flags: Flags
+  researchBank: Record<string, number> // guestId -> research points
+  usedEventIds: Record<string, number> // template id -> last week used (anti-repeat)
+}

@@ -1,0 +1,154 @@
+import { clamp, type Rng } from '../rng'
+import type { Episode, GameState, PoliticalVector } from '../types'
+import { POLITICAL_AXES } from '../types'
+import { HOURS_PER_EPISODE } from '../config'
+import { THEME_BY_ID } from '../content/themes'
+import { applyEpisode } from './audience'
+import { addRep, addTrait, guestById, log, newId, remember, themeName, zeroVec } from './util'
+
+export interface PublishOptions {
+  title: string
+  editLevel: Episode['editLevel']
+  headlineStyle: Episode['headlineStyle']
+  clips: number
+  cutControversy: boolean
+}
+
+export function episodesThisWeek(state: GameState): number {
+  return state.episodes.filter((e) => e.week === state.week).length
+}
+
+export function recordingCapacity(state: GameState): number {
+  return Math.floor(state.timePlan.recording / HOURS_PER_EPISODE)
+}
+
+export function canRecord(state: GameState): string | null {
+  if (state.flags.suspended) return 'Publishing is suspended while you handle a crisis.'
+  if (state.activeInterview && !state.activeInterview.ended) return 'Finish the current recording first.'
+  if (episodesThisWeek(state) >= recordingCapacity(state)) return `No recording time left this week. Allocate at least ${HOURS_PER_EPISODE} recording hours per episode in the weekly planner.`
+  if (state.player.energy < 10) return 'You are too exhausted to record. Rest this week.'
+  return null
+}
+
+export function episodeSlant(state: GameState, guestId: string | null, themes: string[]): PoliticalVector {
+  const v = zeroVec()
+  const g = guestId ? guestById(state, guestId) : undefined
+  for (const a of POLITICAL_AXES) {
+    let x = g ? g.politics[a] * 0.6 : state.player.outlook[a] * 0.5
+    for (const t of themes) x += (THEME_BY_ID[t]?.slant[a] ?? 0) * 0.5
+    v[a] = clamp(x, -1, 1)
+  }
+  return v
+}
+
+export function publishDraft(state: GameState, opts: PublishOptions, rng: Rng): Episode | string {
+  const s = state.activeInterview
+  if (!s || !s.ended) return 'Nothing to publish.'
+  const g = s.guestId ? guestById(state, s.guestId) : undefined
+  const m = { ...s.metrics }
+  // Editing: tight edits raise quality; cutting controversial moments trades virality for safety
+  if (opts.editLevel === 'tight') { m.quality = clamp(m.quality + 6, 0, 100); m.engagement = clamp(m.engagement + 4, 0, 100) }
+  if (opts.editLevel === 'raw') { m.quality = clamp(m.quality - 4, 0, 100); m.credibility = clamp(m.credibility + 2, 0, 100) }
+  if (opts.cutControversy) { m.controversy = Math.round(m.controversy * 0.45); m.viral = Math.round(m.viral * 0.7); addTrait(state, 'transparency', -0.5) }
+  if (opts.headlineStyle === 'sensational') { m.viral = clamp(m.viral + 10, 0, 100); m.credibility = clamp(m.credibility - 6, 0, 100) }
+  if (opts.headlineStyle === 'curious') m.viral = clamp(m.viral + 4, 0, 100)
+  const clips = clamp(Math.round(opts.clips), 0, 6)
+  if (clips > 0) state.player.energy = clamp(state.player.energy - clips * 1.5, 0, 100)
+  const ep: Episode = {
+    id: newId(state, 'e'),
+    number: state.episodes.length + 1,
+    week: state.week,
+    title: opts.title.trim().slice(0, 120) || (g ? `${g.name} on ${themeName(s.themes[0])}` : themeName(s.themes[0])),
+    guestId: g?.id ?? null,
+    themes: [...s.themes],
+    metrics: m,
+    editLevel: opts.editLevel,
+    headlineStyle: opts.headlineStyle,
+    clips,
+    downloads: 0,
+    newListeners: 0,
+    lostListeners: 0,
+    revenue: 0,
+    slant: episodeSlant(state, g?.id ?? null, s.themes),
+    isLegend: s.isLegend,
+    summary: '',
+  }
+  const before = state.audience.totalListeners
+  const { gained, lost } = applyEpisode(state, ep, rng)
+  ep.newListeners = gained
+  ep.lostListeners = lost
+  ep.downloads = Math.round(state.audience.totalListeners * 0.85)
+  ep.summary = `${g ? `With ${g.name}. ` : 'Solo episode. '}Quality ${Math.round(m.quality)}, +${gained.toLocaleString()} / −${lost.toLocaleString()} listeners.`
+  state.episodes.push(ep)
+
+  // Public political identity emerges from what you publish (EMA)
+  const w = Math.max(0.06, 1 / (state.politicsSamples + 3))
+  for (const a of POLITICAL_AXES) state.publicPolitics[a] = clamp(state.publicPolitics[a] * (1 - w) + ep.slant[a] * w, -1, 1)
+  state.politicsSamples++
+
+  // Theme saturation & popularity (industry-wide)
+  for (const t of ep.themes) {
+    const ts = state.themes[t]
+    if (ts) ts.saturation = clamp(ts.saturation + 1.5, 0, 100)
+  }
+
+  // Reputation & traits
+  const q = m.quality
+  addTrait(state, 'interviewQuality', (q - 50) / 20)
+  addTrait(state, 'entertainment', (m.entertainment - 50) / 25)
+  addTrait(state, 'accuracy', (m.credibility - 50) / 30)
+  addTrait(state, 'fairness', g ? (m.guestSatisfaction - 50) / 30 : 0)
+  addTrait(state, 'reliability', 0.4)
+  addRep(state, 'listeners', (q - 50) / 25)
+  addRep(state, 'podcastIndustry', (q - 55) / 40)
+  addRep(state, 'journalists', (m.credibility - 55) / 40)
+  if (m.controversy > 40) {
+    addRep(state, 'sponsors', -(m.controversy - 40) / 15)
+    addRep(state, 'generalPublic', (m.viral - m.controversy) / 40)
+  }
+  if (opts.headlineStyle === 'sensational') addTrait(state, 'honesty', -0.6)
+  state.fame = clamp(state.fame + m.viral / 120 + (g ? g.fame / 400 : 0), 0, 100)
+  if (m.viral > 70 && rng.chance(m.viral / 200)) {
+    log(state, 'milestone', `“${ep.title}” is going viral!`)
+    state.flags.viralEpisodes = ((state.flags.viralEpisodes as number) ?? 0) + 1
+  }
+
+  // Guest relationship & memory
+  if (g) {
+    g.timesOnPlayerShow++
+    g.lastAppearanceWeek = state.week
+    const sat = m.guestSatisfaction
+    const delta = (sat - 50) / 2.5
+    remember(state, g.id, s.ended === 'walkout' ? 'Walked out of your interview.' : sat >= 70 ? 'Loved being on your show.' : sat >= 45 ? 'Had a decent time on your show.' : 'Felt badly treated on your show.', delta, (m.quality - 50) / 3, delta / 2)
+    addRep(state, 'guests', (sat - 50) / 18)
+    // ripple through their network: friends hear about it
+    for (const cid of g.connections.slice(0, 6)) {
+      if (cid === state.endgame.legendGuestId && !g.isLegendCircle) continue
+      remember(state, cid, `Heard from ${g.name} about your show.`, delta / 5)
+    }
+    if (g.isLegendCircle && sat >= 72 && !state.endgame.referralsFromCircle.includes(g.id) && rng.chance(0.35 + (sat - 72) / 60)) {
+      state.endgame.referralsFromCircle.push(g.id)
+      remember(state, state.endgame.legendGuestId, `${g.name} put in a good word for you.`, 12, 6)
+      log(state, 'milestone', `${g.name} mentioned your show to someone very important.`)
+    }
+    const b = state.bookings.find((x) => x.id === s.bookingId)
+    if (b) b.status = 'completed'
+  }
+  log(state, q >= 60 ? 'good' : 'info', `Published #${ep.number} “${ep.title}”. ${ep.summary}`)
+  void before
+  state.activeInterview = null
+  return ep
+}
+
+export function discardRecording(state: GameState): void {
+  const s = state.activeInterview
+  if (!s) return
+  if (s.guestId) {
+    const g = guestById(state, s.guestId)
+    remember(state, s.guestId, 'You shelved their interview.', -10, -5)
+    const b = state.bookings.find((x) => x.id === s.bookingId)
+    if (b) b.status = 'completed'
+    if (g) log(state, 'bad', `You shelved the interview with ${g.name}. They are annoyed.`)
+  }
+  state.activeInterview = null
+}

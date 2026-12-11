@@ -1,0 +1,208 @@
+import { clamp, type Rng } from '../rng'
+import type { Booking, BookingFactor, BookingResult, GameState, Guest } from '../types'
+import { DIFFICULTY } from '../config'
+import { addRep, cancellationRisk, credibility, guestById, log, newId, politicalDistance, recentAvg, rel, remember, themeName } from './util'
+
+/**
+ * Guest booking engine. See docs/GUEST_SYSTEM.md.
+ * evaluateInvitation is pure with respect to state except for RNG noise; it returns
+ * a transparent factor breakdown. Hidden preferences are reported vaguely.
+ */
+
+export interface InvitationInput {
+  guestId: string
+  themes: string[]
+  fee: number
+  weeksOut?: number
+}
+
+export function mutualConnections(state: GameState, g: Guest): Guest[] {
+  return g.connections
+    .map((id) => guestById(state, id))
+    .filter((x): x is Guest => !!x && x.timesOnPlayerShow > 0 && (state.relationships[x.id]?.trust ?? 0) > 15)
+}
+
+export function bookingFactors(state: GameState, g: Guest, input: InvitationInput): BookingFactor[] {
+  const f: BookingFactor[] = []
+  const L = state.audience.totalListeners
+  const r = state.relationships[g.id]
+  const diff = DIFFICULTY[state.config.difficulty]
+
+  f.push({ label: 'Baseline willingness', impact: Math.round(22 - g.fame * 0.3 + diff.booking), visible: true })
+  const required = (g.fame / 100) * 6.3
+  const reach = clamp((Math.log10(L + 10) - required) * 11, -45, 22)
+  f.push({ label: reach >= 0 ? 'Your audience is big enough for them' : 'Your audience is small for a guest of their stature', impact: Math.round(reach), visible: true })
+  const guestRep = (state.reputation.guests - 40) * 0.35
+  f.push({ label: 'Your reputation among guests', impact: Math.round(guestRep), visible: true })
+  const cred = (credibility(state) - 50) * (g.expertise > 65 ? 0.32 : 0.18)
+  f.push({ label: 'Your credibility', impact: Math.round(cred), visible: true })
+  if (r) {
+    const relv = r.trust * 0.25 + r.friendship * 0.12 + r.respect * 0.08
+    if (Math.abs(relv) >= 1) f.push({ label: relv >= 0 ? 'Your existing relationship' : 'Bad blood from past interactions', impact: Math.round(relv), visible: true })
+  }
+  const mutual = mutualConnections(state, g)
+  if (mutual.length) f.push({ label: `Mutual connections (${mutual.slice(0, 2).map((m) => m.name).join(', ')}${mutual.length > 2 ? '…' : ''})`, impact: Math.min(24, mutual.length * 7), visible: true })
+  // past interview quality
+  if (state.episodes.length > 0) {
+    const q = recentAvg(state.episodes, 6, (e) => e.metrics.quality, 50)
+    f.push({ label: 'Reputation of your recent interviews', impact: Math.round((q - 55) * 0.3), visible: true })
+  }
+  // politics: compatibility vs appetite for debate (symmetric: no ideology is favoured)
+  const dist = politicalDistance(g.politics, state.publicPolitics)
+  if (state.politicsSamples >= 3) {
+    const openness = (g.politics.openness + 1) / 2
+    const pol = dist > 0.5 ? (g.debateAppetite > 0.65 ? dist * 10 : -dist * 30 * (1 - openness)) : (0.5 - dist) * 10
+    f.push({ label: pol >= 0 ? (dist > 0.5 ? 'They relish a challenging conversation' : 'Comfortable with the tone of your show') : 'Concerns about ideological fit with your show', impact: Math.round(pol), visible: Math.abs(pol) < 8 })
+  }
+  // topical relevance
+  const liked = input.themes.filter((t) => g.interests.includes(t))
+  if (liked.length) f.push({ label: `Interested in ${liked.map(themeName).join(', ')}`, impact: 8 + liked.length * 3, visible: true })
+  else if (input.themes.length) f.push({ label: 'Proposed topics aren’t their focus', impact: -6, visible: true })
+  const sensitive = input.themes.filter((t) => g.sensitiveTopics.includes(t))
+  if (sensitive.length) f.push({ label: `Wary of discussing ${sensitive.map(themeName).join(', ')}`, impact: -22, visible: true })
+  // fee
+  if (g.appearanceCost > 0) {
+    const fee = input.fee >= g.appearanceCost ? 10 : -(1 - input.fee / g.appearanceCost) * 35
+    f.push({ label: input.fee >= g.appearanceCost ? 'Appearance fee meets expectations' : 'Appearance fee below their expectations', impact: Math.round(fee), visible: true })
+  } else if (input.fee > 0) {
+    f.push({ label: 'Offered an honorarium', impact: Math.round(Math.min(8, Math.sqrt(input.fee) / 4)), visible: true })
+  }
+  // reputational risk
+  const risk = cancellationRisk(state)
+  const riskImpact = -Math.max(0, risk - 25) * (1 - g.riskTolerance) * 0.6
+  if (riskImpact < -1) f.push({ label: 'Worried about being associated with your controversies', impact: Math.round(riskImpact), visible: true })
+  // dealbreakers (hidden preferences)
+  for (const d of g.dealbreakers) {
+    let hit = 0
+    if (d === 'smallShows' && L < 10_000) hit = -18
+    if (d === 'lowQualityAudio' && state.productionQuality < 40) hit = -15
+    if (d === 'controversialGuests' && recentAvg(state.episodes, 6, (e) => (e.guestId ? guestById(state, e.guestId)?.controversy ?? 0 : 0)) > 50) hit = -20
+    if (d === 'hostileHosts' && (state.traits.fairness < 40 || state.podcast.interviewStyle === 'hard-hitting')) hit = -15
+    if (d === 'partisanShows' && Math.abs(state.publicPolitics.partisanship) > 0.35) hit = -20
+    if (hit) f.push({ label: 'Their team had reservations about your show', impact: hit, visible: false })
+  }
+  // publicist/agent gatekeeping
+  if (g.agentId) {
+    const agentRel = state.relationships[g.agentId]?.trust ?? 0
+    f.push({ label: agentRel > 10 ? 'Their agent knows you' : 'Their agent screens requests', impact: Math.round(-8 + agentRel * 0.3 + state.player.skills.networking * 0.08), visible: true })
+  }
+  // invitation spam
+  const recentInvites = r && r.lastInviteWeek !== null && state.week - r.lastInviteWeek < 8 ? r.invitationsSent : 0
+  if (recentInvites > 0) f.push({ label: 'You already asked recently', impact: -18 * recentInvites, visible: true })
+  const weekInvites = (state.flags[`invites-${state.week}`] as number) ?? 0
+  if (weekInvites > 4) f.push({ label: 'Word is you’re cold-emailing everyone this week', impact: -(weekInvites - 4) * 4, visible: true })
+  // negotiation skill
+  f.push({ label: 'Your pitch (negotiation & networking)', impact: Math.round((state.player.skills.negotiation + state.player.skills.networking - 40) * 0.08), visible: true })
+  // busy promotional schedule
+  if (g.lastAppearanceWeek !== null && state.week - g.lastAppearanceWeek < 3) f.push({ label: 'Just did another show; busy schedule', impact: -6, visible: true })
+  return f
+}
+
+export function inviteGuest(state: GameState, input: InvitationInput, rng: Rng): BookingResult {
+  const g = guestById(state, input.guestId)
+  if (!g) return { outcome: 'declined', score: -100, factors: [], message: 'Unknown guest.' }
+  if (g.id === state.endgame.legendGuestId) return { outcome: 'declined', score: -100, factors: [], message: 'This guest can only be approached through the endgame objective.' }
+  if (state.bookings.some((b) => b.guestId === g.id && b.status === 'scheduled')) return { outcome: 'declined', score: 0, factors: [], message: 'Already booked.' }
+  const factors = bookingFactors(state, g, input)
+  const noise = rng.normal() * 7 + (g.availability - 0.5) * 16
+  factors.push({ label: 'Their schedule and mood this week', impact: Math.round(noise), visible: false })
+  const score = factors.reduce((s, x) => s + x.impact, 0)
+  // record invitation (anti-spam memory)
+  const r = rel(state, g.id)
+  if (r.lastInviteWeek !== null && state.week - r.lastInviteWeek >= 8) r.invitationsSent = 0
+  r.invitationsSent++
+  r.lastInviteWeek = state.week
+  state.flags[`invites-${state.week}`] = ((state.flags[`invites-${state.week}`] as number) ?? 0) + 1
+
+  let result: BookingResult
+  if (score >= 8) {
+    const week = state.week + clamp(input.weeksOut ?? rng.int(1, 3), 1, 8)
+    const b: Booking = { id: newId(state, 'b'), guestId: g.id, week, feePaid: input.fee, agreedThemes: input.themes, conditions: [], status: 'scheduled', isLegend: false }
+    state.bookings.push(b)
+    remember(state, g.id, 'Agreed to come on the show.', 3)
+    log(state, 'good', `${g.name} accepted your invitation (${weekLabel(state, week)}).`)
+    result = { outcome: 'accepted', score, factors, message: `${g.name} is in! Recording scheduled for ${weekLabel(state, week)}.` }
+  } else if (score >= 0) {
+    if (g.appearanceCost > input.fee) {
+      result = { outcome: 'counter', score, factors, counterFee: g.appearanceCost, message: `${g.name}’s team would do it for $${g.appearanceCost.toLocaleString()}.` }
+    } else {
+      const counterThemes = g.interests.slice(0, 2)
+      result = { outcome: 'counter', score, factors, counterThemes, message: `${g.name} would rather talk about ${counterThemes.map(themeName).join(' and ')}.` }
+    }
+  } else if (score >= -10) {
+    result = { outcome: 'needsInfo', score, factors, message: `${g.name}’s team asked for more information about your audience. Try again in a few weeks with more listeners or a warmer introduction.` }
+  } else {
+    result = { outcome: 'declined', score, factors, message: `${g.name} politely declined.` }
+    // referral to someone more reachable
+    const reachable = g.connections.map((id) => guestById(state, id)).filter((x): x is Guest => !!x && x.fame < g.fame && x.id !== 'legend' && !x.isLegendCircle)
+    if (reachable.length && rng.chance(0.35 + (r.trust > 0 ? 0.2 : 0))) {
+      const ref = rng.pick(reachable)
+      result.referralGuestId = ref.id
+      result.message += ` They suggested you reach out to ${ref.name} instead.`
+      remember(state, ref.id, `Referred by ${g.name}.`, 8)
+    }
+  }
+  return result
+}
+
+export function acceptCounter(state: GameState, input: InvitationInput, result: BookingResult): string | null {
+  const g = guestById(state, input.guestId)
+  if (!g || result.outcome !== 'counter') return 'Nothing to accept.'
+  const fee = result.counterFee ?? input.fee
+  const themes = result.counterThemes ?? input.themes
+  const week = state.week + 2
+  state.bookings.push({ id: newId(state, 'b'), guestId: g.id, week, feePaid: fee, agreedThemes: themes, conditions: result.counterThemes ? ['Guest chose topics'] : [], status: 'scheduled', isLegend: false })
+  remember(state, g.id, 'Reached terms after negotiation.', 2)
+  log(state, 'good', `Deal reached: ${g.name} will record ${weekLabel(state, week)}.`)
+  return null
+}
+
+export function weekLabel(state: GameState, week: number): string {
+  const d = week - state.week
+  return d <= 0 ? 'this week' : d === 1 ? 'next week' : `in ${d} weeks`
+}
+
+/** Weekly booking upkeep: cancellations, reschedules, no-shows. */
+export function weeklyBookings(state: GameState, rng: Rng): void {
+  const risk = cancellationRisk(state)
+  for (const b of state.bookings) {
+    if (b.status !== 'scheduled' || b.isLegend) continue
+    const g = guestById(state, b.guestId)
+    if (!g) continue
+    if (b.week < state.week) {
+      // missed recording window
+      b.status = 'cancelled'
+      remember(state, g.id, 'You never recorded the booked interview.', -15, -10)
+      addRep(state, 'guests', -2)
+      log(state, 'bad', `You missed your recording with ${g.name}. They are not impressed.`)
+      continue
+    }
+    const p = 0.015 + (g.fame / 100) * 0.03 + Math.max(0, risk - 30) * (1 - g.riskTolerance) * 0.003
+    if (rng.chance(p)) {
+      if (rng.chance(0.55)) {
+        b.week += rng.int(1, 3)
+        b.status = 'scheduled'
+        log(state, 'info', `${g.name} rescheduled to ${weekLabel(state, b.week)}.`)
+      } else {
+        b.status = 'cancelled'
+        log(state, 'bad', `${g.name} cancelled their appearance${risk > 40 ? ', citing the controversy around your show' : ''}.`)
+      }
+    }
+  }
+}
+
+export function upcomingBookings(state: GameState): Booking[] {
+  return state.bookings.filter((b) => b.status === 'scheduled').sort((a, b) => a.week - b.week)
+}
+
+/** Guests the player can plausibly discover this week (anti-overload: directory shows all, but this powers suggestions). */
+export function suggestedGuests(state: GameState, n = 8): Guest[] {
+  const L = state.audience.totalListeners
+  const reachFame = clamp((Math.log10(L + 10) / 6.3) * 100 + 12, 10, 100)
+  return state.guests
+    .filter((g) => g.id !== 'legend' && g.fame <= reachFame && !state.bookings.some((b) => b.guestId === g.id && b.status === 'scheduled'))
+    .map((g) => ({ g, s: (g.interests.some((t) => state.player.interests.includes(t)) ? 20 : 0) + (state.relationships[g.id]?.trust ?? 0) + g.fame * 0.5 }))
+    .sort((a, b) => b.s - a.s)
+    .slice(0, n)
+    .map((x) => x.g)
+}

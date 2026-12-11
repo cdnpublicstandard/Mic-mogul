@@ -1,0 +1,89 @@
+import type { GameState } from './types'
+import { SAVE_VERSION } from './types'
+
+/**
+ * Versioned saves. Each migration upgrades a save from version N to N+1.
+ * Saves are plain JSON; imports are validated structurally before use.
+ */
+export interface SaveFile {
+  format: 'mic-mogul-save'
+  version: number
+  savedAt: string
+  label: string
+  state: GameState
+}
+
+type Migration = (s: Record<string, unknown>) => Record<string, unknown>
+export const MIGRATIONS: Record<number, Migration> = {
+  // 1 -> 2 example (not yet needed): (s) => ({ ...s, newField: default })
+}
+
+export function migrate(raw: Record<string, unknown>): GameState {
+  let s = raw
+  let v = typeof s.saveVersion === 'number' ? s.saveVersion : 0
+  if (v > SAVE_VERSION) throw new Error(`Save is from a newer version (${v}) of the game.`)
+  while (v < SAVE_VERSION) {
+    const m = MIGRATIONS[v]
+    if (!m) throw new Error(`No migration from save version ${v}.`)
+    s = m(s)
+    v++
+    s.saveVersion = v
+  }
+  return s as unknown as GameState
+}
+
+export function validateState(s: unknown): string | null {
+  if (!s || typeof s !== 'object') return 'Save is not an object.'
+  const o = s as Record<string, unknown>
+  const required = ['saveVersion', 'seed', 'rngState', 'week', 'player', 'podcast', 'audience', 'finance', 'guests', 'competitors', 'status']
+  for (const k of required) if (!(k in o)) return `Save is missing “${k}”.`
+  if (typeof o.week !== 'number' || o.week < 0) return 'Invalid week.'
+  if (!Array.isArray(o.guests) || !Array.isArray(o.competitors)) return 'Corrupt world data.'
+  const fin = o.finance as Record<string, unknown>
+  if (typeof fin.cash !== 'number' || !Number.isFinite(fin.cash)) return 'Invalid finances.'
+  return null
+}
+
+export function serialize(state: GameState, label = ''): string {
+  const file: SaveFile = { format: 'mic-mogul-save', version: SAVE_VERSION, savedAt: new Date().toISOString(), label, state }
+  return JSON.stringify(file)
+}
+
+export function deserialize(text: string): GameState {
+  if (text.length > 20_000_000) throw new Error('Save file too large.')
+  let parsed: unknown
+  try { parsed = JSON.parse(text) } catch { throw new Error('Save file is not valid JSON.') }
+  const file = parsed as Partial<SaveFile>
+  if (file.format !== 'mic-mogul-save' || !file.state) throw new Error('Not a Mic Mogul save file.')
+  const err = validateState(file.state)
+  if (err) throw new Error(err)
+  return migrate(file.state as unknown as Record<string, unknown>)
+}
+
+// ---- localStorage slots (browser only)
+const PREFIX = 'mic-mogul/save/'
+export interface SlotInfo { slot: string; label: string; savedAt: string; week: number; name: string; status: string }
+
+export function listSlots(storage: Storage): SlotInfo[] {
+  const out: SlotInfo[] = []
+  for (let i = 0; i < storage.length; i++) {
+    const k = storage.key(i)
+    if (!k?.startsWith(PREFIX)) continue
+    try {
+      const f = JSON.parse(storage.getItem(k) ?? '') as SaveFile
+      out.push({ slot: k.slice(PREFIX.length), label: f.label, savedAt: f.savedAt, week: f.state.week, name: f.state.podcast.name, status: f.state.status })
+    } catch { /* skip corrupt */ }
+  }
+  return out.sort((a, b) => b.savedAt.localeCompare(a.savedAt))
+}
+export function saveSlot(storage: Storage, slot: string, state: GameState, label: string): void {
+  storage.setItem(PREFIX + slot, serialize(state, label))
+}
+export function loadSlot(storage: Storage, slot: string): GameState {
+  const t = storage.getItem(PREFIX + slot)
+  if (!t) throw new Error('Empty slot.')
+  return deserialize(t)
+}
+export function deleteSlot(storage: Storage, slot: string): void {
+  storage.removeItem(PREFIX + slot)
+}

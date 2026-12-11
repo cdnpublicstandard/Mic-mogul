@@ -1,0 +1,64 @@
+/**
+ * Licensing & real-person content gate.
+ *
+ * The design target for career victory is an interview with Joe Rogan. Using a real
+ * person's name, likeness or persona commercially requires rights we do not hold, so
+ * default builds use a FICTIONAL stand-in ("the Legend"). Real-person display content is
+ * enabled only when BOTH:
+ *   1. the build flag VITE_ENABLE_LICENSED_REAL_PERSON_CONTENT === 'true', and
+ *   2. a license record for that person exists in LICENSE_RECORDS with status 'granted'.
+ * Even when enabled, all simulated behaviour, dialogue and preferences are fictional
+ * and are labelled as such. Never add voice clones, images or implied endorsements.
+ */
+
+export interface LicenseRecord {
+  subject: string
+  status: 'none' | 'pending' | 'granted'
+  scope: string
+  reference: string // contract reference, never a secret
+}
+
+export const LICENSE_RECORDS: LicenseRecord[] = [
+  { subject: 'Joe Rogan', status: 'none', scope: 'Name and show title display only', reference: '' },
+]
+
+export const LEGEND = {
+  fictionalName: 'Rex Calloway',
+  fictionalShow: 'The Calloway Sessions',
+  fictionalTitle: 'Host of the most popular podcast in the (simulated) world',
+  fictionalBio:
+    'Fictional character. Comedian, fight commentator and the most influential long-form podcaster in this simulated world. Famously hard to book: he cares about genuine curiosity, good conversation and how a host treats people.',
+  realName: 'Joe Rogan',
+  realShow: 'The Joe Rogan Experience',
+}
+
+function envFlag(): boolean {
+  try {
+    // import.meta.env is defined under Vite; undefined under plain node scripts
+    const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env
+    return env?.VITE_ENABLE_LICENSED_REAL_PERSON_CONTENT === 'true'
+  } catch {
+    return false
+  }
+}
+
+export function realPersonContentAvailable(): boolean {
+  const rec = LICENSE_RECORDS.find((r) => r.subject === LEGEND.realName)
+  return envFlag() && rec?.status === 'granted'
+}
+
+/** Display name for the endgame guest, respecting the license gate. */
+export function legendDisplay(realPersonContent: boolean): { name: string; show: string; disclaimer: string } {
+  if (realPersonContent && realPersonContentAvailable()) {
+    return {
+      name: LEGEND.realName,
+      show: LEGEND.realShow,
+      disclaimer: 'Licensed name display. All behaviour, dialogue and preferences shown are fictional simulation, not statements by or about the real person.',
+    }
+  }
+  return {
+    name: LEGEND.fictionalName,
+    show: LEGEND.fictionalShow,
+    disclaimer: 'Fictional stand-in for the design target. Real-person content is disabled in this build (see LICENSING.md).',
+  }
+}
