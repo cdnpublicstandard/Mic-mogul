@@ -1,3 +1,4 @@
+import { resolveSocialDecision } from './social'
 import { clamp, type Rng } from '../rng'
 import type { GameState, PendingDecision } from '../types'
 import { DECISIONS, WORLD_EVENTS, type Effect } from '../content/events'
@@ -91,6 +92,12 @@ export function weeklyDecisions(state: GameState, rng: Rng): void {
 export function resolveDecision(state: GameState, decisionId: string, optionId: string, rng: Rng): string {
   const d = state.decisions.find((x) => x.id === decisionId)
   if (!d) return 'Decision not found.'
+  if (d.templateId.startsWith('social:')) {
+    state.decisions = state.decisions.filter((x) => x !== d)
+    const text = resolveSocialDecision(state, d.templateId, optionId, rng)
+    log(state, 'info', `${d.title}: ${text}`)
+    return text
+  }
   const t = DECISIONS.find((x) => x.id === d.templateId)
   const opt = t?.options.find((o) => o.id === optionId)
   state.decisions = state.decisions.filter((x) => x !== d)

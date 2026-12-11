@@ -3,7 +3,7 @@
  * so the whole GameState is JSON-serializable for saves.
  */
 
-export const SAVE_VERSION = 1
+export const SAVE_VERSION = 2
 
 export type Difficulty = 'beginner' | 'normal' | 'professional' | 'expert' | 'legendary'
 export type GameMode = 'career' | 'alternate' | 'sandbox'
@@ -183,6 +183,22 @@ export interface Guest {
   /** Hidden personal preferences revealed only partially to the player. */
   dealbreakers: string[] // 'controversialGuests' | 'lowQualityAudio' | 'hostileHosts' | 'partisanShows' | 'smallShows'
   isReal: false // fictional guests only in default builds
+}
+
+export interface GuestTie {
+  a: string
+  b: string
+  kind: 'feud' | 'alliance'
+  strength: number // 0..100
+  since: number
+  public: boolean // hidden ties still affect booking but are not shown
+  cause: string
+}
+
+export interface Endorsement {
+  guestId: string
+  week: number
+  kind: 'praise' | 'criticism'
 }
 
 export interface Relationship {
@@ -498,6 +514,8 @@ export interface GameState {
   politicsSamples: number
   guests: Guest[]
   relationships: Record<string, Relationship>
+  ties: GuestTie[]
+  endorsements: Endorsement[]
   bookings: Booking[]
   episodes: Episode[]
   activeInterview: InterviewSession | null

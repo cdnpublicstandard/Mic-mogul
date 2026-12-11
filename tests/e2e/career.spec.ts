@@ -48,6 +48,8 @@ test('guest directory search, profile and invitation explanation', async ({ page
   await page.getByLabel('Search', { exact: true }).fill('comedian')
   await page.getByRole('button', { name: 'View' }).first().click()
   await page.getByRole('button', { name: 'Invite to the show' }).click()
+  // some guests charge more than a new show can afford; a zero offer is always sendable
+  await page.getByRole('spinbutton', { name: /Appearance fee/ }).fill('0')
   await page.getByRole('button', { name: 'Send invitation' }).click()
   await expect(page.getByText('Why (visible factors)')).toBeVisible()
 })

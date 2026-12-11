@@ -1,3 +1,4 @@
+import { onEpisodePublished } from './social'
 import { clamp, type Rng } from '../rng'
 import type { Episode, GameState, PoliticalVector } from '../types'
 import { POLITICAL_AXES } from '../types'
@@ -134,6 +135,7 @@ export function publishDraft(state: GameState, opts: PublishOptions, rng: Rng): 
     const b = state.bookings.find((x) => x.id === s.bookingId)
     if (b) b.status = 'completed'
   }
+  onEpisodePublished(state, ep, s.ended, rng)
   log(state, q >= 60 ? 'good' : 'info', `Published #${ep.number} “${ep.title}”. ${ep.summary}`)
   void before
   state.activeInterview = null

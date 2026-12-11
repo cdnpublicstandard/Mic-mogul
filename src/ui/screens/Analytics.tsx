@@ -4,6 +4,7 @@ import { useGame } from '../../store/game'
 import { Card, Empty, Meter, Stat, fmt } from '../components/kit'
 import { audienceSummary } from '../../engine/systems/audience'
 import { credibility } from '../../engine/systems/util'
+import { viewpointDiversity } from '../../engine/systems/social'
 import type { GameState, PoliticalAxis } from '../../engine/types'
 import { REPUTATION_GROUPS, REPUTATION_TRAITS } from '../../engine/types'
 
@@ -76,6 +77,7 @@ export function ReputationScreen() {
         </Card>
         <Card title={`Character traits · Credibility ${credibility(g)}`}>
           <div className="space-y-2">{REPUTATION_TRAITS.map((k) => <Meter key={k} label={k.replace(/([A-Z])/g, ' $1').toLowerCase()} value={g.traits[k]} />)}</div>
+          <div className="mt-3"><Meter label="viewpoint diversity (last 20 guests)" value={viewpointDiversity(g)} tip="How varied your guests' views are, in any direction. High diversity slowly builds trust with journalists and the politically engaged." /></div>
           <p className="mt-3 text-xs text-muted">Popularity, credibility, fame and wealth are separate. You can be famous and distrusted, or trusted and obscure.</p>
         </Card>
         <Card title={`Public identity: ${politicalSummary(g)}`}>

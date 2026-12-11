@@ -1,3 +1,4 @@
+import { generateTies } from './social'
 import { Rng, clamp } from '../rng'
 import type { Difficulty, GameConfig, GameState, PersonalHistoryEvent, Player, Podcast, SkillSet, TimeAllocation } from '../types'
 import { REPUTATION_GROUPS, REPUTATION_TRAITS, SAVE_VERSION, SKILLS } from '../types'
@@ -109,6 +110,8 @@ export function newGame(input: NewGameInput): GameState {
     politicsSamples: 0,
     guests: generateGuests(input.seed),
     relationships: {},
+    ties: [],
+    endorsements: [],
     bookings: [],
     episodes: [],
     activeInterview: null,
@@ -139,6 +142,7 @@ export function newGame(input: NewGameInput): GameState {
     researchBank: {},
     usedEventIds: {},
   }
+  state.ties = generateTies(state.guests, input.seed)
   recomputeProduction(state)
 
   // Pre-existing contacts from background

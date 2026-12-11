@@ -1,3 +1,4 @@
+import { tieBookingFactors } from './social'
 import { clamp, type Rng } from '../rng'
 import type { Booking, BookingFactor, BookingResult, GameState, Guest } from '../types'
 import { DIFFICULTY } from '../config'
@@ -93,6 +94,8 @@ export function bookingFactors(state: GameState, g: Guest, input: InvitationInpu
   if (weekInvites > 4) f.push({ label: 'Word is you’re cold-emailing everyone this week', impact: -(weekInvites - 4) * 4, visible: true })
   // negotiation skill
   f.push({ label: 'Your pitch (negotiation & networking)', impact: Math.round((state.player.skills.negotiation + state.player.skills.networking - 40) * 0.08), visible: true })
+  // who you've hosted lately (feuds, alliances, right of reply)
+  f.push(...tieBookingFactors(state, g))
   // busy promotional schedule
   if (g.lastAppearanceWeek !== null && state.week - g.lastAppearanceWeek < 3) f.push({ label: 'Just did another show; busy schedule', impact: -6, visible: true })
   return f

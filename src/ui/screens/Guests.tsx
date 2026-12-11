@@ -4,6 +4,7 @@ import { Button, Card, Delta, Empty, Field, Modal, Pill, cx, fmt, inputCls, mone
 import { GUEST_ARCHETYPES } from '../../engine/content/guests'
 import { guestById, themeName } from '../../engine/systems/util'
 import { mutualConnections } from '../../engine/systems/booking'
+import { TIE_WINDOW, tiesOf } from '../../engine/systems/social'
 import type { BookingResult, Guest, GameState } from '../../engine/types'
 import { legendDisplay } from '../../engine/licensing'
 
@@ -96,6 +97,7 @@ export function GuestProfile({ guest }: { guest: Guest }) {
   const r = g.relationships[guest.id]
   const known = knownLevel(g, guest)
   const mutual = mutualConnections(g, guest)
+  const publicTies = tiesOf(g, guest.id).filter((x) => x.tie.public).sort((a, b) => b.tie.strength - a.tie.strength).slice(0, 8)
   const [inviting, setInviting] = useState(false)
   return (
     <Card title={ARCH_LABEL[guest.category]}>
@@ -124,6 +126,19 @@ export function GuestProfile({ guest }: { guest: Guest }) {
       {mutual.length > 0 && <p className="mt-2 text-sm">Mutual connections: {mutual.map((m) => <button key={m.id} className="mr-1 underline" onClick={() => selectGuest(m.id)}>{m.name}</button>)}</p>}
       <h3 className="mb-1 mt-3 text-sm font-semibold">Known associates</h3>
       <div className="flex flex-wrap gap-1 text-xs">{guest.connections.slice(0, 10).map((id) => { const c = guestById(g, id); if (!c) return null; return id === g.endgame.legendGuestId ? <Pill key={id} tone="warn">Knows {legendDisplay(g.config.realPersonContent).name}</Pill> : <button key={id} className="rounded border border-line px-1.5 py-0.5 hover:border-accent" onClick={() => selectGuest(id)}>{c.name}</button> })}</div>
+      {publicTies.length > 0 && (
+        <>
+          <h3 className="mb-1 mt-3 text-sm font-semibold">Public allies and rivals</h3>
+          <ul className="space-y-1 text-xs">{publicTies.map(({ other, tie }) => (
+            <li key={other.id} className="flex flex-wrap items-center gap-1">
+              <Pill tone={tie.kind === 'feud' ? 'bad' : 'good'}>{tie.kind === 'feud' ? 'Rival' : 'Ally'}</Pill>
+              <button className="underline" onClick={() => selectGuest(other.id)}>{other.name}</button>
+              <span className="text-muted">· {tie.cause}</span>
+            </li>
+          ))}</ul>
+          <p className="mt-1 text-[11px] text-muted">Hosting someone affects how their allies and rivals see you for about {TIE_WINDOW} weeks. Some ties are private.</p>
+        </>
+      )}
       <div className="mt-4"><Button variant="primary" onClick={() => setInviting(true)} disabled={g.bookings.some((b) => b.guestId === guest.id && b.status === 'scheduled')}>Invite to the show</Button></div>
       {inviting && <InviteModal guest={guest} onClose={() => setInviting(false)} />}
     </Card>

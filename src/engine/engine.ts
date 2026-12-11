@@ -1,3 +1,4 @@
+import { weeklySocial } from './systems/social'
 /**
  * Public engine API. The UI never mutates GameState directly: it calls `apply(state, action)`
  * which clones, runs the deterministic systems, and returns { state, message }.
@@ -192,6 +193,7 @@ function advanceWeekMut(state: GameState, rng: ReturnType<typeof rngOf>): string
   weeklyWorld(state, rng)
   weeklyHistory(state, rng)
   weeklyCrises(state, rng)
+  weeklySocial(state, rng)
   weeklyDecisions(state, rng)
   generateSponsorOffers(state, rng)
   // fame and influence drift toward targets implied by reach and credibility

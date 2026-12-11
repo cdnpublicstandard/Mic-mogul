@@ -1,3 +1,5 @@
+import { generateTies } from './systems/social'
+import type { Guest } from './types'
 import type { GameState } from './types'
 import { SAVE_VERSION } from './types'
 
@@ -15,7 +17,8 @@ export interface SaveFile {
 
 type Migration = (s: Record<string, unknown>) => Record<string, unknown>
 export const MIGRATIONS: Record<number, Migration> = {
-  // 1 -> 2 example (not yet needed): (s) => ({ ...s, newField: default })
+  // 1 -> 2: Phase 2 guest feuds/alliances and endorsements
+  1: (s) => ({ ...s, ties: generateTies(s.guests as Guest[], s.seed as number), endorsements: [] }),
 }
 
 export function migrate(raw: Record<string, unknown>): GameState {
