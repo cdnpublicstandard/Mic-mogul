@@ -51,7 +51,7 @@ export function AudienceScreen() {
         )}
       </Card>
       <Card title="Segment detail" actions={<select aria-label="Sort segments" className="rounded bg-panel2 px-2 py-1 text-xs" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}><option value="listeners">By listeners</option><option value="trust">By trust</option><option value="fatigue">By fatigue</option></select>}>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Scrollable table">
           <table className="w-full text-sm">
             <thead><tr className="text-left text-xs text-muted"><th>Segment</th><th>Age</th><th>Region</th><th className="text-right">Listeners</th><th className="text-right">Penetration</th><th className="text-right">Trust</th><th className="text-right">Fatigue</th><th className="text-right">Sentiment</th><th>Platform</th></tr></thead>
             <tbody>{rows.map((s) => (

@@ -118,7 +118,7 @@ export function NewCareer() {
       </div>
       <ol className="mb-4 flex flex-wrap gap-2" aria-label="Steps">
         {steps.map((s, i) => (
-          <li key={s}><button onClick={() => setStep(i)} className={cx('rounded-full px-3 py-1 text-xs', i === step ? 'bg-accent text-black' : 'bg-panel2 text-muted')} aria-current={i === step ? 'step' : undefined}>{i + 1}. {s}</button></li>
+          <li key={s}><button onClick={() => setStep(i)} className={cx('rounded-full px-3 py-1 text-xs', i === step ? 'bg-accent text-on-accent' : 'bg-panel2 text-muted')} aria-current={i === step ? 'step' : undefined}>{i + 1}. {s}</button></li>
         ))}
       </ol>
       {step === 0 && (
@@ -184,7 +184,7 @@ export function NewCareer() {
             {THEMES.map((t) => {
               const on = p.interests.includes(t.id)
               return <button key={t.id} aria-pressed={on} onClick={() => setP({ interests: on ? p.interests.filter((x) => x !== t.id) : [...p.interests, t.id].slice(-5) })}
-                className={cx('rounded-full border px-2 py-0.5 text-xs', on ? 'border-accent bg-accent text-black' : 'border-line text-muted hover:text-ink')}>{t.name}</button>
+                className={cx('rounded-full border px-2 py-0.5 text-xs', on ? 'border-accent bg-accent text-on-accent' : 'border-line text-muted hover:text-ink')}>{t.name}</button>
             })}
           </div>
         </Card>

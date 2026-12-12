@@ -14,4 +14,17 @@ function csp(): Plugin {
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), csp()],
+  build: {
+    rolldownOptions: {
+      output: {
+        // Separate long-lived vendor code from game code so updates re-download less.
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler|zustand)[\\/]/ },
+            { name: 'charts', test: /node_modules[\\/](recharts|d3-[a-z-]+|victory-vendor|internmap|decimal\.js-light|es-toolkit|eventemitter3|immer|reselect|@reduxjs|react-redux|redux|use-sync-external-store|clsx|tiny-invariant)[\\/]/ },
+          ],
+        },
+      },
+    },
+  },
 })

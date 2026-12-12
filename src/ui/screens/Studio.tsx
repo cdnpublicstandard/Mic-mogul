@@ -92,7 +92,7 @@ export function Studio() {
         <p className="mb-2 text-sm text-muted">No guest needed. Pick up to three themes; your skills and research drive the result.</p>
         <div className="mb-3 flex max-h-40 flex-wrap gap-1 overflow-auto">
           {THEMES.map((t) => { const on = soloThemes.includes(t.id); const pop = g.themes[t.id]?.popularity ?? 0; return (
-            <button key={t.id} aria-pressed={on} onClick={() => setSoloThemes(on ? soloThemes.filter((x) => x !== t.id) : [...soloThemes, t.id].slice(-3))} className={cx('rounded-full border px-2 py-0.5 text-xs', on ? 'border-accent bg-accent text-black' : 'border-line text-muted hover:text-ink')} title={`Popularity ${Math.round(pop)}`}>{t.name}{pop > 70 ? ' 🔥' : ''}</button>
+            <button key={t.id} aria-pressed={on} onClick={() => setSoloThemes(on ? soloThemes.filter((x) => x !== t.id) : [...soloThemes, t.id].slice(-3))} className={cx('rounded-full border px-2 py-0.5 text-xs', on ? 'border-accent bg-accent text-on-accent' : 'border-line text-muted hover:text-ink')} title={`Popularity ${Math.round(pop)}`}>{t.name}{pop > 70 ? ' 🔥' : ''}</button>
           ) })}
         </div>
         <Button variant="primary" disabled={!!blocker || soloThemes.length === 0} onClick={() => { const r = dispatch({ type: 'startSolo', themes: soloThemes }); if (r.ok) go('interview'); else toast(r.message ?? '', 'bad') }}>Record solo episode</Button>
@@ -263,7 +263,7 @@ export function Episodes() {
       </div>
       {list.length === 0 ? <Empty>No episodes yet. Record one in the studio.</Empty> : (
         <Card>
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Scrollable table">
             <table className="w-full text-sm">
               <thead><tr className="text-left text-xs text-muted"><th>#</th><th>Title</th><th>Week</th><th className="text-right">Quality</th><th className="text-right">Guest sat.</th><th className="text-right">Controversy</th><th className="text-right">New</th><th className="text-right">Lost</th></tr></thead>
               <tbody>{list.slice(0, 200).map((e) => (

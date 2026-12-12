@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useState, type ComponentType } from 'react'
 import { useGame, type Screen } from '../store/game'
 import { Button, Modal, cx, fmt, money } from './components/kit'
 import { dateLabel, playerRank, careerYear } from '../engine/systems/util'
@@ -6,17 +6,32 @@ import { episodesThisWeek, recordingCapacity } from '../engine/systems/episodes'
 import { upcomingBookings } from '../engine/systems/booking'
 import { legendDisplay } from '../engine/licensing'
 import type { GameState, LogEntry } from '../engine/types'
-import { Dashboard } from './screens/Dashboard'
-import { Planner } from './screens/Planner'
-import { Guests } from './screens/Guests'
-import { Studio, InterviewScreen, PublishScreen, Episodes } from './screens/Studio'
-import { AudienceScreen, ReputationScreen } from './screens/Analytics'
-import { Competitors, NewsScreen } from './screens/World'
-import { FinanceScreen, SponsorsScreen, EquipmentScreen } from './screens/Business'
-import { CompanyScreen } from './screens/Company'
-import { PersonalScreen, CrisisScreen } from './screens/Personal'
-import { ObjectiveScreen } from './screens/Objective'
-import { AchievementsScreen, HistoryScreen, SavesScreen, SettingsScreen, HelpScreen, EndScreen } from './screens/Meta'
+import { EndScreen, HelpScreen } from './screens/Meta'
+
+// Screens load on first visit (smaller first download).
+const named = <K extends string>(load: () => Promise<Record<K, ComponentType>>, key: K) => lazy(() => load().then((m) => ({ default: m[key] })))
+const Dashboard = named(() => import('./screens/Dashboard'), 'Dashboard')
+const Planner = named(() => import('./screens/Planner'), 'Planner')
+const Guests = named(() => import('./screens/Guests'), 'Guests')
+const Studio = named(() => import('./screens/Studio'), 'Studio')
+const InterviewScreen = named(() => import('./screens/Studio'), 'InterviewScreen')
+const PublishScreen = named(() => import('./screens/Studio'), 'PublishScreen')
+const Episodes = named(() => import('./screens/Studio'), 'Episodes')
+const AudienceScreen = named(() => import('./screens/Analytics'), 'AudienceScreen')
+const ReputationScreen = named(() => import('./screens/Analytics'), 'ReputationScreen')
+const Competitors = named(() => import('./screens/World'), 'Competitors')
+const NewsScreen = named(() => import('./screens/World'), 'NewsScreen')
+const FinanceScreen = named(() => import('./screens/Business'), 'FinanceScreen')
+const SponsorsScreen = named(() => import('./screens/Business'), 'SponsorsScreen')
+const EquipmentScreen = named(() => import('./screens/Business'), 'EquipmentScreen')
+const CompanyScreen = named(() => import('./screens/Company'), 'CompanyScreen')
+const PersonalScreen = named(() => import('./screens/Personal'), 'PersonalScreen')
+const CrisisScreen = named(() => import('./screens/Personal'), 'CrisisScreen')
+const ObjectiveScreen = named(() => import('./screens/Objective'), 'ObjectiveScreen')
+const AchievementsScreen = named(() => import('./screens/Meta'), 'AchievementsScreen')
+const HistoryScreen = named(() => import('./screens/Meta'), 'HistoryScreen')
+const SavesScreen = named(() => import('./screens/Meta'), 'SavesScreen')
+const SettingsScreen = named(() => import('./screens/Meta'), 'SettingsScreen')
 
 const NAV: { group: string; items: { id: Screen; label: string; icon: string }[] }[] = [
   { group: 'Career', items: [
@@ -93,14 +108,14 @@ export function Shell() {
                 <button key={it.id} onClick={() => { go(it.id); setNavOpen(false) }} aria-current={screen === it.id ? 'page' : undefined}
                   className={cx('flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm', screen === it.id ? 'bg-panel2 text-ink' : 'text-muted hover:text-ink')}>
                   <span aria-hidden>{it.icon}</span><span className="flex-1">{it.id === 'objective' ? legend.name : it.label}</span>
-                  {!!badges[it.id] && <span className="rounded-full bg-accent px-1.5 text-[10px] font-bold text-black">{badges[it.id]}</span>}
+                  {!!badges[it.id] && <span className="rounded-full bg-accent px-1.5 text-[10px] font-bold text-on-accent">{badges[it.id]}</span>}
                 </button>
               ))}
             </div>
           ))}
         </nav>
-        <main className="min-w-0 flex-1 overflow-y-auto p-3 sm:p-5" id="main">
-          <ScreenView screen={screen} />
+        <main className="min-w-0 flex-1 overflow-y-auto p-3 sm:p-5" id="main" tabIndex={0} aria-label="Screen content">
+          <Suspense fallback={<p className="text-sm text-muted" role="status">Loading…</p>}><ScreenView screen={screen} /></Suspense>
         </main>
       </div>
       <WeekSummary data={summary} onClose={() => setSummary(null)} />

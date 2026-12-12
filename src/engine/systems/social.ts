@@ -68,14 +68,21 @@ export function tiesOf(state: GameState, guestId: string): { other: Guest; tie: 
 }
 
 function tieBetween(state: GameState, a: string, b: string): GuestTie | undefined {
-  const k = tieKey(a, b)
-  return state.ties.find((t) => tieKey(t.a, t.b) === k)
+  // same result as comparing tieKey(t.a, t.b) === tieKey(a, b), without building strings
+  return state.ties.find((t) => (t.a === a && t.b === b) || (t.a === b && t.b === a))
 }
 
 /** Booking factors caused by who you've hosted recently. Hidden ties stay hidden from the player. */
 export function tieBookingFactors(state: GameState, g: Guest): { label: string; impact: number; visible: boolean }[] {
   const out: { label: string; impact: number; visible: boolean }[] = []
-  const recent = state.episodes.filter((e) => e.guestId && e.guestId !== g.id && state.week - e.week <= TIE_WINDOW)
+  // episodes are in publish order, so scan back only through the window
+  const recent: Episode[] = []
+  for (let i = state.episodes.length - 1; i >= 0; i--) {
+    const e = state.episodes[i]
+    if (state.week - e.week > TIE_WINDOW) break
+    if (e.guestId && e.guestId !== g.id) recent.push(e)
+  }
+  recent.reverse()
   for (const ep of recent) {
     const t = tieBetween(state, g.id, ep.guestId!)
     if (!t) continue

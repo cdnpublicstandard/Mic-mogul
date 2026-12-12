@@ -87,7 +87,9 @@ export function weeklyCompetitors(state: GameState, rng: Rng): void {
 }
 
 function bookGuest(state: GameState, c: Competitor, rng: Rng, minFame: number): void {
-  const pool = state.guests.filter((g) => g.fame >= minFame - 20 && !isProtected(g) && !state.bookings.some((b) => b.guestId === g.id && b.status === 'scheduled'))
+  const busy = new Set<string>()
+  for (const b of state.bookings) if (b.status === 'scheduled') busy.add(b.guestId)
+  const pool = state.guests.filter((g) => g.fame >= minFame - 20 && !isProtected(g) && !busy.has(g.id))
   if (!pool.length) return
   const g = rng.pick(pool)
   g.lastAppearanceWeek = state.week

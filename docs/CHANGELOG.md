@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.9.0 — 2026-12-12
+- Phase 9: lazy-loaded screens and vendor chunks, colour-contrast fixes (WCAG AA in both themes), focusable scroll regions, 4x faster simulation with identical results.
+
 ## 0.8.0 — 2026-12-12
 - Phase 8: road to the Legend (noticed, optional guest spot on the Legend's show), legacy mode after victory with 8 legacy goals, retire, legacy score. Save version 7.
 

@@ -205,8 +205,10 @@ export function upcomingBookings(state: GameState): Booking[] {
 export function suggestedGuests(state: GameState, n = 8): Guest[] {
   const L = state.audience.totalListeners
   const reachFame = clamp((Math.log10(L + 10) / 6.3) * 100 + 12, 10, 100)
+  const busy = new Set<string>()
+  for (const b of state.bookings) if (b.status === 'scheduled') busy.add(b.guestId)
   return state.guests
-    .filter((g) => g.id !== 'legend' && g.fame <= reachFame && !state.bookings.some((b) => b.guestId === g.id && b.status === 'scheduled'))
+    .filter((g) => g.id !== 'legend' && g.fame <= reachFame && !busy.has(g.id))
     .map((g) => ({ g, s: (g.interests.some((t) => state.player.interests.includes(t)) ? 20 : 0) + (state.relationships[g.id]?.trust ?? 0) + g.fame * 0.5 }))
     .sort((a, b) => b.s - a.s)
     .slice(0, n)

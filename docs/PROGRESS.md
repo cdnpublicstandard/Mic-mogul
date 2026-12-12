@@ -1,14 +1,14 @@
 # Progress
 
-_Last updated: 2026-12-12. Current phase: **Phase 8 complete (road to the Legend, legacy mode); Phase 9 next.**_
+_Last updated: 2026-12-12. Current phase: **Phase 9 complete (performance, accessibility); Phase 10 next.**_
 
-## Test results (actually executed on 2026-12-12, after Phase 8)
+## Test results (actually executed on 2026-12-12, after Phase 9)
 | Check | Command | Result |
 |---|---|---|
 | Type check | `npm run typecheck` | clean |
-| Production build | `npm run build` | succeeds; one JS chunk ~967 kB (Vite size warning) |
+| Production build | `npm run build` | succeeds, no size warning; first load ~500 kB JS (react 219 kB + app 281 kB), charts 469 kB on demand, each screen 4–17 kB |
 | Unit tests | `npm test` | **70 / 70 passed** (Vitest, ~2 s) |
-| Browser tests | `npm run test:e2e` | **12 / 12 passed** (6 specs × desktop + Pixel 7 mobile, incl. axe scan, the example guest pack, and legacy mode after an imported winning save) |
+| Browser tests | `npm run test:e2e` | **16 / 16 passed** (8 specs × desktop + Pixel 7 mobile: career flow, guests, all screens, dashboard axe, guest pack, legacy mode, and full WCAG 2 AA axe scans incl. colour contrast of all 21 screens in dark and light themes) |
 | Batch balance | `npm run simulate -- 80 1040` | 80 bot careers, 308 s, results below |
 | Political symmetry | `npx tsx scripts/lean-check.ts 40 <offset>` ×5 | 200 paired careers (same seed, only lean differs): left 89 wins, right 81; discordant pairs 35 vs 34 |
 
@@ -110,18 +110,23 @@ _Last updated: 2026-12-12. Current phase: **Phase 8 complete (road to the Legend
 - Legacy mode after victory: keep playing with no deadline, 8 legacy goals (including a return visit from the Legend), retire at any time, legacy score on the victory screen. Later setbacks retire you as a winner.
 - Save version 7 with migration from 6 (tested).
 
+## Completed in Phase 9
+- Code-splitting: every screen loads on first visit; React and the charts library are separate long-lived chunks. Vite's size warning is gone.
+- Colour contrast: light theme uses white text on amber/red fills (new `--on-accent` colour); locked achievements no longer fade below contrast. All 21 screens pass axe WCAG 2 A/AA, colour contrast included, in both themes on desktop and mobile.
+- Keyboard: scrollable tables, lists and the main area are focusable so keyboard users can scroll them.
+- Simulation speed: a 20-year bot career went from ~4.1 s to ~1.0 s by removing quadratic scans (rival guest booking, suggestions, tie lookups). Results are identical before and after (3-career fingerprint check).
+
 ## Partial
 - Influence engine: tracked and shown, few mechanics depend on it yet.
-- Accessibility: axe passes on serious/critical except colour contrast, which is excluded and not yet audited.
+- Translations: not started (English only).
 
 ## Outstanding (by phase)
 - Real-world data itself: none; needs a licensed source and owner approval (hooks are in place).
-- Phase 9–10: polish, code-splitting, i18n, 10,000-career balancing, deployment (needs approval).
+- Phase 10: 10,000-career balancing; deployment needs the owner's approval.
 - Optional cloud saves (Supabase) — not started; not required for local play.
 
 ## Blockers
 - None. Code is on GitHub at cdnpublicstandard/Mic-mogul (main).
 
 ## Next actions
-1. Phase 9: polish, code-splitting, colour-contrast audit, accessibility.
-2. Phase 10: 1,000+ career batch and retune the strategy spread.
+1. Phase 10: 10,000-career batch, retune difficulty and strategy spread, release prep.

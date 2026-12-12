@@ -16,8 +16,8 @@ export function AchievementsScreen() {
       <h1 className="text-2xl font-bold">Achievements <span className="text-base font-normal text-muted">{got.size}/{ACHIEVEMENTS.length}</span></h1>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {ACHIEVEMENTS.map((a) => (
-          <div key={a.id} className={cx('rounded-lg border p-3', got.has(a.id) ? 'border-accent bg-panel' : 'border-line bg-panel opacity-60')}>
-            <div className="font-semibold">{got.has(a.id) ? '🏅' : '🔒'} {a.name}</div>
+          <div key={a.id} className={cx('rounded-lg border p-3', got.has(a.id) ? 'border-accent bg-panel' : 'border-dashed border-line bg-panel')}>
+            <div className={cx('font-semibold', !got.has(a.id) && 'text-muted')}><span aria-hidden>{got.has(a.id) ? '🏅' : '🔒'}</span> {a.name}{!got.has(a.id) && <span className="sr-only"> (locked)</span>}</div>
             <div className="text-xs text-muted">{a.description}{got.has(a.id) ? ` · week ${got.get(a.id)! + 1}` : ''}</div>
           </div>
         ))}

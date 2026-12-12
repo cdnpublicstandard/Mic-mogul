@@ -12,6 +12,7 @@
   --color-good: var(--good);
   --color-bad: var(--bad);
   --color-warn: var(--warn);
+  --color-on-accent: var(--on-accent);
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
@@ -27,6 +28,7 @@
   --good: #34d399;
   --bad: #f87171;
   --warn: #fbbf24;
+  --on-accent: #000000; /* text on accent / bad fills */
   color-scheme: dark;
 }
 :root.light {
@@ -41,6 +43,7 @@
   --good: #047857;
   --bad: #b91c1c;
   --warn: #a16207;
+  --on-accent: #ffffff;
   color-scheme: light;
 }
 

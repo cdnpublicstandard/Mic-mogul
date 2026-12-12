@@ -80,7 +80,7 @@ export function NewsScreen() {
       )}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Trending topics" actions={<span className="text-xs text-muted">popularity · saturation</span>}>
-          <ul className="max-h-[60vh] space-y-1 overflow-auto text-sm">
+          <ul className="max-h-[60vh] space-y-1 overflow-auto text-sm" tabIndex={0} aria-label="Trending topics list">
             {trending.slice(0, 40).map(({ t, s }) => (
               <li key={t.id} className="flex items-center gap-2">
                 <span className="w-40 shrink-0 truncate">{t.name}</span>
@@ -95,7 +95,7 @@ export function NewsScreen() {
           <Field label=""><select className={cx(inputCls, 'py-1 text-xs')} value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} aria-label="Filter news"><option value="all">All</option><option value="world">World</option><option value="competitor">Competitors</option><option value="industry">Industry</option><option value="tip">Tips</option></select></Field>
         }>
           {g.news.length === 0 ? <Empty>No news yet.</Empty> : (
-            <ul className="max-h-[60vh] space-y-2 overflow-auto text-sm">
+            <ul className="max-h-[60vh] space-y-2 overflow-auto text-sm" tabIndex={0} aria-label="News headlines">
               {g.news.filter((n) => filter === 'all' || n.kind === filter).slice().reverse().slice(0, 80).map((n) => (
                 <li key={n.id}><div className="font-medium">{n.headline}</div>{n.body && <div className="text-xs text-muted">{n.body}</div>}<div className="text-[10px] text-muted">Week {n.week + 1} · {n.kind} · simulated</div></li>
               ))}

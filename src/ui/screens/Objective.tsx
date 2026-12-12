@@ -77,7 +77,7 @@ export function ObjectiveScreen() {
           </div>
           <div className="mt-3">
             <div className="mb-1 text-xs text-muted">Topics (publicly known interests: pick up to 3)</div>
-            <div className="flex flex-wrap gap-1">{Array.from(new Set([...lg.interests, ...g.player.interests])).map((t) => { const on = terms.topics.includes(t); return <button key={t} aria-pressed={on} onClick={() => setTerms({ ...terms, topics: on ? terms.topics.filter((x) => x !== t) : [...terms.topics, t].slice(-3) })} className={cx('rounded-full border px-2 py-0.5 text-xs', on ? 'border-accent bg-accent text-black' : 'border-line text-muted')}>{themeName(t)}</button> })}</div>
+            <div className="flex flex-wrap gap-1">{Array.from(new Set([...lg.interests, ...g.player.interests])).map((t) => { const on = terms.topics.includes(t); return <button key={t} aria-pressed={on} onClick={() => setTerms({ ...terms, topics: on ? terms.topics.filter((x) => x !== t) : [...terms.topics, t].slice(-3) })} className={cx('rounded-full border px-2 py-0.5 text-xs', on ? 'border-accent bg-accent text-on-accent' : 'border-line text-muted')}>{themeName(t)}</button> })}</div>
           </div>
           <div className="mt-4 flex items-center gap-3">
             <Button variant="primary" disabled={!acc.eligible || terms.topics.length === 0} onClick={() => { const r = dispatch({ type: 'legendRequest', terms }); toast(r.message ?? '', r.ok ? 'good' : 'bad') }}>Send the request</Button>

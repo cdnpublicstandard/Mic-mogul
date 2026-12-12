@@ -64,10 +64,10 @@ export function Button({ variant = 'subtle', size = 'md', className, ...rest }: 
       className={cx(
         'inline-flex items-center justify-center gap-1 rounded-lg font-medium transition disabled:cursor-not-allowed disabled:opacity-40',
         size === 'sm' ? 'px-2.5 py-1 text-xs' : 'px-3.5 py-2 text-sm',
-        variant === 'primary' && 'bg-accent text-black hover:brightness-110',
+        variant === 'primary' && 'bg-accent text-on-accent hover:brightness-110',
         variant === 'subtle' && 'border border-line bg-panel2 text-ink hover:border-accent',
         variant === 'ghost' && 'text-muted hover:text-ink',
-        variant === 'danger' && 'bg-bad text-black hover:brightness-110',
+        variant === 'danger' && 'bg-bad text-on-accent hover:brightness-110',
         className,
       )}
     />
@@ -139,7 +139,7 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: 
     <div role="tablist" className="mb-3 flex flex-wrap gap-1">
       {tabs.map((t) => (
         <button key={t.id} role="tab" aria-selected={value === t.id} onClick={() => onChange(t.id)}
-          className={cx('rounded-lg px-3 py-1.5 text-sm', value === t.id ? 'bg-accent text-black' : 'bg-panel2 text-muted hover:text-ink')}>{t.label}</button>
+          className={cx('rounded-lg px-3 py-1.5 text-sm', value === t.id ? 'bg-accent text-on-accent' : 'bg-panel2 text-muted hover:text-ink')}>{t.label}</button>
       ))}
     </div>
   )

@@ -119,7 +119,7 @@ export function EquipmentScreen() {
         <Stat label="Studio rent" value={`${money(STUDIO_LEVELS[g.studioLevel - 1].rent)}/wk`} />
       </div>
       <Card title="Studio progression">
-        <ol className="mb-3 flex flex-wrap gap-1 text-xs">{STUDIO_LEVELS.map((s) => <li key={s.level} className={cx('rounded px-2 py-1', s.level <= g.studioLevel ? 'bg-accent text-black' : 'bg-panel2 text-muted')}>{s.level}. {s.name}</li>)}</ol>
+        <ol className="mb-3 flex flex-wrap gap-1 text-xs">{STUDIO_LEVELS.map((s) => <li key={s.level} className={cx('rounded px-2 py-1', s.level <= g.studioLevel ? 'bg-accent text-on-accent' : 'bg-panel2 text-muted')}>{s.level}. {s.name}</li>)}</ol>
         {next ? (
           <div className="flex flex-wrap items-center gap-3 text-sm">
             <span>Next: <b>{next.name}</b> · {money(next.upgradeCost)} · rent {money(next.rent)}/wk · needs {fmt(next.minListeners)} listeners</span>
@@ -128,7 +128,7 @@ export function EquipmentScreen() {
         ) : <p className="text-sm">You run an international media network.</p>}
       </Card>
       <Card title="Equipment store" actions={<select className={cx(inputCls, 'py-1 text-xs')} value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Filter equipment"><option value="">All kinds</option>{kinds.map((k) => <option key={k}>{k}</option>)}</select>}>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Scrollable table">
           <table className="w-full text-sm">
             <thead><tr className="text-left text-xs text-muted"><th>Item</th><th>Kind</th><th className="text-right">Cost</th><th className="text-right">Quality</th><th className="text-right">Reliability</th><th className="text-right">Upkeep</th><th></th></tr></thead>
             <tbody>{items.map((e) => {

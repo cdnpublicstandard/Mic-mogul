@@ -57,7 +57,7 @@ export function Guests() {
         <Card title={`${list.length} results`}>
           {list.length === 0 ? <Empty>No guests match. Try widening the filters.</Empty> : (
             <>
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Scrollable table">
                 <table className="w-full text-sm">
                   <thead><tr className="text-left text-xs text-muted"><th className="py-1">Name</th><th>Role</th><th className="text-right">Fame</th><th className="text-right">Relationship</th><th></th></tr></thead>
                   <tbody>
@@ -165,7 +165,7 @@ function InviteModal({ guest, onClose }: { guest: Guest; onClose: () => void }) 
         <div className="space-y-3">
           <div>
             <div className="mb-1 text-xs text-muted">Proposed topics (up to 3)</div>
-            <div className="flex flex-wrap gap-1">{pool.map((t) => { const on = themes.includes(t); return <button key={t} aria-pressed={on} onClick={() => setThemes(on ? themes.filter((x) => x !== t) : [...themes, t].slice(-3))} className={cx('rounded-full border px-2 py-0.5 text-xs', on ? 'border-accent bg-accent text-black' : 'border-line text-muted')}>{themeName(t)}</button> })}</div>
+            <div className="flex flex-wrap gap-1">{pool.map((t) => { const on = themes.includes(t); return <button key={t} aria-pressed={on} onClick={() => setThemes(on ? themes.filter((x) => x !== t) : [...themes, t].slice(-3))} className={cx('rounded-full border px-2 py-0.5 text-xs', on ? 'border-accent bg-accent text-on-accent' : 'border-line text-muted')}>{themeName(t)}</button> })}</div>
           </div>
           <Field label="Appearance fee / honorarium ($)" hint={guest.appearanceCost ? `Their usual fee is ${money(guest.appearanceCost)}.` : 'Most guests appear for free.'}><input className={inputCls} type="number" min={0} max={1_000_000} value={fee} onChange={(e) => setFee(Math.max(0, Math.min(1_000_000, Number(e.target.value) || 0)))} /></Field>
           <Field label="Preferred recording week"><select className={inputCls} value={weeksOut} onChange={(e) => setWeeksOut(Number(e.target.value))}>{[1, 2, 3, 4, 6, 8].map((w) => <option key={w} value={w}>In {w} week{w > 1 ? 's' : ''}</option>)}</select></Field>
