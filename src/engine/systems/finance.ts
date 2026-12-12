@@ -1,3 +1,5 @@
+import { cashFlow, ledgerRow } from './ledger'
+import { businessLedger, networkValuation, staffSkill } from './business'
 import { clamp, type Rng } from '../rng'
 import type { GameState } from '../types'
 import { CATEGORY_BY_ID } from '../content/categories'
@@ -17,7 +19,7 @@ export function recomputeProduction(state: GameState): void {
   const gear = Object.values(best).reduce((s, v) => s + v, 0) // max ~ 200
   const skill = state.player.skills.technicalProduction
   const cap = STUDIO_LEVELS[state.studioLevel - 1].qualityCap
-  state.productionQuality = Math.round(clamp(10 + gear * 0.38 + skill * 0.2, 0, cap))
+  state.productionQuality = Math.round(clamp(10 + gear * 0.38 + skill * 0.2 + staffSkill(state, 'producer') / 6, 0, cap))
 }
 
 export function equipmentUpkeep(state: GameState): number {
@@ -30,7 +32,7 @@ export function buyEquipment(state: GameState, id: string): string | null {
   if (state.equipment.includes(id)) return 'You already own this.'
   if (e.minStudio > state.studioLevel) return `Requires a ${STUDIO_LEVELS[e.minStudio - 1].name}.`
   if (state.finance.cash < e.cost) return 'Not enough cash.'
-  state.finance.cash -= e.cost
+  cashFlow(state, 'equipmentPurchases', -e.cost)
   state.finance.totalSpent += e.cost
   state.equipment.push(id)
   recomputeProduction(state)
@@ -43,7 +45,7 @@ export function sellEquipment(state: GameState, id: string): string | null {
   if (!e || !state.equipment.includes(id)) return 'You do not own this.'
   const value = Math.round(e.cost * 0.4)
   state.equipment = state.equipment.filter((x) => x !== id)
-  state.finance.cash += value
+  cashFlow(state, 'equipmentSales', value)
   recomputeProduction(state)
   log(state, 'money', `Sold ${e.name} for $${value.toLocaleString()}.`)
   return null
@@ -54,7 +56,7 @@ export function upgradeStudio(state: GameState): string | null {
   if (!next) return 'Already at the top studio level.'
   if (state.audience.totalListeners < next.minListeners) return `Needs ${next.minListeners.toLocaleString()} listeners to justify.`
   if (state.finance.cash < next.upgradeCost) return 'Not enough cash.'
-  state.finance.cash -= next.upgradeCost
+  cashFlow(state, 'studioUpgrade', -next.upgradeCost)
   state.finance.totalSpent += next.upgradeCost
   state.studioLevel = next.level
   recomputeProduction(state)
@@ -167,7 +169,7 @@ export function weeklyFinance(state: GameState, episodesThisWeek: number, guestF
   const expenses: Record<string, number> = {}
   const L = state.audience.totalListeners
   const cat = CATEGORY_BY_ID[state.podcast.categoryId]
-  const adMult = state.week < (state.flags.adRateUntil as number) ? (state.flags.adRateMult as number) : 1
+  const adMult = (state.week < (state.flags.adRateUntil as number) ? (state.flags.adRateMult as number) : 1) * ((state.flags.adMarket as number | undefined) ?? 1)
   if (episodesThisWeek > 0 && L >= 300) {
     const downloads = L * ECONOMY.downloadsPerListenerPerEpisode * episodesThisWeek
     const qualityFactor = 0.6 + state.productionQuality / 250
@@ -201,6 +203,7 @@ export function weeklyFinance(state: GameState, episodesThisWeek: number, guestF
   if (f.debt > 0) expenses.interest = Math.round((f.debt * f.loanRate) / 52)
   const businessSavings = clamp(state.timePlan.business * 0.01 + state.player.skills.financialManagement / 1000, 0, 0.12)
   for (const k of Object.keys(expenses)) if (k !== 'interest' && k !== 'guestFees') expenses[k] = Math.round(expenses[k] * (1 - businessSavings))
+  businessLedger(state, income, expenses)
   // equipment failure (reliability)
   for (const id of state.equipment) {
     const e = EQUIPMENT_BY_ID[id]
@@ -215,8 +218,9 @@ export function weeklyFinance(state: GameState, episodesThisWeek: number, guestF
   f.cash += totalIn - totalOut
   f.totalEarned += totalIn
   f.totalSpent += totalOut
-  f.weeklyLedger.push({ week: state.week, income, expenses })
-  if (f.weeklyLedger.length > ECONOMY.maxLedgerHistory) f.weeklyLedger.shift()
+  const row = ledgerRow(state)
+  for (const [k, v] of Object.entries(income)) row.income[k] = (row.income[k] ?? 0) + v
+  for (const [k, v] of Object.entries(expenses)) row.expenses[k] = (row.expenses[k] ?? 0) + v
   // sponsor expiry
   for (const c of [...state.sponsors]) {
     if (state.week >= c.endWeek) {
@@ -261,5 +265,5 @@ export function companyValuation(state: GameState): number {
   const { revenue, expenses } = lastLedgerTotals(state, 13)
   const annualProfit = ((revenue - expenses) / 13) * 52
   const audienceValue = state.audience.totalListeners * 2.5
-  return Math.max(0, Math.round(audienceValue + Math.max(0, annualProfit) * 4 + state.equipment.reduce((s, id) => s + (EQUIPMENT_BY_ID[id]?.cost ?? 0) * 0.4, 0) - state.finance.debt))
+  return Math.max(0, Math.round(networkValuation(state) + audienceValue + Math.max(0, annualProfit) * 4 + state.equipment.reduce((s, id) => s + (EQUIPMENT_BY_ID[id]?.cost ?? 0) * 0.4, 0) - state.finance.debt))
 }

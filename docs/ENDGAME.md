@@ -16,7 +16,7 @@ The only career victory: a Legend interview that is **booked, recorded, complete
 | Direct rapport with the Legend | 0.06 |
 
 ## Gates (all required)
-Score ≥ 72 + difficulty offset (beginner −6, normal 0, professional +7, expert +10, legendary +13) · ≥250,000 listeners · no active crisis · not in cooldown · ≥5 recording hours/week · at least one path.
+Score ≥ 74 + difficulty offset (beginner −6, normal 0, professional +7, expert +10, legendary +11) · ≥250,000 listeners · no active crisis · not in cooldown · ≥5 recording hours/week · at least one path.
 
 ## Paths (any one)
 Top-25 show · a referral from the Legend's circle · fame 75+ · credibility 80+ with 10+ strong guest episodes.

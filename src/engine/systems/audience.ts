@@ -1,3 +1,4 @@
+import { reachMultiplier } from './business'
 import { effectiveClips } from './prep'
 import { clamp, type Rng } from '../rng'
 import type { AudienceSegment, Episode, GameState } from '../types'
@@ -66,7 +67,7 @@ export function applyEpisode(state: GameState, ep: Episode, rng: Rng): { gained:
   const chartReach = rank <= 100 ? Math.pow(101 - rank, 1.6) * 25 : 0
   const viral = ep.metrics.viral / 100
   const clipBoost = 1 + effectiveClips(ep.clips, ep.clipMoments ?? ep.clips) * 0.12 * (state.podcast.platforms.includes('shorts') ? 1.5 : 1)
-  const cold = (40 + marketingReach + guestReach + chartReach) * (0.6 + platformReach * 0.5) * clipBoost * (1 + viral * viral * 6)
+  const cold = (40 + marketingReach + guestReach + chartReach) * (0.6 + platformReach * 0.5) * clipBoost * reachMultiplier(state) * (1 + viral * viral * 6)
   const warm = total * 0.05 * (0.5 + viral)
   let gained = 0
   let lost = 0

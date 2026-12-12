@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0 — 2026-12-12
+- Phase 6: 203 career events, ad market cycle, rival booking poaching, copycat shows, single cash ledger for every operating cash movement, paired political-symmetry script.
+
+## 0.5.0 — 2026-12-12
+- Phase 5: Company screen with staff, co-host, cross-promotion, networks, merch and tours. Weekly production-quality update. Access threshold 74; legendary offset +11. Save version 5.
+
 ## 0.4.0 — 2026-12-12
 - Phase 4: fictional outlets, crisis phases, episode-driven scandals, corrections, lawsuits, sponsor ultimatums. Save version 4.
 

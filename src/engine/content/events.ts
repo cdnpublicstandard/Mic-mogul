@@ -1,3 +1,4 @@
+import { DECISIONS_2, HISTORY_TEMPLATES_2, WORLD_EVENTS_2 } from './events2'
 import type { HistoryTruth, ReputationGroup, ReputationTrait, Skill } from '../types'
 
 export interface Effect {
@@ -30,7 +31,7 @@ export interface HistoryTemplate {
   backgrounds?: string[] // more likely for these backgrounds
 }
 
-export const HISTORY_TEMPLATES: HistoryTemplate[] = [
+const HISTORY_BASE: HistoryTemplate[] = [
   // negative
   { id: 'old-posts', title: 'Offensive old social media posts', description: 'A batch of crude jokes and insults posted years ago.', valence: 'negative', severity: [25, 70], truthWeights: { verified: 5, misleading: 3, fabricated: 1 }, sources: ['Online communities', 'Rival podcasters', 'Investigative journalism'], backgrounds: ['creator', 'comedian', 'student'] },
   { id: 'bankruptcy', title: 'Previous bankruptcy', description: 'A personal bankruptcy filing after a failed venture.', valence: 'negative', severity: [10, 35], truthWeights: { verified: 8, misleading: 2 }, sources: ['Legal proceedings', 'Investigative journalism'], backgrounds: ['entrepreneur', 'unemployed'] },
@@ -84,7 +85,7 @@ export interface WorldEventTemplate {
   minWeek?: number
 }
 
-export const WORLD_EVENTS: WorldEventTemplate[] = [
+const WORLD_BASE: WorldEventTemplate[] = [
   { id: 'election-season', headline: 'Election season heats up', body: 'Campaigns dominate the news cycle. Political content surges, and so does polarization.', boostThemes: ['elections', 'political-polarization', 'comedy-politics', 'populist-movements'], boost: 25 },
   { id: 'recession', headline: 'Simulated economy tips into recession', body: 'Advertisers trim budgets. Money and job-security topics surge.', boostThemes: ['inflation', 'small-business', 'money-mindset', 'housing'], boost: 20, adRateMult: 0.75, durationWeeks: 26 },
   { id: 'boom', headline: 'Ad market booms', body: 'Brands are spending freely on podcasts this quarter.', boostThemes: ['startups', 'marketing-growth'], boost: 10, adRateMult: 1.25, durationWeeks: 13 },
@@ -149,7 +150,7 @@ export interface DecisionTemplate {
   options: { id: string; label: string; hint: string; effect: Effect; risk?: { p: number; fail: Effect } }[]
 }
 
-export const DECISIONS: DecisionTemplate[] = [
+const DECISIONS_BASE: DecisionTemplate[] = [
   { id: 'family-birthday', title: 'Family birthday vs recording', body: 'A close family member’s birthday falls on your recording day.', weight: 3, options: [
     { id: 'family', label: 'Go to the party', hint: 'Lose a little momentum, gain stability.', effect: { relStability: 10, satisfaction: 6, stress: -6, listenersPct: -0.01, text: 'You went to the party. Family appreciated it.' } },
     { id: 'record', label: 'Record anyway', hint: 'Keep the schedule, strain relationships.', effect: { relStability: -12, stress: 5, text: 'You recorded. Someone at home is upset.' } },
@@ -244,3 +245,8 @@ export const DECISIONS: DecisionTemplate[] = [
     { id: 'decline', label: 'Decline', hint: 'Avoid debt.', effect: { text: 'You declined the loan.' } },
   ] },
 ]
+
+
+export const HISTORY_TEMPLATES: HistoryTemplate[] = [...HISTORY_BASE, ...HISTORY_TEMPLATES_2]
+export const WORLD_EVENTS: WorldEventTemplate[] = [...WORLD_BASE, ...WORLD_EVENTS_2]
+export const DECISIONS: DecisionTemplate[] = [...DECISIONS_BASE, ...DECISIONS_2]

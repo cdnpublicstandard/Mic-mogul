@@ -1,3 +1,4 @@
+import { cashFlow } from './ledger'
 import { clamp, type Rng } from '../rng'
 import type { Crisis, GameState, HistoryTruth } from '../types'
 import { DIFFICULTY } from '../config'
@@ -62,7 +63,7 @@ export function respondToCrisis(state: GameState, crisisId: string, response: Cr
   if (c.responses.includes(response)) return 'You already tried that.'
   const def = CRISIS_RESPONSES.find((r) => r.id === response)!
   if (def.cost > state.finance.cash) return 'Not enough cash.'
-  state.finance.cash -= def.cost
+  cashFlow(state, 'crisisResponse', -def.cost)
   c.responses.push(response)
   const t = c.truth
   const skill = state.player.skills.crisisManagement / 100

@@ -48,7 +48,8 @@ describe('content targets (first substantial release)', () => {
   })
   it('reports the career-event count honestly', () => {
     const n = HISTORY_TEMPLATES.length + WORLD_EVENTS.length + DECISIONS.length
-    expect(n).toBeGreaterThan(100) // target 200 is tracked in PROGRESS.md as outstanding
+    expect(n).toBeGreaterThanOrEqual(200)
+    expect(new Set([...HISTORY_TEMPLATES, ...WORLD_EVENTS, ...DECISIONS].map((e) => e.id)).size).toBe(n)
   })
   it('theme ids referenced by events and guests exist', () => {
     const ids = new Set(THEMES.map((t) => t.id))

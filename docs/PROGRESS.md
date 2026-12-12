@@ -1,15 +1,27 @@
 # Progress
 
-_Last updated: 2026-12-12. Current phase: **Phase 4 complete (scandals and press); Phase 5 next.**_
+_Last updated: 2026-12-12. Current phase: **Phase 6 complete (world simulation and career events); Phase 7 next.**_
 
-## Test results (actually executed on 2026-12-11)
+## Test results (actually executed on 2026-12-12, after Phase 6)
 | Check | Command | Result |
 |---|---|---|
 | Type check | `npm run typecheck` | clean |
 | Production build | `npm run build` | succeeds; one JS chunk ~967 kB (Vite size warning) |
-| Unit tests | `npm test` | **54 / 54 passed** (Vitest, ~2 s) |
-| Browser tests | `npm run test:e2e` | **8 / 8 passed** (4 specs × desktop + Pixel 7 mobile, incl. axe scan; re-run after Phase 4) |
-| Batch balance | `npm run simulate -- 80 1040` | 80 bot careers, 267 s, results below |
+| Unit tests | `npm test` | **60 / 60 passed** (Vitest, ~2 s) |
+| Browser tests | `npm run test:e2e` | **8 / 8 passed** (4 specs × desktop + Pixel 7 mobile, incl. axe scan; includes the Company screen) |
+| Batch balance | `npm run simulate -- 80 1040` | 80 bot careers, 320 s, results below |
+| Political symmetry | `npx tsx scripts/lean-check.ts 40 <offset>` ×5 | 200 paired careers (same seed, only lean differs): left 89 wins, right 81; discordant pairs 35 vs 34 |
+
+### Batch simulation after Phase 6 (80 careers, 320 s)
+- Victory 42.5%, deadline 53.8%, bankruptcy 0%, crisis recovery 100%, median peak listeners ~532k.
+- By difficulty: beginner 71.4% · normal 58.8% · professional 28.6% · expert 21.4% · legendary 14.3%.
+- By strategy (n≈11): networker 63.6%, balanced 58.3%, credible 45.5%, leftLean 45.5%, sensational 33.3%, grinder 33.3%, rightLean 18.2%.
+- The 27-point lean gap in this run prompted a dedicated paired test: 200 seeds, each played once left and once right with everything else identical. Left won 89, right 81 (44.5% vs 40.5%). Of the seeds where only one side won, 35 went left and 34 went right, so there is no sign of a systematic bias; the n≈11 gap is noise. Right-leaning careers reached higher average peak audiences in 3 of the 5 batches. Content checks over 200 seeds: the Legend's economic lean averages −0.04 (105 left, 95 right) and the Legend's circle −0.01.
+- Overall wins fell from 50% (Phase 5) to 42.5%, mainly because rivals now poach bookings and the ad market can dip. Phase 10 will retune with a much larger run.
+
+### Batch simulation after Phase 5 (80 careers)
+- Victory 50%. By difficulty: beginner 81% · normal 82.4% · professional 35.7% · expert 28.6% · legendary 0% (legendary offset then lowered from +13 to +11).
+- A 40-career A/B with business features switched off won 62.5% vs 72.5% with them, so the access threshold went from 72 to 74.
 
 ### Batch simulation after Phase 4 (80 careers)
 - Victory 52.5%, deadline 45%, bankruptcy 0%, crisis recovery 99.3%.
@@ -66,14 +78,24 @@ _Last updated: 2026-12-12. Current phase: **Phase 4 complete (scandals and press
 - On-air corrections; defamation suits (yours and against you) with weekly fees, settlement and verdicts; sponsor ultimatums.
 - Save version 4.
 
+## Completed in Phase 5
+- Company screen: staff (7 roles, morale, raises, firing), co-host, cross-promotion, joining or founding a network, merch tiers, live tours.
+- Production quality now updates every week (it previously only updated when equipment changed), so technical skill growth counts.
+- Base access threshold raised from 72 to 74; legendary offset set to +11.
+- Save version 5.
+
+## Completed in Phase 6
+- Career events: 203 (55 personal-history templates, 92 world events, 56 decisions), all unique ids, checked by a unit test.
+- Ad market cycle (a slow random walk between 75% and 125% of normal ad rates), shown on the Finance screen.
+- Rival shows poach your future bookings when they are slightly bigger and aggressive; copycat shows crowd a theme after you have a viral episode.
+- Every operating cash movement (events, business, crises, lawsuits, sponsors) now goes through one ledger, so the weekly statement always adds up; a unit test checks it.
+- `scripts/lean-check.ts`: paired political-symmetry check.
+
 ## Partial
-- Career events: ~106 of the 200 requested (35 history templates, 50 world events, 21 decisions).
 - Influence engine: tracked and shown, few mechanics depend on it yet.
 - Accessibility: axe passes on serious/critical except colour contrast, which is excluded and not yet audited.
 
 ## Outstanding (by phase)
-- Phase 5: business (employees, co-hosts, partnerships, network/company acquisition, live tours, merch).
-- Phase 6: world sim (platform policy shifts, election cycles, market downturns).
 - Phase 7: real data — not started; needs licensed sources and owner approval.
 - Phase 8: endgame expansion (multi-part Legend arc, post-victory sandbox).
 - Phase 9–10: polish, code-splitting, i18n, 10,000-career balancing, deployment (needs approval).
@@ -83,6 +105,6 @@ _Last updated: 2026-12-12. Current phase: **Phase 4 complete (scandals and press
 - None. Code is on GitHub at cdnpublicstandard/Mic-mogul (main).
 
 ## Next actions
-2. Run a 1,000+ career batch and tune the strategy spread.
-3. Fill the career-event library to 200+.
-4. Phase 5: business (staff, co-hosts, partnerships, network).
+1. Phase 7: real-data hooks behind licensing (off by default, no real statistics).
+2. Phase 8: endgame expansion and post-victory sandbox.
+3. Phase 10: 1,000+ career batch and retune the strategy spread.

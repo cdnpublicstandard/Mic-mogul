@@ -1,3 +1,4 @@
+import { cashFlow } from './ledger'
 import { clamp, type Rng } from '../rng'
 import type { Crisis, Episode, GameState, Lawsuit, PoliticalVector } from '../types'
 import { SPONSOR_BY_ID } from '../content/economy'
@@ -153,7 +154,7 @@ export function settleLawsuit(state: GameState, id: string): string | null {
   if (l.againstPlayer) {
     const cost = settlementCost(l)
     if (state.finance.cash < cost) return 'Not enough cash to settle.'
-    state.finance.cash -= cost
+    cashFlow(state, 'legalSettlements', -cost)
     l.status = 'settled'
     log(state, 'info', `Settled “${l.title}” for $${cost.toLocaleString()}.`)
   } else {
@@ -166,7 +167,7 @@ export function settleLawsuit(state: GameState, id: string): string | null {
 function weeklyLawsuits(state: GameState, rng: Rng): void {
   for (const l of state.lawsuits) {
     if (l.status !== 'active') continue
-    state.finance.cash -= LEGAL_FEE_WEEKLY
+    cashFlow(state, 'legalFees', -LEGAL_FEE_WEEKLY)
     l.feesPaid += LEGAL_FEE_WEEKLY
     state.player.stress = clamp(state.player.stress + 1, 0, 100)
     l.weeksLeft--
@@ -174,7 +175,7 @@ function weeklyLawsuits(state: GameState, rng: Rng): void {
     const plaintiffWins = rng.chance(l.merit)
     if (l.againstPlayer) {
       if (plaintiffWins) {
-        state.finance.cash -= l.claim
+        cashFlow(state, 'legalDamages', -l.claim)
         l.status = 'lost'
         addRep(state, 'journalists', -3)
         log(state, 'bad', `You lost “${l.title}” and owe $${l.claim.toLocaleString()}.`)
@@ -185,7 +186,7 @@ function weeklyLawsuits(state: GameState, rng: Rng): void {
       }
     } else {
       if (plaintiffWins) {
-        state.finance.cash += l.claim
+        cashFlow(state, 'legalAwards', l.claim)
         l.status = 'won'
         addTrait(state, 'honesty', 2)
         log(state, 'good', `You won “${l.title}” and were awarded $${l.claim.toLocaleString()}.`)

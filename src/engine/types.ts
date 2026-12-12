@@ -3,7 +3,7 @@
  * so the whole GameState is JSON-serializable for saves.
  */
 
-export const SAVE_VERSION = 4
+export const SAVE_VERSION = 5
 
 export type Difficulty = 'beginner' | 'normal' | 'professional' | 'expert' | 'legendary'
 export type GameMode = 'career' | 'alternate' | 'sandbox'
@@ -391,6 +391,29 @@ export interface Crisis {
   coverage?: string[] // outlet ids that covered it
 }
 
+export type StaffRole = 'producer' | 'editor' | 'booker' | 'researcher' | 'social' | 'sales' | 'publicist'
+
+export interface Employee {
+  id: string
+  name: string
+  role: StaffRole
+  skill: number
+  salary: number // weekly
+  morale: number
+  hiredWeek: number
+}
+
+export interface BusinessState {
+  staff: Employee[]
+  candidates: { id: string; name: string; role: StaffRole; skill: number; salary: number; expiresWeek: number }[]
+  cohost: { guestId: string; chemistry: number; share: number; sinceWeek: number } | null
+  partnerships: { competitorId: string; untilWeek: number }[]
+  network: { kind: 'none' | 'member' | 'owner'; name: string; contractUntil: number; guarantee: number; signedShows: string[] }
+  networkOffer: { name: string; guarantee: number; expiresWeek: number } | null
+  merchLevel: number
+  tour: { weeksLeft: number; weeks: number; upfront: number } | null
+}
+
 export interface Lawsuit {
   id: string
   title: string
@@ -541,6 +564,7 @@ export interface GameState {
   relationships: Record<string, Relationship>
   ties: GuestTie[]
   lawsuits: Lawsuit[]
+  business: BusinessState
   endorsements: Endorsement[]
   bookings: Booking[]
   episodes: Episode[]

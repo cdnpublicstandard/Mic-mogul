@@ -1,3 +1,4 @@
+import { staffSkill } from './business'
 import { onPublishPress } from './press'
 import { onEpisodePublished } from './social'
 import { clamp, type Rng } from '../rng'
@@ -55,7 +56,9 @@ export function publishDraft(state: GameState, opts: PublishOptions, rng: Rng): 
   if (opts.headlineStyle === 'sensational') { m.viral = clamp(m.viral + 10, 0, 100); m.credibility = clamp(m.credibility - 6, 0, 100) }
   if (opts.headlineStyle === 'curious') m.viral = clamp(m.viral + 4, 0, 100)
   const clips = clamp(Math.round(opts.clips), 0, 6)
-  if (clips > 0) state.player.energy = clamp(state.player.energy - clips * 1.5, 0, 100)
+  const editor = staffSkill(state, 'editor')
+  if (clips > 0 && !editor) state.player.energy = clamp(state.player.energy - clips * 1.5, 0, 100)
+  if (editor) m.quality = clamp(m.quality + editor / 25, 0, 100)
   const ep: Episode = {
     id: newId(state, 'e'),
     number: state.episodes.length + 1,

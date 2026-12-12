@@ -13,6 +13,7 @@ import { Studio, InterviewScreen, PublishScreen, Episodes } from './screens/Stud
 import { AudienceScreen, ReputationScreen } from './screens/Analytics'
 import { Competitors, NewsScreen } from './screens/World'
 import { FinanceScreen, SponsorsScreen, EquipmentScreen } from './screens/Business'
+import { CompanyScreen } from './screens/Company'
 import { PersonalScreen, CrisisScreen } from './screens/Personal'
 import { ObjectiveScreen } from './screens/Objective'
 import { AchievementsScreen, HistoryScreen, SavesScreen, SettingsScreen, HelpScreen, EndScreen } from './screens/Meta'
@@ -28,7 +29,7 @@ const NAV: { group: string; items: { id: Screen; label: string; icon: string }[]
     { id: 'audience', label: 'Audience', icon: '🎧' }, { id: 'reputation', label: 'Reputation & politics', icon: '⚖️' }, { id: 'competitors', label: 'Rankings', icon: '📈' }, { id: 'news', label: 'News & trends', icon: '📰' },
   ] },
   { group: 'Business', items: [
-    { id: 'finance', label: 'Finances', icon: '💵' }, { id: 'sponsors', label: 'Sponsors', icon: '🤝' }, { id: 'equipment', label: 'Studio & gear', icon: '🎚️' },
+    { id: 'finance', label: 'Finances', icon: '💵' }, { id: 'sponsors', label: 'Sponsors', icon: '🤝' }, { id: 'equipment', label: 'Studio & gear', icon: '🎚️' }, { id: 'company', label: 'Company', icon: '🏢' },
   ] },
   { group: 'Life', items: [
     { id: 'personal', label: 'Personal life', icon: '🧘' }, { id: 'crisis', label: 'Crises & history', icon: '🔥' },
@@ -60,7 +61,7 @@ export function Shell() {
   if (g.status !== 'active') return <EndScreen />
   const crises = g.crises.filter((c) => c.status === 'active').length + g.lawsuits.filter((l) => l.status === 'active').length
   const badges: Partial<Record<Screen, number>> = {
-    personal: g.decisions.length, crisis: crises, sponsors: g.sponsorOffers.length,
+    personal: g.decisions.length, crisis: crises, sponsors: g.sponsorOffers.length, company: g.business.networkOffer ? 1 : 0,
     studio: upcomingBookings(g).filter((b) => b.week <= g.week).length + (g.activeInterview ? 1 : 0),
   }
   const eps = episodesThisWeek(g)
@@ -126,6 +127,7 @@ function ScreenView({ screen }: { screen: Screen }) {
     case 'news': return <NewsScreen />
     case 'finance': return <FinanceScreen />
     case 'sponsors': return <SponsorsScreen />
+    case 'company': return <CompanyScreen />
     case 'equipment': return <EquipmentScreen />
     case 'personal': return <PersonalScreen />
     case 'crisis': return <CrisisScreen />

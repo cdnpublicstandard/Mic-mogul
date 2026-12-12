@@ -1,3 +1,4 @@
+import { staffSkill } from './business'
 import { tieBookingFactors } from './social'
 import { clamp, type Rng } from '../rng'
 import type { Booking, BookingFactor, BookingResult, GameState, Guest } from '../types'
@@ -92,6 +93,8 @@ export function bookingFactors(state: GameState, g: Guest, input: InvitationInpu
   if (recentInvites > 0) f.push({ label: 'You already asked recently', impact: -18 * recentInvites, visible: true })
   const weekInvites = (state.flags[`invites-${state.week}`] as number) ?? 0
   if (weekInvites > 4) f.push({ label: 'Word is you’re cold-emailing everyone this week', impact: -(weekInvites - 4) * 4, visible: true })
+  const booker = staffSkill(state, 'booker')
+  if (booker) f.push({ label: 'Your booker’s pitch', impact: Math.round(booker / 14), visible: true })
   // negotiation skill
   f.push({ label: 'Your pitch (negotiation & networking)', impact: Math.round((state.player.skills.negotiation + state.player.skills.networking - 40) * 0.08), visible: true })
   // who you've hosted lately (feuds, alliances, right of reply)

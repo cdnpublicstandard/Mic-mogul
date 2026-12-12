@@ -10,7 +10,7 @@ import { addRep, cancellationRisk, credibility, guestById, log, newId, overallRe
  * See docs/ENDGAME.md.
  */
 
-export const ACCESS_THRESHOLD = 72
+export const ACCESS_THRESHOLD = 74
 export function accessThreshold(state: GameState): number {
   return ACCESS_THRESHOLD + DIFFICULTY[state.config.difficulty].access
 }

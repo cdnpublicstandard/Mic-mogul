@@ -50,6 +50,16 @@ export function weeklyCompetitors(state: GameState, rng: Rng): void {
       c.cash -= 5_000
       news(state, `${c.name} ramps up marketing after noticing ${state.podcast.name}'s growth.`, 'competitor')
     }
+    // aggressive close rivals sometimes poach a guest you have booked for later
+    if (L > 5_000 && c.listeners > L && c.listeners < L * 4 && rng.chance(c.aggression * 0.012)) {
+      const target = state.bookings.find((b) => b.status === 'scheduled' && !b.isLegend && b.week > state.week + 1 && (state.guests.find((g) => g.id === b.guestId)?.fame ?? 0) > 40)
+      if (target) {
+        target.status = 'cancelled'
+        const g = state.guests.find((x) => x.id === target.guestId)
+        news(state, `${c.name} poached ${g?.name ?? 'your guest'} with a bigger offer. Your booking is off.`, 'competitor')
+        state.flags.guestsPoached = ((state.flags.guestsPoached as number) ?? 0) + 1
+      }
+    }
     if (c.cash < -50_000) {
       if (rng.chance(0.5)) { c.status = 'defunct'; news(state, `${c.name} shuts down after running out of money.`) }
       else { c.status = 'hiatus'; c.cash = 0; c.staff = Math.max(1, c.staff - 1); news(state, `${c.name} goes on hiatus to cut costs.`) }
@@ -58,6 +68,12 @@ export function weeklyCompetitors(state: GameState, rng: Rng): void {
       c.categoryId = rng.pick(CATEGORIES).id
       news(state, `${c.name} pivots to ${c.categoryId}.`)
     }
+  }
+  // copycats: a viral episode of yours sends rivals after the same topics
+  const last = state.episodes[state.episodes.length - 1]
+  if (last && last.week === state.week && last.metrics.viral > 60) {
+    for (const t of last.themes) { const ts = state.themes[t]; if (ts) ts.saturation = clamp(ts.saturation + 4, 0, 100) }
+    if (rng.chance(0.3)) news(state, `Rival shows rush out episodes on ${last.themes.length ? 'the topics you just went viral with' : 'your format'}.`)
   }
   // new shows launch to replace departed ones
   const active = state.competitors.filter((c) => c.status === 'active').length

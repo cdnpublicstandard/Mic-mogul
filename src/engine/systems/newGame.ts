@@ -1,3 +1,4 @@
+import { emptyBusiness } from './business'
 import { generateTies } from './social'
 import { Rng, clamp } from '../rng'
 import type { Difficulty, GameConfig, GameState, PersonalHistoryEvent, Player, Podcast, SkillSet, TimeAllocation } from '../types'
@@ -112,6 +113,7 @@ export function newGame(input: NewGameInput): GameState {
     relationships: {},
     ties: [],
     lawsuits: [],
+    business: emptyBusiness(),
     endorsements: [],
     bookings: [],
     episodes: [],

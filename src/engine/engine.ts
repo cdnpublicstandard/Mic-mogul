@@ -1,3 +1,5 @@
+import { recomputeProduction } from './systems/finance'
+import { acceptNetwork, fire, foundNetwork, giveRaise, hire, inviteCohost, leaveNetwork, partWithCohost, proposeCrossPromo, signShow, startTour, upgradeMerch, weeklyBusiness } from './systems/business'
 import { settleLawsuit, weeklyPress } from './systems/press'
 import { prepareBooking, type PrepFocus } from './systems/prep'
 import { weeklySocial } from './systems/social'
@@ -35,6 +37,19 @@ export type Action =
   | { type: 'turn'; action: InterviewAction }
   | { type: 'prepare'; bookingId: string; focus: PrepFocus }
   | { type: 'settleLawsuit'; id: string }
+  | { type: 'hire'; candidateId: string }
+  | { type: 'fire'; employeeId: string }
+  | { type: 'raise'; employeeId: string }
+  | { type: 'inviteCohost'; guestId: string }
+  | { type: 'partCohost' }
+  | { type: 'crossPromo'; competitorId: string }
+  | { type: 'acceptNetwork' }
+  | { type: 'declineNetwork' }
+  | { type: 'leaveNetwork' }
+  | { type: 'foundNetwork'; name: string }
+  | { type: 'signShow'; competitorId: string }
+  | { type: 'upgradeMerch' }
+  | { type: 'startTour'; weeks: 4 | 8 }
   | { type: 'publish'; options: PublishOptions }
   | { type: 'discardRecording' }
   | { type: 'buyEquipment'; id: string }
@@ -116,6 +131,19 @@ export function applyMut(state: GameState, action: Action): { message: string | 
       startSolo(state, action.themes.slice(0, 3))
       break
     }
+    case 'hire': err(hire(state, action.candidateId)); break
+    case 'fire': err(fire(state, action.employeeId)); break
+    case 'raise': err(giveRaise(state, action.employeeId)); break
+    case 'inviteCohost': message = inviteCohost(state, action.guestId, rng); break
+    case 'partCohost': err(partWithCohost(state)); break
+    case 'crossPromo': message = proposeCrossPromo(state, action.competitorId, rng); break
+    case 'acceptNetwork': err(acceptNetwork(state)); break
+    case 'declineNetwork': state.business.networkOffer = null; break
+    case 'leaveNetwork': err(leaveNetwork(state)); break
+    case 'foundNetwork': err(foundNetwork(state, action.name)); break
+    case 'signShow': message = signShow(state, action.competitorId, rng); break
+    case 'upgradeMerch': err(upgradeMerch(state)); break
+    case 'startTour': err(startTour(state, action.weeks)); break
     case 'settleLawsuit': err(settleLawsuit(state, action.id)); break
     case 'prepare': err(prepareBooking(state, action.bookingId, action.focus)); break
     case 'turn': {
@@ -193,6 +221,8 @@ function advanceWeekMut(state: GameState, rng: ReturnType<typeof rngOf>): string
   weeklyAudience(state, eps)
   weeklyFinance(state, eps, fees, rng)
   weeklyPersonal(state, eps, rng)
+  weeklyBusiness(state, rng)
+  recomputeProduction(state)
   weeklyBookings(state, rng)
   weeklyEndgame(state, rng)
   weeklyCompetitors(state, rng)

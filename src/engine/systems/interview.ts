@@ -2,6 +2,7 @@ import { clamp, Rng } from '../rng'
 import type { GameState, Guest, InterviewMetrics, InterviewSession, InterviewTurn, QuestionCategory } from '../types'
 import { THEME_BY_ID } from '../content/themes'
 import { guestById, politicalDistance, rel, themeName } from './util'
+import { cohostTurnBonus } from './business'
 import { applyPrepAtStart, callbackAvailable, checkRevelation, isClipMoment, prepModifiers } from './prep'
 
 /**
@@ -229,6 +230,8 @@ export function takeTurn(state: GameState, action: InterviewAction, rng: Rng): I
   else { category = 'interrupt'; question = '(You cut in.) Sorry — let me stop you there.' }
 
   const p = categoryEffect(state, s, g, category as never)
+  const co = cohostTurnBonus(state)
+  p.ent += co; p.eng += co * 0.6
   const pm = prepModifiers(s, category)
   p.sat += pm.satAdd; p.info *= pm.infoMult; p.cred += pm.credAdd; p.trust += pm.trustAdd
   if (action.kind === 'callback') { p.eng += 6; p.info += 3; p.sat += 3; p.trust += 3 }

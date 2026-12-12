@@ -1,3 +1,5 @@
+import { cohostEligible, maxStaff, MERCH_LEVELS, TOUR_MIN_LISTENERS } from '../systems/business'
+import type { StaffRole } from '../types'
 import { settlementCost } from '../systems/press'
 import { callbackAvailable, hiddenStory } from '../systems/prep'
 /**
@@ -123,6 +125,8 @@ export function botWeek(state: GameState, strategy: Strategy, rng: Rng): void {
     if (strategy === 'credible' && s.trustCost > 2) applyMut(state, { type: 'declineSponsor', sponsorId: o.sponsorId })
     else if (s.trustCost <= 6 || strategy === 'sensational') applyMut(state, { type: 'acceptSponsor', sponsorId: o.sponsorId })
   }
+
+  botBusiness(state, strategy, rng)
 
   // invitations
   const upcoming = upcomingBookings(state)
@@ -264,3 +268,45 @@ function stats(rs: CareerResult[]) {
 }
 
 export const ALL_BACKGROUNDS = BACKGROUNDS.map((b) => b.id)
+
+const HIRE_ORDER: Record<string, StaffRole[]> = {
+  credible: ['researcher', 'producer', 'editor', 'publicist', 'booker', 'sales', 'social'],
+  networker: ['booker', 'producer', 'researcher', 'social', 'editor', 'publicist', 'sales'],
+  sensational: ['social', 'editor', 'publicist', 'producer', 'sales', 'booker', 'researcher'],
+  default: ['producer', 'editor', 'booker', 'researcher', 'social', 'sales', 'publicist'],
+}
+
+function botBusiness(state: GameState, strategy: Strategy, rng: Rng): void {
+  if (strategy === 'idle') return
+  const b = state.business
+  const weekly = lastLedgerTotals(state, 4)
+  const profit = (weekly.revenue - weekly.expenses) / 4
+  // hire when the show clearly pays for it
+  if (b.staff.length < maxStaff(state) && profit > 1500 && state.finance.cash > 20_000) {
+    const order = HIRE_ORDER[strategy] ?? HIRE_ORDER.default
+    const want = order.find((r) => !b.staff.some((e) => e.role === r))
+    const c = b.candidates.filter((x) => x.role === want).sort((x, y) => y.skill - x.skill)[0]
+    if (c) applyMut(state, { type: 'hire', candidateId: c.id })
+  }
+  for (const e of b.staff) if (e.morale < 35 && profit > e.salary) applyMut(state, { type: 'raise', employeeId: e.id })
+  if (profit < -2000 && b.staff.length) applyMut(state, { type: 'fire', employeeId: b.staff[b.staff.length - 1].id })
+  // merch
+  const next = b.merchLevel + 1
+  if (next < MERCH_LEVELS.length && state.audience.totalListeners >= next * 10_000 && state.finance.cash > MERCH_LEVELS[next].cost * 3) applyMut(state, { type: 'upgradeMerch' })
+  // network
+  if (b.networkOffer && (strategy === 'grinder' || strategy === 'balanced')) applyMut(state, { type: 'acceptNetwork' })
+  else if (b.networkOffer) applyMut(state, { type: 'declineNetwork' })
+  // co-host (networkers like company)
+  if (strategy === 'networker' && !b.cohost && state.week % 13 === 0) {
+    const cand = state.guests.filter((g) => !cohostEligible(state, g.id)).sort((x, y) => (state.relationships[y.id]?.trust ?? 0) - (state.relationships[x.id]?.trust ?? 0))[0]
+    if (cand) applyMut(state, { type: 'inviteCohost', guestId: cand.id })
+  }
+  // cross-promotion with a similar-sized show
+  if (state.week % 10 === 0 && state.audience.totalListeners > 5_000) {
+    const L = state.audience.totalListeners
+    const peer = state.competitors.filter((c) => c.status === 'active' && !c.isLegendShow && c.listeners > L * 0.5 && c.listeners < L * 3)
+    if (peer.length) applyMut(state, { type: 'crossPromo', competitorId: rng.pick(peer).id })
+  }
+  // tours
+  if (!b.tour && state.audience.totalListeners >= TOUR_MIN_LISTENERS && state.finance.cash > 300_000 && rng.chance(0.03)) applyMut(state, { type: 'startTour', weeks: 4 })
+}

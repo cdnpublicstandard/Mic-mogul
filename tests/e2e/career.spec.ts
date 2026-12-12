@@ -56,7 +56,7 @@ test('guest directory search, profile and invitation explanation', async ({ page
 
 test('every main screen renders without placeholder errors', async ({ page }) => {
   await newCareer(page)
-  const screens = ['Dashboard', 'Weekly planner', 'Rex Calloway', 'Guests', 'Record', 'Episodes', 'Audience', 'Reputation & politics', 'Rankings', 'News & trends', 'Finances', 'Sponsors', 'Studio & gear', 'Personal life', 'Crises & history', 'Achievements', 'Career log', 'Saves', 'Settings', 'How to play']
+  const screens = ['Dashboard', 'Weekly planner', 'Rex Calloway', 'Guests', 'Record', 'Episodes', 'Audience', 'Reputation & politics', 'Rankings', 'News & trends', 'Finances', 'Sponsors', 'Studio & gear', 'Company', 'Personal life', 'Crises & history', 'Achievements', 'Career log', 'Saves', 'Settings', 'How to play']
   for (const s of screens) {
     await openNav(page, s)
     await expect(page.locator('main h1')).toBeVisible()

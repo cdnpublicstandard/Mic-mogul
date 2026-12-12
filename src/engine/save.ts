@@ -1,3 +1,4 @@
+import { emptyBusiness } from './systems/business'
 import { generateTies } from './systems/social'
 import type { Guest } from './types'
 import type { GameState } from './types'
@@ -23,6 +24,8 @@ export const MIGRATIONS: Record<number, Migration> = {
   2: (s) => s,
   // 3 -> 4: Phase 4 lawsuits
   3: (s) => ({ ...s, lawsuits: [] }),
+  // 4 -> 5: Phase 5 business
+  4: (s) => ({ ...s, business: emptyBusiness() }),
 }
 
 export function migrate(raw: Record<string, unknown>): GameState {

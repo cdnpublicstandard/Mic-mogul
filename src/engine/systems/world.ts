@@ -1,3 +1,4 @@
+import { cashFlow } from './ledger'
 import { fileLawsuit, resolvePressDecision } from './press'
 import { resolveSocialDecision } from './social'
 import { clamp, type Rng } from '../rng'
@@ -16,6 +17,9 @@ export function weeklyWorld(state: GameState, rng: Rng): void {
     ts.popularity = clamp(ts.popularity + (t.basePopularity - ts.popularity) * 0.05 + rng.normal() * 1.2, 2, 100)
     ts.saturation = clamp(ts.saturation - 0.6, 0, 100)
   }
+  // slow ad-market cycle (simulated; not real data)
+  const mk = (state.flags.adMarket as number | undefined) ?? 1
+  state.flags.adMarket = clamp(mk + (1 - mk) * 0.03 + rng.normal() * 0.012, 0.75, 1.25)
   if (rng.chance(0.22)) {
     const eligible = WORLD_EVENTS.filter((e) => state.week - (state.usedEventIds[e.id] ?? -999) > 40 && (e.minWeek ?? 0) <= state.week)
     if (eligible.length) {
@@ -45,7 +49,7 @@ export function resolveTip(state: GameState, choice: 'investigate' | 'publish' |
   if (choice === 'pass') return 'You passed on the tip.'
   if (choice === 'investigate') {
     if (state.finance.cash < 300) { state.flags.pendingTip = raw; return 'Investigating costs $300.' }
-    state.finance.cash -= 300
+    cashFlow(state, 'investigations', -300)
     if (tip.verified) {
       addTrait(state, 'accuracy', 4)
       addRep(state, 'journalists', 6)
@@ -117,7 +121,7 @@ export function resolveDecision(state: GameState, decisionId: string, optionId: 
 
 export function applyEffect(state: GameState, e: Effect): string {
   const p = state.player
-  if (e.cash) state.finance.cash += e.cash
+  if (e.cash) cashFlow(state, 'events', e.cash)
   if (e.debt) state.finance.debt += e.debt
   if (e.stress) p.stress = clamp(p.stress + e.stress, 0, 100)
   if (e.energy) p.energy = clamp(p.energy + e.energy, 0, 100)

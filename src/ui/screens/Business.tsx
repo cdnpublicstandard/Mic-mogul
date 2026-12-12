@@ -43,7 +43,7 @@ export function FinanceScreen() {
               {Object.entries(last.expenses).map(([k, v]) => <tr key={k}><td className="py-0.5">{k}</td><td className="text-right text-bad">−{money(v)}</td></tr>)}
             </tbody></table>
           )}
-          <p className="mt-2 text-xs text-muted">Rates (ad CPM, living costs, interest) are configurable gameplay assumptions, not real industry figures.</p>
+          <p className="mt-2 text-xs text-muted">Simulated ad market: {Math.round(((g.flags.adMarket as number | undefined) ?? 1) * 100)}% of normal rates. Rates (ad CPM, living costs, interest) are configurable gameplay assumptions, not real industry figures.</p>
         </Card>
       </div>
       <Card title="Loans">
