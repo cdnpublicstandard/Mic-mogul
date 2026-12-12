@@ -129,9 +129,10 @@ export function proposeCrossPromo(state: GameState, competitorId: string, rng: R
   const L = Math.max(1, state.audience.totalListeners)
   const ratio = c.listeners / L
   if (ratio > 4) return `${c.name} is much bigger and isn't interested.`
-  const p = clamp(0.75 - c.aggression * 0.4 - Math.abs(Math.log10(ratio)) * 0.2 + (c.categoryId === state.podcast.categoryId ? 0.1 : 0), 0.05, 0.9)
+  const p = clamp(0.75 - c.aggression * 0.4 - Math.abs(Math.log10(ratio)) * 0.2 + (c.categoryId === state.podcast.categoryId ? 0.1 : 0) - Math.max(0, c.rivalry ?? 0) / 150, 0.05, 0.9)
   if (!rng.chance(p)) return `${c.name} passed on a cross-promotion.`
   state.business.partnerships.push({ competitorId: c.id, untilWeek: state.week + 8 })
+  c.rivalry = clamp((c.rivalry ?? 0) - 25, -100, 100) // working together builds goodwill
   return `Deal: you and ${c.name} will promote each other for 8 weeks.`
 }
 

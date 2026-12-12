@@ -20,6 +20,7 @@ import { evaluateLegendEpisode, requestLegendBooking, weeklyEndgame, type Legend
 import { discardRecording, episodesThisWeek, holdRecording, publishDraft, resumeHeld, canRecord, type PublishOptions } from './systems/episodes'
 import { mustHold, weeklyContracts } from './systems/contracts'
 import { weeklyGuestLife } from './systems/guestLife'
+import { acceptPitch, declinePitch, respondToFeud, weeklyMarket, type FeudResponse } from './systems/market'
 import { acceptSponsor, borrow, buyEquipment, declineSponsor, dropSponsor, findDayJob, generateSponsorOffers, quitDayJob, repay, sellEquipment, upgradeStudio, weeklyFinance } from './systems/finance'
 import { startInterview, startSolo, takeTurn, type InterviewAction } from './systems/interview'
 import { setPlan, setTrainingFocus, weeklyPersonal } from './systems/personal'
@@ -58,6 +59,9 @@ export type Action =
   | { type: 'discardRecording' }
   /** 2.0: keep a finished recording to publish later (embargoes). */
   | { type: 'holdRecording' }
+  | { type: 'acceptPitch'; pitchId: string }
+  | { type: 'declinePitch'; pitchId: string }
+  | { type: 'feudResponse'; response: FeudResponse }
   | { type: 'resumeHeld'; bookingId: string }
   | { type: 'buyEquipment'; id: string }
   | { type: 'sellEquipment'; id: string }
@@ -191,6 +195,9 @@ export function applyMut(state: GameState, action: Action): { message: string | 
     }
     case 'discardRecording': discardRecording(state); break
     case 'holdRecording': err(holdRecording(state)); break
+    case 'acceptPitch': err(acceptPitch(state, action.pitchId)); break
+    case 'declinePitch': declinePitch(state, action.pitchId); break
+    case 'feudResponse': err(respondToFeud(state, action.response)); break
     case 'resumeHeld': err(resumeHeld(state, action.bookingId)); break
     case 'buyEquipment': err(buyEquipment(state, action.id)); break
     case 'sellEquipment': err(sellEquipment(state, action.id)); break
@@ -275,6 +282,7 @@ function advanceWeekMut(state: GameState, rng: ReturnType<typeof rngOf>): string
   weeklyCompetitors(state, rng)
   weeklyWorld(state, rng)
   weeklyGuestLife(state, rng)
+  weeklyMarket(state, rng)
   weeklyHistory(state, rng)
   weeklyCrises(state, rng)
   weeklyPress(state, rng)

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.0-alpha.3 — 2026-12-12 (2.0 Phase 3: booking market and rival shows)
+- **Booking market.** Guests weigh competing offers from bigger shows, rival shows sign guests to exclusives, guests on promo tours get overexposed, and guests and agents pitch themselves to you (📨 Pitches on the Dashboard and Guests screens). Cancellations give reasons, and late ones offer last-minute stand-ins.
+- **Rival shows as businesses.** Rivals of your size in your category become hostile over time, may call you out (🥊 fire back, offer a truce, or ignore it), or become allies who send listeners your way. Big rivals announce major releases on hot topics, and publishing on the same topic that week competes for attention. Rankings show rivals and allies.
+- Save version 12.
+
 ## 2.0.0-alpha.2 — 2026-12-12 (2.0 Phase 2: guests and conversations)
 - **Guest personalities.** Every fictional guest now has a personality, a goal, a media strategy, a negotiation style, a career and public claims. Their profile shows what you have learned about them.
 - **Guests have lives.** Fame rises and falls, awards, new projects, fictional controversies (which reflect on shows that championed them), career changes, runs for office, feuds and reconciliations, time away, retirement, and guests starting rival podcasts. Away and retired guests cannot be booked. Guests you hosted early remember it once they are famous.

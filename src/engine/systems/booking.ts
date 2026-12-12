@@ -7,6 +7,7 @@ import { addRep, cancellationRisk, credibility, guestById, log, newId, political
 import { proposeTerms, sweetenerFactors, type InviteSweeteners } from './contracts'
 import { guestHeat, readTopic } from './topics'
 import { earlySupport, isAvailable, unavailableReason } from './guestLife'
+import { marketFactors, offerStandIns } from './market'
 
 /**
  * Guest booking engine. See docs/GUEST_SYSTEM.md.
@@ -85,6 +86,7 @@ export function bookingFactors(state: GameState, g: Guest, input: InvitationInpu
   if (g.persona?.status === 'politics') f.push({ label: 'Now in politics: careful about every appearance', impact: -8, visible: true })
   if ((g.promoUntil ?? -1) >= state.week) f.push({ label: 'They have something to promote', impact: 9, visible: true })
   for (const sw of sweetenerFactors(state, g, input.sweeteners ?? {})) f.push({ ...sw, visible: true })
+  f.push(...marketFactors(state, g))
   // fee
   const want = expectedFee(state, g)
   if (want > 0) {
@@ -218,7 +220,9 @@ export function weeklyBookings(state: GameState, rng: Rng): void {
         log(state, 'info', `${g.name} rescheduled to ${weekLabel(state, b.week)}.`)
       } else {
         b.status = 'cancelled'
-        log(state, 'bad', `${g.name} cancelled their appearance${risk > 40 ? ', citing the controversy around your show' : ''}.`)
+        const why = risk > 40 ? 'citing the controversy around your show' : g.controversy > 55 ? 'saying their team wants them to lie low' : rng.pick(['citing a scheduling clash', 'because of illness', 'after a family emergency', 'after their agent double-booked them'])
+        log(state, 'bad', `${g.name} cancelled their appearance, ${why}.`)
+        if (b.week <= state.week + 2) offerStandIns(state, b.week, g, rng)
       }
     }
   }

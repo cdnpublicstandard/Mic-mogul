@@ -5,6 +5,7 @@ import { addRep, addTrait, guestById, isProtected, log, newId, remember } from '
 import { generateCompetitors } from '../content/competitors'
 import { guestCategoryToCat } from './audience'
 import { THEMES } from '../content/themes'
+import { rivalExclusive } from './market'
 
 /**
  * Guests' lives (2.0). Fictional guests change over time: they rise and fall, win awards,
@@ -18,6 +19,7 @@ export function isAvailable(state: GameState, g: Guest): boolean {
   if (!p) return true
   if (p.status === 'retired') return false
   if (p.awayUntil !== undefined && p.awayUntil > state.week) return false
+  if (rivalExclusive(state, g.id)) return false
   return true
 }
 
@@ -26,6 +28,8 @@ export function unavailableReason(state: GameState, g: Guest): string | null {
   if (!p) return null
   if (p.status === 'retired') return `${g.name} has retired from public life.`
   if (p.awayUntil !== undefined && p.awayUntil > state.week) return `${g.name} is away and not taking interviews for ${p.awayUntil - state.week} more weeks.`
+  const ex = rivalExclusive(state, g.id)
+  if (ex) return `${g.name} is under an exclusive deal with ${state.competitors.find((c) => c.id === ex.rivalId)?.name ?? 'another show'} for ${ex.until - state.week} more weeks.`
   return null
 }
 

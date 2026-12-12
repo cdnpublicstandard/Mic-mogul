@@ -3,7 +3,7 @@
  * so the whole GameState is JSON-serializable for saves.
  */
 
-export const SAVE_VERSION = 11
+export const SAVE_VERSION = 12
 
 export type Difficulty = 'beginner' | 'normal' | 'professional' | 'expert' | 'legendary'
 export type GameMode = 'career' | 'alternate' | 'sandbox'
@@ -443,8 +443,40 @@ export interface Competitor {
   isLegendShow: boolean
   /** 2.0: a show started by a fictional guest. */
   hostGuestId?: string
+  /** 2.0 Phase 3: attitude to your show, -100 (ally) .. 100 (bitter rival). */
+  rivalry?: number
   dataKind: 'simulated' // real-data records live in the source registry and are never mutated
   recentGuests: string[]
+}
+
+export type PitchReason = 'promo' | 'grateful' | 'rising' | 'comeback' | 'agent' | 'standIn'
+export interface Pitch {
+  id: string
+  guestId: string
+  /** Week the pitch arrived and the last week you can accept it. */
+  week: number
+  expires: number
+  /** Week they would record (stand-ins: the cancelled slot). */
+  recordWeek: number
+  reason: PitchReason
+  fee: number
+  themes: string[]
+  text: string
+}
+export interface RivalExclusive { guestId: string; rivalId: string; until: number }
+export interface RivalDrop { rivalId: string; themeId: string; week: number }
+export interface RivalFeud { rivalId: string; week: number; text: string }
+export interface MarketState {
+  pitches: Pitch[]
+  exclusives: RivalExclusive[]
+  /** Recent guest appearances on rival shows (for promo-tour overexposure). */
+  appearances: { guestId: string; rivalId: string; week: number }[]
+  /** Big rival releases this week, by topic (attention competition). */
+  drops: RivalDrop[]
+  /** A rival calling you out, waiting for your response. */
+  feud: RivalFeud | null
+  /** Next episode gets a boost from firing back. */
+  feudBoostWeek?: number
 }
 
 export type TopicPhase = 'breaking' | 'hot' | 'steady' | 'saturated' | 'cold'
@@ -759,6 +791,8 @@ export interface GameState {
   world: WorldState
   /** 2.0: finished recordings held back for later publication (max 3). */
   held: InterviewSession[]
+  /** 2.0 Phase 3: the booking market (pitches, rival exclusives, rival moves). */
+  market: MarketState
   researchBank: Record<string, number> // guestId -> research points
   usedEventIds: Record<string, number> // template id -> last week used (anti-repeat)
 }

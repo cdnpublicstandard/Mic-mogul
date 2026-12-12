@@ -97,7 +97,7 @@ export function Competitors() {
                 <tr key={r.id} className={cx('border-t border-line', r.isPlayer && 'bg-accent/15 font-semibold')}>
                   <td className="py-1">{r.rank}</td>
                   <td>{r.isPlayer ? r.name : <button className="text-left hover:text-accent" onClick={() => setSelected(r.id)}>{r.name}</button>}</td>
-                  <td className="text-muted">{r.host}</td><td className="text-muted">{CATEGORY_BY_ID[r.categoryId]?.name}</td><td className="text-right tabular-nums">{fmt(r.listeners)}</td>
+                  <td className="text-muted">{r.host}{(() => { const rv = g.competitors.find((c) => c.id === r.id)?.rivalry ?? 0; return rv > 40 ? <span className="ml-1 text-[11px] font-semibold text-bad">· rival</span> : rv < -30 ? <span className="ml-1 text-[11px] font-semibold text-good">· ally</span> : null })()}</td><td className="text-muted">{CATEGORY_BY_ID[r.categoryId]?.name}</td><td className="text-right tabular-nums">{fmt(r.listeners)}</td>
                 </tr>
               ))}</tbody>
             </table>
@@ -110,6 +110,8 @@ export function Competitors() {
               <div className="text-muted">Hosted by {comp.host} · {categoryName(comp.categoryId)}</div>
               <div>Listeners: {fmt(comp.listeners)} <span className={comp.trend >= 0 ? 'text-good' : 'text-bad'}>({comp.trend >= 0 ? '↑' : '↓'} {(comp.trend * 100).toFixed(1)}%/wk)</span></div>
               <div>Production quality: {comp.quality}</div>
+              <div>Attitude to your show: {(comp.rivalry ?? 0) > 40 ? 'bitter rival' : (comp.rivalry ?? 0) > 15 ? 'competitive' : (comp.rivalry ?? 0) < -30 ? 'ally (sends listeners your way)' : 'neutral'}</div>
+              {comp.hostGuestId && <div className="text-muted">Started by a former guest.</div>}
               <div>Staff: {comp.staff}</div>
               <div>Strategy: {({ bigGuests: 'Chases big-name guests', quality: 'Invests in quality', controversy: 'Courts controversy', niche: 'Serves a niche', volume: 'High volume', network: 'Builds a network' } as Record<string, string>)[comp.strategy]}</div>
               <div>Recent guests: {comp.recentGuests.length ? comp.recentGuests.map((id) => g.guests.find((x) => x.id === id)?.name).filter(Boolean).join(', ') : '—'}</div>

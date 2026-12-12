@@ -1,6 +1,7 @@
 import { emptyArc } from './systems/legacy'
 import { initWorld } from './systems/livingWorld'
 import { addPersonas } from './content/personas'
+import { emptyMarket } from './systems/market'
 import { emptyBusiness } from './systems/business'
 import { generateTies } from './systems/social'
 import type { Guest } from './types'
@@ -45,6 +46,8 @@ export const MIGRATIONS: Record<number, Migration> = {
     addPersonas(guests, s.seed as number)
     return { ...s, guests }
   },
+  // 11 -> 12: the booking market (pitches, rival exclusives, rival moves)
+  11: (s) => ({ ...s, market: emptyMarket() }),
 }
 
 export function migrate(raw: Record<string, unknown>): GameState {

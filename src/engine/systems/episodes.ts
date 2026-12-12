@@ -1,4 +1,5 @@
 import { conversationAftermath } from './conversation'
+import { clashingDrop, noveltyMultiplier } from './market'
 import { recordAppearance } from './guestLife'
 import { staffSkill } from './business'
 import { onPublishPress } from './press'
@@ -70,6 +71,12 @@ export function publishDraft(state: GameState, opts: PublishOptions, rng: Rng): 
   // timing: a breaking story travels; a saturated one gets lost in the noise
   const heat = episodeHeat(state, s.themes)
   m.viral = clamp(m.viral + (heat.reach - 1) * 18, 0, 100)
+  // the market: overexposed guests, a rival's big release on the same topic, a feud you fired back in
+  const novelty = noveltyMultiplier(state, g?.id ?? null)
+  if (novelty < 1) { m.viral = Math.round(m.viral * novelty); log(state, 'info', `${g!.name} has been on several shows this month; some listeners have heard it already.`) }
+  const clash = clashingDrop(state, s.themes)
+  if (clash) { m.viral = Math.round(m.viral * 0.8); m.engagement = clamp(m.engagement - 3, 0, 100); log(state, 'info', `${state.competitors.find((c) => c.id === clash.rivalId)?.name ?? 'A rival'} released a big episode on the same topic this week. You competed for attention.`) }
+  if (state.market?.feudBoostWeek === state.week) { m.viral = clamp(m.viral + 8, 0, 100); m.controversy = clamp(m.controversy + 5, 0, 100); delete state.market.feudBoostWeek }
   const clips = clamp(Math.round(opts.clips), 0, 6)
   const editor = staffSkill(state, 'editor')
   if (clips > 0 && !editor) state.player.energy = clamp(state.player.energy - clips * 1.5, 0, 100)

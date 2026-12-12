@@ -1,4 +1,5 @@
 import { claimById, claimHint, contradictionKnown } from '../systems/conversation'
+import { pitchWorthTaking } from '../systems/market'
 import { cohostEligible, maxStaff, MERCH_LEVELS, TOUR_MIN_LISTENERS } from '../systems/business'
 import type { StaffRole } from '../types'
 import { settlementCost } from '../systems/press'
@@ -131,6 +132,13 @@ export function botWeek(state: GameState, strategy: Strategy, rng: Rng): void {
 
   botBusiness(state, strategy, rng)
 
+  // the booking market: take useful pitches, answer rivals
+  for (const p of [...(state.market?.pitches ?? [])]) {
+    const pg = state.guests.find((x) => x.id === p.guestId)
+    if (!pg || (strategy === 'leftLean' && pg.politics.economic >= 0.2) || (strategy === 'rightLean' && pg.politics.economic <= -0.2)) continue
+    if (pitchWorthTaking(state, p)) applyMut(state, { type: 'acceptPitch', pitchId: p.id })
+  }
+  if (state.market?.feud) applyMut(state, { type: 'feudResponse', response: strategy === 'sensational' ? 'fireBack' : strategy === 'networker' || strategy === 'credible' ? 'truce' : 'ignore' })
   // invitations
   const upcoming = upcomingBookings(state)
   if (upcoming.length < 3) {

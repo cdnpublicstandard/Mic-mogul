@@ -14,6 +14,7 @@ import { FINAL_SUCCESS } from '../../engine/systems/endgame'
 import { callbackAvailable, MAX_PACKS, PREP_PACKS, readTheRoom, type PrepFocus } from '../../engine/systems/prep'
 import type { Booking } from '../../engine/types'
 import { FramingRead, TermsList, TopicBadge, topicIcon } from '../components/v2'
+import { DropsNote } from '../components/market'
 import { compliantOptions, mustHold, publishBreaches } from '../../engine/systems/contracts'
 import { trendingTopics } from '../../engine/systems/topics'
 import { claimById, claimHint, contradictionKnown } from '../../engine/systems/conversation'
@@ -84,6 +85,7 @@ function QuickStudio() {
         <div className="flex gap-1" aria-label={`${episodesThisWeek(g)} of ${recordingCapacity(g)} episodes recorded this week`}>{Array.from({ length: recordingCapacity(g) }, (_, i) => <span key={i} className={cx('h-3 w-8 rounded-full', i < episodesThisWeek(g) ? 'bg-good' : 'bg-panel2')} />)}</div>
       </div>
       {blocker && <p role="status" className="rounded-lg border border-warn/40 bg-panel p-3 text-sm text-warn">⏸️ {blocker.replace(' in the weekly planner', '')}</p>}
+      <DropsNote g={g} />
       {due.length > 0 && (
         <div className="grid gap-3 sm:grid-cols-2">
           {due.map((b) => { const guest = guestById(g, b.guestId)!; return (
@@ -141,6 +143,7 @@ export function Studio() {
       <h1 className="text-2xl font-bold">Record</h1>
       <p className="text-sm text-muted">This week: {episodesThisWeek(g)} of {recordingCapacity(g)} possible episodes recorded (set recording hours in the planner).</p>
       {blocker && <p role="status" className="rounded-lg border border-warn/40 bg-panel p-3 text-sm text-warn">{blocker}</p>}
+      <DropsNote g={g} />
       <Card title="Guests ready to record">
         {due.length === 0 ? <Empty>Nobody is booked for this week. {later.length ? `Next: ${guestById(g, later[0].guestId)?.name} ${weekLabel(g, later[0].week)}.` : 'Invite guests from the directory.'}</Empty> : (
           <ul className="space-y-2">

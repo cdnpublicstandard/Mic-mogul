@@ -7,6 +7,7 @@ import { isProtected, log, newId } from './util'
 import { underExclusive } from './contracts'
 import { THEMES } from '../content/themes'
 import { readTopic } from './topics'
+import { offerStandIns, recordRivalAppearance, rivalExclusive } from './market'
 
 /** Upper bound for a non-Legend competitor's simulated audience. */
 export const COMPETITOR_CAP = 9_000_000
@@ -67,6 +68,8 @@ export function weeklyCompetitors(state: GameState, rng: Rng): void {
         target.status = 'cancelled'
         const g = state.guests.find((x) => x.id === target.guestId)
         news(state, `${c.name} poached ${g?.name ?? 'your guest'} with a bigger offer. Your booking is off.`, 'competitor')
+        c.rivalry = clamp((c.rivalry ?? 0) + 10, -100, 100)
+        if (g && target.week <= state.week + 3) offerStandIns(state, target.week, g, rng)
         state.flags.guestsPoached = ((state.flags.guestsPoached as number) ?? 0) + 1
       }
     }
@@ -99,10 +102,13 @@ export function weeklyCompetitors(state: GameState, rng: Rng): void {
 function bookGuest(state: GameState, c: Competitor, rng: Rng, minFame: number): void {
   const busy = new Set<string>()
   for (const b of state.bookings) if (b.status === 'scheduled') busy.add(b.guestId)
-  const pool = state.guests.filter((g) => g.fame >= minFame - 20 && !isProtected(g) && !busy.has(g.id) && !underExclusive(state, g.id) && g.persona?.status !== 'retired')
+  const pool = state.guests.filter((g) => g.fame >= minFame - 20 && !isProtected(g) && !busy.has(g.id) && !underExclusive(state, g.id) && g.persona?.status !== 'retired' && (!rivalExclusive(state, g.id) || rivalExclusive(state, g.id)!.rivalId === c.id))
   if (!pool.length) return
-  const g = rng.pick(pool)
+  // guests on a promo push do the rounds
+  const promo = pool.filter((g) => (g.promoUntil ?? -1) >= state.week)
+  const g = promo.length && rng.chance(0.4) ? rng.pick(promo) : rng.pick(pool)
   g.lastAppearanceWeek = state.week
+  recordRivalAppearance(state, c, g, rng)
   c.recentGuests.unshift(g.id)
   if (c.recentGuests.length > 6) c.recentGuests.pop()
   if (g.fame > 70 && rng.chance(0.3)) news(state, `${g.name} appears on ${c.name}.`, 'competitor')

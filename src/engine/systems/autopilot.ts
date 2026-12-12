@@ -4,6 +4,7 @@
  * It never books, records, publishes or approaches the Legend: those stay with the player.
  * Batch-simulation bots never call this, so balance numbers are unaffected.
  */
+import { pitchWorthTaking } from './market'
 import type { GameState, Guest, Skill, TimeAllocation } from '../types'
 import type { InvitationInput } from './booking'
 import type { PublishOptions } from './episodes'
@@ -94,6 +95,10 @@ export function runAutopilot(state: GameState): string[] {
   }
   for (const l of state.lawsuits) if (l.status === 'active' && l.againstPlayer && l.merit > 0.5 && state.finance.cash > settlementCost(l) * 1.5) did(applyMut(state, { type: 'settleLawsuit', id: l.id }), 'Settled a lawsuit')
   if (state.flags.pendingTip) did(applyMut(state, { type: 'tip', choice: state.finance.cash > 1_000 ? 'investigate' : 'pass' }), state.finance.cash > 1_000 ? 'Checked out a news tip' : 'Passed on a news tip')
+
+  // the booking market: fill gaps with pitches, make peace with rivals who call you out
+  for (const p of [...(state.market?.pitches ?? [])]) if (pitchWorthTaking(state, p)) did(applyMut(state, { type: 'acceptPitch', pitchId: p.id }), `Said yes to ${state.guests.find((g) => g.id === p.guestId)?.name ?? 'a guest'}'s pitch`)
+  if (state.market?.feud) did(applyMut(state, { type: 'feudResponse', response: 'truce' }), 'Offered a truce to a rival show')
 
   // sponsors: take the ones that don't cost much listener trust
   for (const o of [...state.sponsorOffers]) {

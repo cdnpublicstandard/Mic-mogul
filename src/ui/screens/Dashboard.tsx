@@ -10,6 +10,7 @@ import { legendProgressPct } from '../../engine/systems/endgame'
 import { politicalSummary } from './Analytics'
 import { legendDisplay } from '../../engine/licensing'
 import { SPONSOR_BY_ID } from '../../engine/content/economy'
+import { FeudCard, PitchesCard } from '../components/market'
 
 export function Dashboard() {
   const { game, go, dispatch, toast } = useGame()
@@ -81,6 +82,8 @@ export function Dashboard() {
           </div>
         </Card>
       </div>
+      <FeudCard />
+      <PitchesCard />
       {g.decisions.length > 0 && (
         <Card title={`🤔 Your call (${g.decisions.length})`}>
           <div className="grid gap-3 md:grid-cols-2">

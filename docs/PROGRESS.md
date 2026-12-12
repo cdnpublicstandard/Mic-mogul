@@ -1,5 +1,16 @@
 # Progress
 
+## 2.0 Phase 3 checks (actually executed on 2026-12-12)
+| Check | Command | Result |
+|---|---|---|
+| Type check / build | `npm run build` | clean |
+| Unit tests | `npm test` | **129 / 129 passed** (10 new in `phase3.test.ts`: rival exclusives block booking and expire, competing offers as visible factors, media-tour factor and novelty penalty, pitches arrive and become bookings with terms, stand-ins for a late cancellation, protected people never pitch or sign exclusives, rivalry builds and feud responses, topic clashes, v11→v12 migration, determinism) |
+| Browser tests | `npx playwright test` | **24 / 24 passed** |
+| Market UI (scripted browser check) | `.scratch/marketui.mjs`, desktop 1280 and phone 412 | feud card and pitches on the Dashboard, truce and "Book them" work, rival-release warning on Record; axe WCAG 2 AA 0 violations on Dashboard, Record and Rankings; no console errors |
+| Balance fix | 56-career batches | first build 96.4% wins (pitches handed bots free guests, including the Legend's circle). Ablation: no pitches 51.8%, no feud responses 73.2%. Fix: the Legend's circle never pitch, pitchers are a step below your reach, pitches rarer, lean bots filter pitches by politics. After: 57.1% |
+| Standard sim | `npm run simulate -- 80 1040 reports/sim.json` | **58.8% wins** (Phase 2: 55.0%), bankruptcy 0%; balanced 75, grinder 41.7, sensational 25, credible 63.6, networker 90.9, left 54.5, right 63.6 |
+| Political symmetry | `npm run lean-check -- 40 0` | left 16 vs right 11; discordant pairs 9 vs 4 (p≈0.27). Three runs since Phase 2 lean slightly left; to be examined with the Phase 4 bloc work |
+
 ## 2.0 Phase 2 checks (actually executed on 2026-12-12)
 | Check | Command | Result |
 |---|---|---|
@@ -9,7 +20,7 @@
 | Claim UI (scripted browser check) | `.scratch/claimui.mjs` on desktop 1280 and phone 412 | claim card, "Confront with the record" and "Chase that" shown; confront resolves the claim; axe WCAG 2 AA: 0 violations; no console errors |
 | Sensational strategy | 40 careers, Phase 1 code vs Phase 2 | first Phase 2 build 6/40 (15%) vs Phase 1 11/40; unfair challenges now still make lively radio (engagement, viral) while costing fairness and credibility; after the fix 12/40 (30%) |
 | Standard sim | `npm run simulate -- 80 1040 reports/sim.json` | 55.0% wins (80 careers; Phase 1 small batch 51.8%), bankruptcy 0%; balanced 75, grinder 41.7, sensational 41.7, credible 72.7, networker 90.9, left 36.4, right 27.3 |
-| Political symmetry | `npm run lean-check -- 40 0` | left 16 vs right 10 wins; discordant pairs 11 vs 5 (sign test p≈0.21, not significant; second offset below) |
+| Political symmetry | `npm run lean-check -- 40 0` and `-- 40 40` | offset 0: left 16 vs right 10 (discordant 11 vs 5, p≈0.21); offset 40: left 19 vs right 16 (discordant 8 vs 5). Not significant either way |
 
 ## 2.0 Phase 1 checks (actually executed on 2026-12-12)
 | Check | Command | Result |

@@ -252,7 +252,7 @@ describe('2.0 living world', () => {
   })
 
   it('election candidates are drawn from both sides of the economic axis', () => {
-    const { state } = runCareer(99, 'idle', 'normal', 140)
+    const { state } = runCareer(99, 'balanced', 'normal', 140)
     const h = state.world.election
     const cands = h.candidates.length ? h.candidates : []
     if (cands.length >= 2) {

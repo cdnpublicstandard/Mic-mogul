@@ -23,3 +23,9 @@ You can sweeten an invitation with edit approval, travel or (negatively) an excl
 - **Consequences.** A controversy costs you if you recently endorsed or promoted that guest, and helps if you challenged them. Away or retired guests cannot be booked. Guests in politics are warier. Guests with a booked date on your show, and the Legend's circle, are never sent away or retired.
 - **Early support.** The first time a guest appears, their fame is recorded. Once they are 20+ fame bigger, they remember you had them on early (relationship boost, a milestone), and invitations get "You had them on before they were famous".
 - Protected people (licensed real people and the Legend) never get personas or life events.
+
+## 2.0: the booking market
+- **Competing offers.** Well-known guests may also be weighing an offer from a bigger show (a visible factor naming the rival; larger penalty the bigger they are than you). Deterministic per guest and fortnight.
+- **Pitches.** Guests and agents pitch themselves: someone promoting a project, a guest who remembers you had them on early, a rising name, someone who wants to tell their side, or an agent. Bigger, better-liked shows get more pitches (up to four open; each lasts about two weeks). Promotional, grateful, comeback and stand-in pitches waive the fee.
+- **Cancellations** now give a reason (scheduling clash, illness, family emergency, double-booking, controversy). A cancellation or poaching inside the next two or three weeks offers up to two last-minute stand-ins for the same slot.
+- Quick mode's autopilot and the test bots accept pitches that fill a gap, and answer feuds (bots by strategy; Quick mode offers a truce).

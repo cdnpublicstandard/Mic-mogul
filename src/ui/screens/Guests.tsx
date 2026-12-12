@@ -12,6 +12,7 @@ import { TermsList, TopicBadge } from '../components/v2'
 import { TIE_WINDOW, tiesOf } from '../../engine/systems/social'
 import type { BookingResult, Guest, GameState } from '../../engine/types'
 import { legendDisplay } from '../../engine/licensing'
+import { PitchesCard } from '../components/market'
 import { GOAL_LABEL, NEGOTIATION_LABEL, STRATEGY_LABEL, personaTraits } from '../../engine/content/personas'
 import { earlySupport, unavailableReason } from '../../engine/systems/guestLife'
 
@@ -90,6 +91,7 @@ function QuickGuests() {
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Guests</h1>
       <p className="text-sm text-muted">Tap <b>Invite</b>: topics and fee are picked for you. 🏆 marks people who know {legendDisplay(g.config.realPersonContent).name}; befriending them opens doors.</p>
+      <PitchesCard />
       <Card title="⭐ Good fits right now">
         {recommended.length === 0 ? <Empty>You have asked everyone within reach recently. Grow your audience, or try again in a few weeks.</Empty> : (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{recommended.map((x) => <GuestCard key={x.id} guest={x} quick result={results[x.id]} onInvite={() => invite(x.id)} />)}</div>
@@ -134,6 +136,7 @@ function DetailedGuests() {
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Guest directory <span className="text-base font-normal text-muted">({g.guests.length - 1} fictional people)</span></h1>
+      <PitchesCard />
       <Card>
         <div className="grid gap-2 sm:grid-cols-5">
           <Field label="Search"><input className={inputCls} placeholder="Name, title or topic" value={q} onChange={(e) => { setQ(e.target.value); setPage(0) }} /></Field>

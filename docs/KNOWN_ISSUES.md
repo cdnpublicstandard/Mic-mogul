@@ -1,6 +1,7 @@
 # Known issues
 
-- **2.0 guests:** guests with a booked date are never sent away or retired; outright cancellations by guests arrive with the Phase 3 booking market. Guest-run podcasts become ordinary rival shows (no special behaviour yet).
+- **2.0 guests:** guests with a booked date are never sent away or retired (they can still cancel through the normal cancellation roll). Guest-run podcasts become ordinary rival shows (no special behaviour yet).
+- **2.0 market:** co-hosts and partnerships are unchanged from 1.x in this phase (the spec's co-host depth is planned for Phase 5's business work). You cannot counter a rival's competing offer directly; offering a fee, edit approval, travel or the topics they want is how you compete.
 - **2.0 interviews:** claims and threads use template text (10 claim shapes, 5 contradiction shapes, 6 thread hooks), so long careers will repeat phrasing. The browser tests do not yet click through a claim; a scripted browser check did (see PROGRESS.md).
 
 - **Quick mode** is easier than In-depth: a scripted one-tap player won 14 of 16 normal careers. Its autopilot never takes network deals, co-hosts, cross-promotions or tours.
