@@ -2,7 +2,7 @@ import { cashFlow } from './ledger'
 import { clamp, type Rng } from '../rng'
 import type { Crisis, Episode, GameState, Lawsuit, PoliticalVector } from '../types'
 import { SPONSOR_BY_ID } from '../content/economy'
-import { addRep, addTrait, guestById, log, newId, politicalDistance, zeroVec } from './util'
+import { addRep, addTrait, guestById, isProtected, log, newId, politicalDistance, zeroVec } from './util'
 import { openCrisis } from './crisis'
 
 /**
@@ -51,7 +51,7 @@ export function onPublishPress(state: GameState, ep: Episode, rng: Rng): void {
   const m = ep.metrics
   const reach = state.audience.totalListeners
   if (reach < 2_000) return // nobody is watching yet
-  if (g && g.controversy >= 65 && m.controversy >= 50 && rng.chance(0.22)) {
+  if (g && !isProtected(g) && g.controversy >= 65 && m.controversy >= 50 && rng.chance(0.22)) {
     const c = openCrisis(state, `Backlash over hosting ${g.name}`, `Critics say your episode with ${g.name} gave a platform to their most inflammatory views. (Fictional.)`, clamp(20 + m.controversy / 3, 0, 70), 'disputed', null)
     c.kind = 'episode'; c.episodeId = ep.id
     return

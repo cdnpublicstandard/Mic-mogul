@@ -1,6 +1,6 @@
 import { clamp, hashSeed, Rng } from '../rng'
 import type { Booking, GameState, Guest, InterviewSession, InterviewTurn, QuestionCategory } from '../types'
-import { guestById, themeName } from './util'
+import { guestById, isProtected, themeName } from './util'
 
 /**
  * Phase 3 — advanced interviews: prep packs, hidden stories (revelations), callbacks,
@@ -47,7 +47,7 @@ const HINTS = [
 /** Deterministic per career and guest; most guests with interests have one. */
 export function hiddenStory(state: GameState, guestId: string): HiddenStory | null {
   const g = guestById(state, guestId)
-  if (!g || !g.interests.length) return null
+  if (!g || !g.interests.length || isProtected(g)) return null
   const rng = new Rng(hashSeed(`story:${state.seed}:${g.id}`))
   if (!rng.chance(0.8)) return null
   return {

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { useGame } from '../../store/game'
 import { Button, Card, Confirm, Empty, Field, Pill, cx, fmt, inputCls, money } from '../components/kit'
 import { ACHIEVEMENTS } from '../../engine/systems/achievements'
-import { legendDisplay, LICENSE_RECORDS, realPersonContentAvailable } from '../../engine/licensing'
+import { legendDisplay, DATA_SOURCE_RECORDS, LICENSE_RECORDS, realPersonContentAvailable } from '../../engine/licensing'
 import { careerYear, credibility, playerRank } from '../../engine/systems/util'
 import { HOURS_PER_EPISODE } from '../../engine/config'
 
@@ -103,11 +103,13 @@ export function SettingsScreen() {
       <Card title="This career">
         <ul className="text-sm text-muted">
           <li>Seed: {g.seed}</li><li>Difficulty: {g.config.difficulty}</li><li>Career limit: {g.config.careerLimitYears ? `${g.config.careerLimitYears} years` : 'none'}</li><li>Save version: {g.saveVersion}</li>
+          <li>Content packs: {g.contentPacks.length ? g.contentPacks.map((c) => `${c.name} by ${c.author} (${c.guests} guests)`).join('; ') : 'none'}</li>
         </ul>
       </Card>
       <Card title="Licensing & real-person content">
         <p className="text-sm">Real-person content: <Pill tone={realPersonContentAvailable() ? 'warn' : 'info'}>{realPersonContentAvailable() ? 'licensed build' : 'disabled (fictional stand-ins)'}</Pill></p>
         <ul className="mt-2 text-xs text-muted">{LICENSE_RECORDS.map((r) => <li key={r.subject}>{r.subject}: {r.status}</li>)}</ul>
+        <p className="mt-2 text-xs text-muted">Approved real-world data sources: {DATA_SOURCE_RECORDS.filter((d) => d.status === 'approved').length || 'none'}. This build uses only invented data.</p>
         <p className="mt-2 text-xs text-muted">Real names and likenesses are enabled only when a license is on record and the build flag is set. Simulated behaviour is always fictional.</p>
       </Card>
       <Card title="Optional AI dialogue">

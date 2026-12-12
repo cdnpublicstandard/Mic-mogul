@@ -62,3 +62,44 @@ export function legendDisplay(realPersonContent: boolean): { name: string; show:
     disclaimer: 'Fictional stand-in for the design target. Real-person content is disabled in this build (see LICENSING.md).',
   }
 }
+
+// ---------------------------------------------------------------- licensed data sources (Phase 7)
+
+/**
+ * Every real-world data source must be listed here AND in docs/DATA_SOURCES.md, with the
+ * owner's approval recorded, before any of its data can load. The list is empty: this build
+ * ships no real-world data. Content packs that contain real people are refused unless their
+ * sourceId names an `approved` record here, the person has a `granted` LICENSE_RECORDS entry,
+ * and the build flag is on.
+ */
+export interface DataSourceRecord {
+  id: string
+  name: string
+  license: string
+  terms: string
+  approvedBy: string // the owner's name, never an email or secret
+  approvedOn: string // ISO date
+  status: 'proposed' | 'approved' | 'revoked'
+}
+
+export const DATA_SOURCE_RECORDS: DataSourceRecord[] = []
+
+export interface RealContentGate {
+  flag: boolean
+  sources: DataSourceRecord[]
+  licenses: LicenseRecord[]
+}
+
+export function defaultGate(): RealContentGate {
+  return { flag: envFlag(), sources: DATA_SOURCE_RECORDS, licenses: LICENSE_RECORDS }
+}
+
+/** Why a real person from a given source may not be loaded, or null when allowed. */
+export function realPersonBlocked(subject: string, sourceId: string | null, gate: RealContentGate = defaultGate()): string | null {
+  if (!gate.flag) return 'Real-person content is turned off in this build.'
+  const src = gate.sources.find((s) => s.id === sourceId)
+  if (!src || src.status !== 'approved') return `No approved data source “${sourceId ?? 'none'}” (see DATA_SOURCES.md).`
+  const lic = gate.licenses.find((l) => l.subject === subject)
+  if (!lic || lic.status !== 'granted') return `No granted license for ${subject}.`
+  return null
+}

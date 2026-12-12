@@ -1,7 +1,7 @@
 import { clamp, hashSeed, Rng } from '../rng'
 import type { Episode, GameState, Guest, GuestTie, PendingDecision, PoliticalAxis } from '../types'
 import { audienceShock } from './audience'
-import { addRep, addTrait, guestById, log, newId, politicalDistance, remember } from './util'
+import { addRep, addTrait, guestById, isProtected, log, newId, politicalDistance, remember } from './util'
 
 /**
  * Phase 2 — guest-to-guest relationships (feuds and alliances), public endorsements
@@ -22,10 +22,10 @@ export function generateTies(guests: Guest[], seed: number): GuestTie[] {
   const ties = new Map<string, GuestTie>()
   // Alliances: existing connections with compatible politics
   for (const g of guests) {
-    if (g.id === 'legend') continue
+    if (isProtected(g)) continue
     for (const cid of g.connections) {
       const c = byId.get(cid)
-      if (!c || c.id === 'legend') continue
+      if (!c || isProtected(c)) continue
       const k = tieKey(g.id, c.id)
       if (ties.has(k)) continue
       if (politicalDistance(g.politics, c.politics) < 0.55 && rng.chance(0.45)) {
@@ -35,7 +35,7 @@ export function generateTies(guests: Guest[], seed: number): GuestTie[] {
   }
   // Feuds: same field, far apart politically or both combative
   const byCat = new Map<string, Guest[]>()
-  for (const g of guests) if (g.id !== 'legend') byCat.set(g.category, [...(byCat.get(g.category) ?? []), g])
+  for (const g of guests) if (!isProtected(g)) byCat.set(g.category, [...(byCat.get(g.category) ?? []), g])
   const causes = ['A public falling-out over a book review', 'Competing claims to the same idea', 'A heated panel that went viral', 'Years of sniping in interviews', 'A business deal that went sour', 'Opposite sides of a public debate']
   for (const list of byCat.values()) {
     const n = Math.max(1, Math.round(list.length / 6))
@@ -102,7 +102,7 @@ export function onEpisodePublished(state: GameState, ep: Episode, endedHow: stri
   whiplashCheck(state, ep)
   if (!ep.guestId) return
   const g = guestById(state, ep.guestId)
-  if (!g || g.id === 'legend') return
+  if (!g || isProtected(g)) return
   const sat = ep.metrics.guestSatisfaction
   const allies = tiesOf(state, g.id).filter((x) => x.tie.kind === 'alliance')
   const rivals = tiesOf(state, g.id).filter((x) => x.tie.kind === 'feud')
@@ -175,7 +175,7 @@ export function weeklySocial(state: GameState, rng: Rng): void {
   if (rng.chance(0.06)) {
     const a = rng.pick(state.guests)
     const b = rng.pick(state.guests)
-    if (a !== b && a.id !== 'legend' && b.id !== 'legend' && !tieBetween(state, a.id, b.id) && a.fame > 25 && b.fame > 25) {
+    if (a !== b && !isProtected(a) && !isProtected(b) && !tieBetween(state, a.id, b.id) && a.fame > 25 && b.fame > 25) {
       const k = tieKey(a.id, b.id)
       state.ties.push({ a: k.split('|')[0], b: k.split('|')[1], kind: 'feud', strength: rng.int(40, 80), since: state.week, public: true, cause: 'A new public spat' })
       state.news.push({ id: newId(state, 'n'), week: state.week, headline: `${a.name} and ${b.name} trade barbs online`, body: 'Booking either of them just got more complicated. (Fictional.)', kind: 'industry' })

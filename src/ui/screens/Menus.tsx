@@ -8,6 +8,7 @@ import { randomPlayerInput, type NewGameInput } from '../../engine/systems/newGa
 import { hashSeed } from '../../engine/rng'
 import type { Difficulty, PoliticalAxis } from '../../engine/types'
 import { legendDisplay } from '../../engine/licensing'
+import { checkPack, type PackCheck } from '../../engine/content/packs'
 
 export function MainMenu() {
   const { setMenu, load, slots, importSave } = useGame()
@@ -88,6 +89,13 @@ export function NewCareer() {
   const [form, setForm] = useState(() => randomPlayerInput(seed))
   const [difficulty, setDifficulty] = useState<Difficulty>('normal')
   const [limit, setLimit] = useState<number | null>(20)
+  const [pack, setPack] = useState<{ file: string; check: PackCheck } | null>(null)
+  const packInput = useRef<HTMLInputElement>(null)
+  const loadPack = async (f: File | undefined) => {
+    if (!f) return
+    const text = f.size > 400_000 ? '' : await f.text()
+    setPack({ file: f.name, check: text ? checkPack(text) : { ok: false, errors: ['File is too large.'], warnings: [], pack: null, accepted: [] } })
+  }
   const p = form.player
   const pc = form.podcast
   const bg = BACKGROUND_BY_ID[p.backgroundId]
@@ -96,7 +104,7 @@ export function NewCareer() {
   const steps = ['Character', 'Personality & outlook', 'Podcast', 'Career settings']
   const valid = p.name.trim().length > 1 && pc.name.trim().length > 1 && p.interests.length > 0
   const begin = () => {
-    const input: NewGameInput = { seed, difficulty, careerLimitYears: limit, player: { ...p, name: p.name.trim().slice(0, 40) }, podcast: { ...pc, name: pc.name.trim().slice(0, 60) } }
+    const input: NewGameInput = { seed, difficulty, careerLimitYears: limit, player: { ...p, name: p.name.trim().slice(0, 40) }, podcast: { ...pc, name: pc.name.trim().slice(0, 60) }, contentPacks: pack?.check.pack ? [pack.check.pack] : [] }
     start(input)
   }
   return (
@@ -229,6 +237,24 @@ export function NewCareer() {
             <Field label="Mode"><select className={inputCls} disabled value="career"><option value="career">Career (alternate-reality world)</option></select></Field>
           </div>
           <p className="mt-3 text-xs text-muted">Live-world and historical modes need licensed real-world data and are disabled in this build. See LICENSING.md.</p>
+          <div className="mt-4 border-t border-line pt-3">
+            <h3 className="text-sm font-semibold">Custom guest pack (optional)</h3>
+            <p className="mt-1 text-xs text-muted">Add your own fictional guests from a local JSON file. Nothing is uploaded. Real people are only accepted under a license and are off in this build. See docs/CONTENT_PACKS.md.</p>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <Button onClick={() => packInput.current?.click()}>Choose pack file…</Button>
+              {pack && <Button onClick={() => setPack(null)}>Remove</Button>}
+              <input ref={packInput} type="file" accept="application/json,.json" className="hidden" aria-label="Custom guest pack file" onChange={(e) => { void loadPack(e.target.files?.[0]); e.target.value = '' }} />
+            </div>
+            {pack && (
+              <div className="mt-2 text-xs" role="status">
+                {pack.check.ok && pack.check.pack
+                  ? <p className="text-good">“{pack.check.pack.name}” by {pack.check.pack.author}: {pack.check.accepted.length} guest{pack.check.accepted.length === 1 ? '' : 's'} will join this world.</p>
+                  : <p className="text-bad">{pack.file} can’t be used:</p>}
+                {pack.check.errors.slice(0, 6).map((e) => <p key={e} className="text-bad">• {e}</p>)}
+                {pack.check.warnings.slice(0, 6).map((w) => <p key={w} className="text-muted">• {w}</p>)}
+              </div>
+            )}
+          </div>
         </Card>
       )}
       <div className="mt-4 flex justify-between">

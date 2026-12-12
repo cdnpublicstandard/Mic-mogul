@@ -70,3 +70,18 @@ test('dashboard has no serious accessibility violations', async ({ page }) => {
   const serious = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')
   expect(serious.map((v) => `${v.id}: ${v.nodes.length}`)).toEqual([])
 })
+
+test('a custom guest pack loads at career start and its guests appear in the directory', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(() => localStorage.clear())
+  await page.reload()
+  await page.getByRole('button', { name: 'New career' }).click()
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Next' }).click()
+  await page.getByLabel('Custom guest pack file').setInputFiles('examples/custom-guests.pack.json')
+  await expect(page.getByText(/Harbour Town Locals.*4 guests will join/)).toBeVisible()
+  await page.getByRole('button', { name: 'Launch the podcast' }).click()
+  await expect(page.getByRole('heading', { name: 'How to play' })).toBeVisible()
+  await openNav(page, 'Guests')
+  await page.getByLabel('Search', { exact: true }).fill('Marguerite')
+  await expect(page.getByText('Marguerite Fogg').first()).toBeVisible()
+})

@@ -12,3 +12,13 @@ Even then the engine changes only display names. Rules that always apply:
 - No implied endorsement; no cloned voices; no real likeness art without a license.
 - Behaviour of any real person in the game is fiction and labelled as such.
 - No license is purchased or requested without the owner's explicit approval.
+
+## Protected people (Phase 7)
+`isProtected(guest)` in `systems/util.ts` is true for the Legend and for any guest with `isReal: true`. For protected people the engine never creates feuds or alliances, public praise or criticism, hidden "revelation" stories, guest-driven scandals, rival poaching, or co-host offers. A unit test (`packs.test.ts`) runs a 300-week career with a test-only real guest and checks all of these.
+
+## Real people in content packs
+Content packs (see `CONTENT_PACKS.md`) may mark a guest `isReal: true`. Such a guest loads only when all three hold:
+1. the build flag above is on,
+2. the pack's `sourceId` matches an `approved` entry in `DATA_SOURCE_RECORDS` (and `DATA_SOURCES.md`), and
+3. the person has a `granted` entry in `LICENSE_RECORDS`.
+Otherwise the guest is skipped with a warning and the rest of the pack still loads. Loaded real people always get neutral politics, low controversy, no hidden dealbreakers or sensitive topics, and a bio line saying their in-game behaviour is fictional and not an endorsement. Packs cannot set politics or controversy for anyone.

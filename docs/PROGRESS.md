@@ -1,15 +1,15 @@
 # Progress
 
-_Last updated: 2026-12-12. Current phase: **Phase 6 complete (world simulation and career events); Phase 7 next.**_
+_Last updated: 2026-12-12. Current phase: **Phase 7 complete (content packs, licensed-data registry, protected people); Phase 8 next.**_
 
-## Test results (actually executed on 2026-12-12, after Phase 6)
+## Test results (actually executed on 2026-12-12; unit and browser tests re-run after Phase 7)
 | Check | Command | Result |
 |---|---|---|
 | Type check | `npm run typecheck` | clean |
 | Production build | `npm run build` | succeeds; one JS chunk ~967 kB (Vite size warning) |
-| Unit tests | `npm test` | **60 / 60 passed** (Vitest, ~2 s) |
-| Browser tests | `npm run test:e2e` | **8 / 8 passed** (4 specs × desktop + Pixel 7 mobile, incl. axe scan; includes the Company screen) |
-| Batch balance | `npm run simulate -- 80 1040` | 80 bot careers, 320 s, results below |
+| Unit tests | `npm test` | **65 / 65 passed** (Vitest, ~2 s) |
+| Browser tests | `npm run test:e2e` | **10 / 10 passed** (5 specs × desktop + Pixel 7 mobile, incl. axe scan and loading the example guest pack) |
+| Batch balance | `npm run simulate -- 80 1040` | 80 bot careers, 320 s, results below (run after Phase 6; Phase 7 changed no balance values) |
 | Political symmetry | `npx tsx scripts/lean-check.ts 40 <offset>` ×5 | 200 paired careers (same seed, only lean differs): left 89 wins, right 81; discordant pairs 35 vs 34 |
 
 ### Batch simulation after Phase 6 (80 careers, 320 s)
@@ -91,12 +91,20 @@ _Last updated: 2026-12-12. Current phase: **Phase 6 complete (world simulation a
 - Every operating cash movement (events, business, crises, lawsuits, sponsors) now goes through one ledger, so the weekly statement always adds up; a unit test checks it.
 - `scripts/lean-check.ts`: paired political-symmetry check.
 
+## Completed in Phase 7
+- Custom guest packs: a local JSON file chosen on the New career screen adds up to 100 fictional guests, validated field by field, deterministic, stored in the save (save version 6). Example in `examples/custom-guests.pack.json`; format in `CONTENT_PACKS.md`.
+- Licensed-data registry: `DATA_SOURCE_RECORDS` (empty) plus `realPersonBlocked()`; a real person in a pack loads only with the build flag, an approved source and a granted license. None exist, so real people are always skipped in this build.
+- Protected people (the Legend and any real person): no feuds, endorsements, criticism, invented stories, scandals, poaching or co-host offers. Tested over a 300-week career.
+- Settings shows loaded packs and the number of approved data sources (none).
+- One side effect: the Legend no longer has a hidden "revelation" story, so the final interview can't trigger one. A 3-career spot check showed slightly lower peak audiences after winning (e.g. 352k → 338k) and identical win/cash results.
+- No real-world data was added. Live-world and historical modes stay disabled until the owner approves a licensed source.
+
 ## Partial
 - Influence engine: tracked and shown, few mechanics depend on it yet.
 - Accessibility: axe passes on serious/critical except colour contrast, which is excluded and not yet audited.
 
 ## Outstanding (by phase)
-- Phase 7: real data — not started; needs licensed sources and owner approval.
+- Real-world data itself: none; needs a licensed source and owner approval (hooks are in place).
 - Phase 8: endgame expansion (multi-part Legend arc, post-victory sandbox).
 - Phase 9–10: polish, code-splitting, i18n, 10,000-career balancing, deployment (needs approval).
 - Optional cloud saves (Supabase) — not started; not required for local play.
@@ -105,6 +113,5 @@ _Last updated: 2026-12-12. Current phase: **Phase 6 complete (world simulation a
 - None. Code is on GitHub at cdnpublicstandard/Mic-mogul (main).
 
 ## Next actions
-1. Phase 7: real-data hooks behind licensing (off by default, no real statistics).
-2. Phase 8: endgame expansion and post-victory sandbox.
-3. Phase 10: 1,000+ career batch and retune the strategy spread.
+1. Phase 8: endgame expansion and post-victory sandbox.
+2. Phase 10: 1,000+ career batch and retune the strategy spread.

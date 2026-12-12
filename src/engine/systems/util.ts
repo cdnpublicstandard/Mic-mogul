@@ -4,6 +4,15 @@ import { POLITICAL_AXES, REPUTATION_TRAITS } from '../types'
 import { CATEGORY_BY_ID } from '../content/categories'
 import { THEME_BY_ID } from '../content/themes'
 
+/**
+ * Protected people: licensed real people and the Legend (who may be shown under a real name).
+ * The game never generates feuds, endorsements, criticism, scandals or invented personal
+ * stories for them.
+ */
+export function isProtected(g: { id: string; isReal: boolean }): boolean {
+  return g.isReal || g.id === 'legend'
+}
+
 export function rngOf(state: GameState): Rng {
   return new Rng(state.rngState)
 }

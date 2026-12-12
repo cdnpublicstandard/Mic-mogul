@@ -47,7 +47,7 @@ export const LAST = ['Ashcombe', 'Bellweather', 'Castellanos', 'Driscoll', 'Eber
 
 const DEALBREAKERS = ['controversialGuests', 'lowQualityAudio', 'hostileHosts', 'partisanShows', 'smallShows']
 
-function randomPolitics(rng: Rng, bias: Partial<PoliticalVector>): PoliticalVector {
+export function randomPolitics(rng: Rng, bias: Partial<PoliticalVector>): PoliticalVector {
   const v = {} as PoliticalVector
   for (const a of POLITICAL_AXES) {
     // wide individual variance so no archetype behaves uniformly
@@ -56,7 +56,7 @@ function randomPolitics(rng: Rng, bias: Partial<PoliticalVector>): PoliticalVect
   return v
 }
 
-function themesFor(rng: Rng, cats: string[]): string[] {
+export function themesFor(rng: Rng, cats: string[]): string[] {
   const pool = THEMES.filter((t) => cats.includes(t.categoryId))
   const extra = THEMES
   const out = new Set<string>()
@@ -180,7 +180,7 @@ export function generateGuests(seed: number): Guest[] {
   return guests
 }
 
-function bioFor(g: Guest): string {
+export function bioFor(g: Guest): string {
   if (g.id === 'legend') return g.bio
   const fameWord = g.fame > 75 ? 'household name' : g.fame > 50 ? 'well-known' : g.fame > 25 ? 'respected' : 'up-and-coming'
   const t = g.interests.slice(0, 2).map((id) => THEMES.find((x) => x.id === id)?.name.toLowerCase()).filter(Boolean).join(' and ')

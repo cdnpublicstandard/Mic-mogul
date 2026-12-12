@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.0 — 2026-12-12
+- Phase 7: custom guest packs (local JSON), licensed-data registry (empty), protected-person rules for the Legend and real people. Save version 6.
+
 ## 0.6.0 — 2026-12-12
 - Phase 6: 203 career events, ad market cycle, rival booking poaching, copycat shows, single cash ledger for every operating cash movement, paired political-symmetry script.
 

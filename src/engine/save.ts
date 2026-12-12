@@ -26,6 +26,8 @@ export const MIGRATIONS: Record<number, Migration> = {
   3: (s) => ({ ...s, lawsuits: [] }),
   // 4 -> 5: Phase 5 business
   4: (s) => ({ ...s, business: emptyBusiness() }),
+  // 5 -> 6: Phase 7 content packs (older saves never had any)
+  5: (s) => ({ ...s, contentPacks: [] }),
 }
 
 export function migrate(raw: Record<string, unknown>): GameState {

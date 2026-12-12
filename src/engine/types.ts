@@ -3,7 +3,7 @@
  * so the whole GameState is JSON-serializable for saves.
  */
 
-export const SAVE_VERSION = 5
+export const SAVE_VERSION = 6
 
 export type Difficulty = 'beginner' | 'normal' | 'professional' | 'expert' | 'legendary'
 export type GameMode = 'career' | 'alternate' | 'sandbox'
@@ -182,7 +182,17 @@ export interface Guest {
   timesOnPlayerShow: number
   /** Hidden personal preferences revealed only partially to the player. */
   dealbreakers: string[] // 'controversialGuests' | 'lowQualityAudio' | 'hostileHosts' | 'partisanShows' | 'smallShows'
-  isReal: false // fictional guests only in default builds
+  /** true only for a licensed real person loaded from an approved content pack (see licensing.ts). */
+  isReal: boolean
+}
+
+export interface ContentPackInfo {
+  id: string
+  name: string
+  author: string
+  sourceId: string | null
+  guests: number
+  realGuests: number
 }
 
 export interface GuestTie {
@@ -565,6 +575,8 @@ export interface GameState {
   ties: GuestTie[]
   lawsuits: Lawsuit[]
   business: BusinessState
+  /** Content packs loaded at career start (Phase 7). */
+  contentPacks: ContentPackInfo[]
   endorsements: Endorsement[]
   bookings: Booking[]
   episodes: Episode[]

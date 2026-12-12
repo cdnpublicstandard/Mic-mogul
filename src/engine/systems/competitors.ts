@@ -3,7 +3,7 @@ import type { Competitor, GameState } from '../types'
 import { DIFFICULTY } from '../config'
 import { CATEGORIES } from '../content/categories'
 import { generateCompetitors } from '../content/competitors'
-import { log, newId } from './util'
+import { isProtected, log, newId } from './util'
 
 /** Upper bound for a non-Legend competitor's simulated audience. */
 export const COMPETITOR_CAP = 9_000_000
@@ -87,7 +87,7 @@ export function weeklyCompetitors(state: GameState, rng: Rng): void {
 }
 
 function bookGuest(state: GameState, c: Competitor, rng: Rng, minFame: number): void {
-  const pool = state.guests.filter((g) => g.fame >= minFame - 20 && g.id !== 'legend' && !state.bookings.some((b) => b.guestId === g.id && b.status === 'scheduled'))
+  const pool = state.guests.filter((g) => g.fame >= minFame - 20 && !isProtected(g) && !state.bookings.some((b) => b.guestId === g.id && b.status === 'scheduled'))
   if (!pool.length) return
   const g = rng.pick(pool)
   g.lastAppearanceWeek = state.week

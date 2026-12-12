@@ -3,7 +3,7 @@ import { clamp, type Rng } from '../rng'
 import type { BusinessState, Employee, GameState, StaffRole } from '../types'
 import { FIRST, LAST } from '../content/guests'
 import { audienceShock } from './audience'
-import { addRep, guestById, log, newId, politicalDistance, remember } from './util'
+import { addRep, guestById, isProtected, log, newId, politicalDistance, remember } from './util'
 
 /**
  * Phase 5 — the business side: staff, co-host, cross-promotion, networks, merch and tours.
@@ -82,7 +82,7 @@ export function giveRaise(state: GameState, employeeId: string): string | null {
 
 export function cohostEligible(state: GameState, guestId: string): string | null {
   const g = guestById(state, guestId)
-  if (!g || g.id === state.endgame.legendGuestId) return 'Not available.'
+  if (!g || g.id === state.endgame.legendGuestId || isProtected(g)) return 'Not available.'
   if (state.business.cohost) return 'You already have a co-host.'
   if (g.timesOnPlayerShow < 1) return 'They need to have been on your show first.'
   if ((state.relationships[g.id]?.trust ?? 0) < 40) return 'You need a stronger relationship first (trust 40+).'

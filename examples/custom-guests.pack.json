@@ -1,0 +1,14 @@
+{
+  "format": "mic-mogul-pack",
+  "version": 1,
+  "id": "harbour-town-locals",
+  "name": "Harbour Town Locals",
+  "author": "Mic Mogul example",
+  "sourceId": null,
+  "guests": [
+    { "name": "Marguerite Fogg", "category": "author", "title": "Lighthouse keeper turned novelist", "fame": 34, "interests": ["modern-history"] },
+    { "name": "Captain Ivo Penhallow", "category": "athlete", "title": "Retired ocean rower", "fame": 41 },
+    { "name": "Dr. Saffron Okafor", "category": "scientist", "title": "Tidal energy engineer", "fame": 22 },
+    { "name": "Benny 'Two Chairs' Lusk", "category": "comedian", "title": "Fish-market stand-up", "fame": 15, "appearanceCost": 250 }
+  ]
+}

@@ -1,3 +1,4 @@
+import { type ContentPack, addPackGuests } from '../content/packs'
 import { emptyBusiness } from './business'
 import { generateTies } from './social'
 import { Rng, clamp } from '../rng'
@@ -24,6 +25,8 @@ export interface NewGameInput {
   player: Omit<Player, 'skills' | 'skillXp' | 'energy' | 'stress' | 'burnout' | 'health' | 'satisfaction' | 'relationshipStability' | 'motivation' | 'hasDayJob'>
   podcast: Omit<Podcast, 'launchedWeek' | 'formatChangedWeek'>
   sandbox?: { startingCash?: number }
+  /** Validated content packs (see content/packs.ts checkPack). */
+  contentPacks?: ContentPack[]
 }
 
 export function baseSkills(): SkillSet {
@@ -114,6 +117,7 @@ export function newGame(input: NewGameInput): GameState {
     ties: [],
     lawsuits: [],
     business: emptyBusiness(),
+    contentPacks: [],
     endorsements: [],
     bookings: [],
     episodes: [],
@@ -145,6 +149,7 @@ export function newGame(input: NewGameInput): GameState {
     researchBank: {},
     usedEventIds: {},
   }
+  for (const pack of input.contentPacks ?? []) state.contentPacks.push(addPackGuests(state.guests, pack, input.seed))
   state.ties = generateTies(state.guests, input.seed)
   recomputeProduction(state)
 
