@@ -32,7 +32,7 @@ const CATEGORY_BG: Record<string, string> = {
 export function initials(name: string) { return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') }
 
 /** Seeded cartoon portrait. `legend` adds a gold ring. Real (licensed) people get initials only. */
-export function GuestPortrait({ guest, size = 48, legend = false, label }: { guest: Pick<Guest, 'id' | 'name' | 'category' | 'isReal'>; size?: number; legend?: boolean; label?: string }) {
+export function GuestPortrait({ guest, size = 48, legend = false, label, mood }: { guest: Pick<Guest, 'id' | 'name' | 'category' | 'isReal'>; size?: number; legend?: boolean; label?: string; mood?: 'good' | 'ok' | 'bad' }) {
   const h = hash(guest.id)
   const bg = CATEGORY_BG[guest.category] ?? shade(SHIRT[h % SHIRT.length], -0.6)
   const ring = legend ? '#f5b301' : 'transparent'
@@ -51,7 +51,7 @@ export function GuestPortrait({ guest, size = 48, legend = false, label }: { gue
   const style = (h >>> 12) % 7
   const glasses = (h >>> 15) % 4 === 0
   const beard = (h >>> 17) % 5 === 0
-  const mouth = (h >>> 19) % 3
+  const mouth = mood === 'good' ? 1 : mood === 'bad' ? 3 : (h >>> 19) % 3
   const earrings = (h >>> 21) % 6 === 0
   const id = `p${h.toString(36)}`
   return (
@@ -79,6 +79,7 @@ export function GuestPortrait({ guest, size = 48, legend = false, label }: { gue
         {mouth === 0 && <path d="M28 36 Q32 39 36 36" stroke="#7a3b2e" strokeWidth="1.4" fill="none" strokeLinecap="round" />}
         {mouth === 1 && <path d="M28 35.5 Q32 40 36 35.5 Z" fill="#7a3b2e" />}
         {mouth === 2 && <path d="M29 36.5 h6" stroke="#7a3b2e" strokeWidth="1.4" strokeLinecap="round" />}
+        {mouth === 3 && <path d="M28 38 Q32 34.5 36 38" stroke="#7a3b2e" strokeWidth="1.4" fill="none" strokeLinecap="round" />}
       </g>
       <circle cx="32" cy="32" r="31" fill="none" stroke={ring} strokeWidth="2.5" />
     </svg>
@@ -174,9 +175,9 @@ export function StudioScene({ g, className }: { g: Pick<GameState, 'studioLevel'
 }
 
 /** Portrait for a guest in the current game, handling the Legend and licensed display names. */
-export function GuestFace({ g, guest, size = 40 }: { g: Pick<GameState, 'config'>; guest: Guest; size?: number }) {
+export function GuestFace({ g, guest, size = 40, mood }: { g: Pick<GameState, 'config'>; guest: Guest; size?: number; mood?: 'good' | 'ok' | 'bad' }) {
   const isLegend = guest.id === 'legend'
   const shown = isLegend ? legendDisplay(g.config.realPersonContent) : null
   const licensed = isLegend && shown!.name !== LEGEND.fictionalName
-  return <GuestPortrait guest={{ ...guest, name: shown?.name ?? guest.name, isReal: guest.isReal || licensed }} size={size} legend={isLegend} />
+  return <GuestPortrait guest={{ ...guest, name: shown?.name ?? guest.name, isReal: guest.isReal || licensed }} size={size} legend={isLegend} mood={mood} />
 }

@@ -31,6 +31,8 @@ export const MIGRATIONS: Record<number, Migration> = {
   5: (s) => ({ ...s, contentPacks: [] }),
   // 6 -> 7: Phase 8 Legend arc and post-victory sandbox
   6: (s) => ({ ...s, endgame: { ...(s.endgame as object), arc: emptyArc() }, postVictory: null }),
+  // 7 -> 8: Phase 11 interview flavour fields are optional; nothing to fill in
+  7: (s) => s,
 }
 
 export function migrate(raw: Record<string, unknown>): GameState {

@@ -3,6 +3,8 @@ import type { GameState, Guest, InterviewMetrics, InterviewSession, InterviewTur
 import { THEME_BY_ID } from '../content/themes'
 import { guestById, politicalDistance, rel, themeName } from './util'
 import { cohostTurnBonus } from './business'
+import { NEUTRAL, PERSONA, Q_GROUP, QUOTES, REACTIONS, SLUMP, STREAK } from '../content/reactions'
+import { hashSeed } from '../rng'
 import { applyPrepAtStart, callbackAvailable, checkRevelation, isClipMoment, prepModifiers } from './prep'
 
 /**
@@ -266,11 +268,18 @@ export function takeTurn(state: GameState, action: InterviewAction, rng: Rng): I
   s.round++
   const total = (d.guestSatisfaction ?? 0) + (d.engagement ?? 0) + (d.information ?? 0) + (d.entertainment ?? 0)
   const mood: 'good' | 'ok' | 'bad' = total > 9 ? 'good' : total < 0 ? 'bad' : 'ok'
-  const answer = g ? rng.pick(ANSWERS[mood]).replace('{guest}', g.name.split(' ')[0]) : soloLine(mood, rng)
-  const turn: InterviewTurn = { question, category, answer, deltas: d }
+  // The main rng draw is kept so simulation results do not depend on flavour text.
+  const plain = g ? rng.pick(ANSWERS[mood]).replace('{guest}', g.name.split(' ')[0]) : soloLine(mood, rng)
+  const fr = new Rng(hashSeed(`${state.seed}:${state.week}:${s.bookingId}:${s.round}:flavour`))
+  const answer = g ? reactionText(g, category, mood, s.currentTheme, fr) : plain
+  const turn: InterviewTurn = { question, category, answer, deltas: d, mood }
   const rev = checkRevelation(state, s, g, category)
   if (rev) { turn.answer = rev; turn.revelation = true }
   turn.clip = isClipMoment(turn)
+  if (turn.clip && !turn.revelation && g && !isProtectedGuest(g)) turn.quote = fr.pick(QUOTES).replace(/\{t\}/g, themeName(s.currentTheme).toLowerCase())
+  const recent = [...s.turns.slice(-2).map((t) => t.mood), mood]
+  if (recent.length === 3 && recent.every((x) => x === 'good') && s.turns[s.turns.length - 3]?.mood !== 'good') turn.note = fr.pick(STREAK)
+  else if (recent.length === 3 && recent.every((x) => x === 'bad') && s.turns[s.turns.length - 3]?.mood !== 'bad') turn.note = fr.pick(SLUMP)
   s.turns.push(turn)
   if (g && s.trust < 8 && (g.debateAppetite < 0.6 || s.metrics.guestSatisfaction < 15)) {
     s.ended = 'walkout'
@@ -278,6 +287,19 @@ export function takeTurn(state: GameState, action: InterviewAction, rng: Rng): I
   } else if (s.round >= s.maxRounds) s.ended = 'completed'
   if (s.ended) finalizeMetrics(state, s)
   return turn
+}
+
+const isProtectedGuest = (g: Guest) => g.isReal || g.id === 'legend'
+
+/** Flavour text for a guest's answer. Text only: never changes numbers. */
+function reactionText(g: Guest, category: InterviewTurn['category'], mood: 'good' | 'ok' | 'bad', theme: string, fr: Rng): string {
+  if (isProtectedGuest(g)) return fr.pick(NEUTRAL[mood])
+  const t = themeName(theme).toLowerCase()
+  const fill = (x: string) => x.replace(/\{g\}/g, g.name.split(' ')[0]).replace(/\{t\}/g, t)
+  let line = fill(fr.pick(REACTIONS[Q_GROUP[category] ?? 'flow'][mood]))
+  const persona = PERSONA[g.category]
+  if (mood === 'good' && persona && fr.next() < 0.4) line += ' ' + fill(fr.pick(persona))
+  return line
 }
 
 function soloLine(mood: 'good' | 'ok' | 'bad', rng: Rng): string {

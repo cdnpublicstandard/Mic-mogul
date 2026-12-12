@@ -3,7 +3,7 @@
  * so the whole GameState is JSON-serializable for saves.
  */
 
-export const SAVE_VERSION = 7
+export const SAVE_VERSION = 8
 
 export type Difficulty = 'beginner' | 'normal' | 'professional' | 'expert' | 'legendary'
 export type GameMode = 'career' | 'alternate' | 'sandbox'
@@ -261,6 +261,10 @@ export interface InterviewTurn {
   deltas: Partial<InterviewMetrics>
   clip?: boolean // a clip-worthy moment
   revelation?: boolean
+  /** Phase 11 flavour (text only): how the answer landed, an invented pull quote, a streak note. */
+  mood?: 'good' | 'ok' | 'bad'
+  quote?: string
+  note?: string
 }
 
 export interface InterviewMetrics {
@@ -315,6 +319,8 @@ export interface Episode {
   summary: string
   clipMoments?: number // Phase 3
   revelation?: boolean
+  /** Phase 11: the moment people will remember from this episode (text only). */
+  highlight?: { kind: 'revelation' | 'quote' | 'clip'; text: string }
 }
 
 export interface DraftEpisode {

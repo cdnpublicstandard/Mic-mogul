@@ -5,6 +5,7 @@
 - Playable from a single private link: relative asset paths, in-memory save fallback when browser storage is blocked, copy/paste save codes on the main menu and Saves screen.
 - First-week guide: a 9-step coach (goal, planner, booking, solo episode, interviewing, publishing, money, end of week, first guest) that ticks off from real play; skip or restore it any time.
 - Art and sound: seeded guest portraits (licensed real people get initials only), show and episode cover art, a studio room that fills with the gear you buy, short synthesised sound effects with an on/off setting. All original.
+- Livelier interviews: ~90 reaction lines by question type and outcome, persona asides for 23 guest types, invented pull quotes on viral moments, hot and cold streak notes, guest faces that react, and an episode highlight shown in the episode list and as Moment of the week. Text only; simulation results unchanged. Save version 8.
 
 ## 1.0.0 — 2026-12-12
 - Phase 10: 10,000-career balancing (48.6% wins; 86/69/45/27/17% by difficulty; no lean bias), difficulty and background retuning, sharded batch runner and merge script, release docs (README, TESTING, DEPLOYMENT).

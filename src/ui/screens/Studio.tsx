@@ -119,7 +119,7 @@ export function InterviewScreen() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-3">{guest ? <GuestFace g={g} guest={guest} size={52} /> : <ShowCover podcast={g.podcast} size={52} />}<h1 className="text-2xl font-bold">{guest ? `Live: ${name}` : 'Solo recording'}</h1></div>
+        <div className="flex items-center gap-3">{guest ? <GuestFace g={g} guest={guest} size={52} mood={s.turns[s.turns.length - 1]?.mood} /> : <ShowCover podcast={g.podcast} size={52} />}<h1 className="text-2xl font-bold">{guest ? `Live: ${name}` : 'Solo recording'}</h1></div>
         <Pill tone="info">Segment {Math.min(s.round + 1, s.maxRounds)} / {s.maxRounds}</Pill>
       </div>
       {s.isLegend && <p className="rounded-lg border border-accent/50 p-2 text-xs text-muted">{legend.disclaimer} To win, finish all segments with guest satisfaction ≥ {FINAL_SUCCESS.satisfaction} and quality ≥ {FINAL_SUCCESS.quality} (higher on harder difficulties), then publish.</p>}
@@ -131,6 +131,8 @@ export function InterviewScreen() {
               <div key={i} className="text-sm">
                 <div className="font-medium text-accent2">You{t.category !== 'followup' && t.category !== 'letTalk' && t.category !== 'interrupt' && t.category !== 'changeTopic' ? ` (${CATEGORY_LABELS[t.category as keyof typeof CATEGORY_LABELS] ?? t.category})` : ''}: <span className="font-normal text-ink">{t.question}</span></div>
                 <div className={cx('mt-0.5 text-ink/90', t.revelation && 'rounded border border-accent2/60 p-1.5')}>{t.revelation && <span className="mr-1 font-semibold text-accent2">Revelation.</span>}{t.answer}{t.clip && <span className="ml-1 rounded bg-accent2/20 px-1 text-[10px] text-accent2">clip moment</span>}</div>
+                {t.quote && <blockquote className="mt-1 rounded-lg border-l-4 border-accent2 bg-panel2 px-3 py-1.5"><span className="italic">“{t.quote}”</span> <span className="text-[11px] font-semibold text-accent2">Viral moment: this line will travel.</span></blockquote>}
+                {t.note && <div role="status" className={cx('mt-1 text-xs font-semibold', t.mood === 'bad' ? 'text-warn' : 'text-good')}>{t.note}</div>}
                 <div className="mt-0.5 flex flex-wrap gap-1 text-[11px]">{Object.entries(t.deltas).filter(([, v]) => v && Math.abs(v) >= 1).map(([k, v]) => <span key={k} className={(k === 'controversy' ? -1 : 1) * (v ?? 0) > 0 ? 'text-good' : 'text-bad'}>{k} {v! > 0 ? '+' : ''}{Math.round(v!)}</span>)}</div>
               </div>
             ))}
@@ -268,7 +270,7 @@ export function Episodes() {
             <table className="w-full text-sm">
               <thead><tr className="text-left text-xs text-muted"><th>#</th><th>Title</th><th>Week</th><th className="text-right">Quality</th><th className="text-right">Guest sat.</th><th className="text-right">Controversy</th><th className="text-right">New</th><th className="text-right">Lost</th></tr></thead>
               <tbody>{list.slice(0, 200).map((e) => (
-                <tr key={e.id} className="border-t border-line"><td className="py-1">{e.number}</td><td>{e.isLegend ? '🏆 ' : ''}{e.title}</td><td>{e.week + 1}</td><td className="text-right">{Math.round(e.metrics.quality)}</td><td className="text-right">{e.guestId ? Math.round(e.metrics.guestSatisfaction) : '—'}</td><td className="text-right">{Math.round(e.metrics.controversy)}</td><td className="text-right text-good">+{fmt(e.newListeners)}</td><td className="text-right text-bad">−{fmt(e.lostListeners)}</td></tr>
+                <tr key={e.id} className="border-t border-line"><td className="py-1">{e.number}</td><td>{e.isLegend ? '🏆 ' : ''}{e.title}{e.highlight && <div className="text-[11px] text-accent2">{e.highlight.kind === 'quote' ? `“${e.highlight.text}”` : e.highlight.kind === 'revelation' ? 'Revelation: a story never told before' : 'Clip moment'}</div>}</td><td>{e.week + 1}</td><td className="text-right">{Math.round(e.metrics.quality)}</td><td className="text-right">{e.guestId ? Math.round(e.metrics.guestSatisfaction) : '—'}</td><td className="text-right">{Math.round(e.metrics.controversy)}</td><td className="text-right text-good">+{fmt(e.newListeners)}</td><td className="text-right text-bad">−{fmt(e.lostListeners)}</td></tr>
               ))}</tbody>
             </table>
           </div>

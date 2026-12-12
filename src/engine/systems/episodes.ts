@@ -2,7 +2,7 @@ import { staffSkill } from './business'
 import { onPublishPress } from './press'
 import { onEpisodePublished } from './social'
 import { clamp, type Rng } from '../rng'
-import type { Episode, GameState, PoliticalVector } from '../types'
+import type { Episode, GameState, InterviewTurn, PoliticalVector } from '../types'
 import { POLITICAL_AXES } from '../types'
 import { HOURS_PER_EPISODE } from '../config'
 import { THEME_BY_ID } from '../content/themes'
@@ -79,6 +79,7 @@ export function publishDraft(state: GameState, opts: PublishOptions, rng: Rng): 
     summary: '',
     clipMoments: s.turns.filter((t) => t.clip).length,
     revelation: s.turns.some((t) => t.revelation),
+    highlight: episodeHighlight(s.turns),
   }
   const before = state.audience.totalListeners
   const { gained, lost } = applyEpisode(state, ep, rng)
@@ -160,4 +161,16 @@ export function discardRecording(state: GameState): void {
     if (g) log(state, 'bad', `You shelved the interview with ${g.name}. They are annoyed.`)
   }
   state.activeInterview = null
+}
+
+/** The moment people will remember: a revelation, else the best invented pull quote, else the best clip. */
+export function episodeHighlight(turns: InterviewTurn[]): Episode['highlight'] {
+  const rev = turns.find((t) => t.revelation)
+  if (rev) return { kind: 'revelation', text: rev.answer }
+  const score = (t: InterviewTurn) => (t.deltas.viral ?? 0) + (t.deltas.engagement ?? 0) + (t.deltas.entertainment ?? 0)
+  const best = (xs: InterviewTurn[]) => xs.reduce<InterviewTurn | null>((b, t) => (!b || score(t) > score(b) ? t : b), null)
+  const q = best(turns.filter((t) => t.quote))
+  if (q) return { kind: 'quote', text: q.quote! }
+  const c = best(turns.filter((t) => t.clip))
+  return c ? { kind: 'clip', text: c.answer } : undefined
 }

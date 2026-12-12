@@ -176,6 +176,12 @@ function WeekSummary({ data, onClose }: { data: { before: GameState; after: Game
           {Object.entries(ledger.expenses).map(([k, v]) => <div key={k} className="flex justify-between"><span>{k}</span><span className="text-bad">−{money(v).replace('$', '$')}</span></div>)}
         </div>
       )}
+      {(() => {
+        const m = after.episodes.filter((e) => e.week === before.week && e.highlight?.kind === 'quote').sort((a, b) => b.metrics.viral - a.metrics.viral)[0]
+        if (!m) return null
+        const who = m.guestId ? after.guests.find((x) => x.id === m.guestId)?.name : null
+        return <div className="mb-3 rounded-lg border-l-4 border-accent2 bg-panel2 p-2 text-sm"><div className="text-xs font-semibold text-accent2">Moment of the week</div><span className="italic">“{m.highlight!.text}”</span>{who && <span className="text-muted"> — {who}, episode {m.number}</span>}</div>
+      })()}
       {before.episodes.length === after.episodes.length && after.episodes.filter((e) => e.week === before.week).length === 0 && dl < 0 && <p className="mb-2 text-xs text-warn">You published nothing this week, so casual listeners drifted away.</p>}
       <ul className="max-h-64 space-y-1 overflow-auto text-sm">
         {entries.map((l, i) => <li key={i} className={cx(l.kind === 'bad' && 'text-bad', l.kind === 'good' && 'text-good', l.kind === 'milestone' && 'text-accent')}>• {l.text}</li>)}

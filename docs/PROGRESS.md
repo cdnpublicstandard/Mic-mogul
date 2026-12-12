@@ -1,16 +1,27 @@
 # Progress
 
-_Last updated: 2026-12-12. Current phase: **Phase 10 complete (10,000-career balancing, release docs). All planned phases done; remaining gaps are in KNOWN_ISSUES.md.**_
+_Last updated: 2026-12-12. Current phase: **Phase 11 complete (polish: fair backgrounds, private play link, first-week guide, art and sound, livelier interviews). Remaining gaps are in KNOWN_ISSUES.md.**_
 
-## Test results (actually executed on 2026-12-12, after Phase 10)
+## Test results (actually executed on 2026-12-12, after Phase 11)
 | Check | Command | Result |
 |---|---|---|
-| Type check | `npm run typecheck` | clean |
-| Production build | `npm run build` | succeeds, no size warning; first load ~500 kB JS (react 219 kB + app 281 kB), charts 469 kB on demand, each screen 4–17 kB |
-| Unit tests | `npm test` | **70 / 70 passed** (Vitest, ~2 s) |
-| Browser tests | `npm run test:e2e` | **16 / 16 passed** (8 specs × desktop + Pixel 7 mobile: career flow, guests, all screens, dashboard axe, guest pack, legacy mode, and full WCAG 2 AA axe scans incl. colour contrast of all 21 screens in dark and light themes) |
-| Batch balance | `scripts/sim-shards.sh 10000 250 …` + `merge-sims.ts` | **10,000 bot careers** (40 shards × 250, 4 in parallel, ~30 min), results below |
-| Political symmetry | `npx tsx scripts/lean-check.ts 40 <offset>` ×5 | 200 paired careers (same seed, only lean differs): left 89 wins, right 81; discordant pairs 35 vs 34 |
+| Type check | `npx tsc --noEmit` | clean |
+| Production build | `npm run build` | succeeds, no warnings; relative asset paths (`base: './'`) so the build runs from any folder or a private link |
+| Unit tests | `npm test` | **77 / 77 passed** (adds first-week guide and interview-flavour tests) |
+| Browser tests | `npm run test:e2e` | **18 / 18 passed** (9 specs × desktop + Pixel 7 mobile, incl. the guide, and WCAG 2 AA axe scans of all 21 screens in both themes) |
+| Background balance | 4,410 careers, fixed runner | every background 44–54% (details below) |
+| Flavour is text-only | 3-career fingerprint before/after step 5 | identical (`won:468517:107077 active:745381:8253356 won:1401184:17095937`) |
+| Political symmetry | `npm run lean-check -- 40 0` | left 17 vs right 15 wins; discordant pairs 7 vs 5 |
+| Standard sim | `npm run simulate -- 80 1040 reports/sim.json` | 58.8% wins (80 careers, first three backgrounds only; noisy) |
+
+## Phase 11 (polish) summary
+- Fair starting backgrounds (below), private playable link (Claude artifact, owner-only), first-week guide, seeded portraits and covers, studio room, Web Audio sound effects, livelier interviews (see INTERVIEW_ENGINE.md). Save version 8.
+
+### Earlier test results (after Phase 10)
+| Check | Result |
+|---|---|
+| Unit / browser | 70 / 70, 16 / 16 |
+| Batch balance | 10,000 careers (below) |
 
 ### Background balance pass (Phase 11, step 1)
 - **Correction:** the "35% to 77%" background spread reported after Phase 10 was mostly a test artefact. The batch runner gave career *i* background `i % 21` and strategy `i % 7`; because 21 is a multiple of 7, every background was always played by one single strategy (athlete was always the strongest bot, "networker"). The runner now assigns backgrounds in blocks of 35 careers, so each background meets every strategy and difficulty equally.
