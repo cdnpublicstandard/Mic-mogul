@@ -1,3 +1,4 @@
+import { settlementCost } from '../systems/press'
 import { callbackAvailable, hiddenStory } from '../systems/prep'
 /**
  * Automated players used for balancing and tests. Bots only use information a human
@@ -110,10 +111,11 @@ export function botWeek(state: GameState, strategy: Strategy, rng: Rng): void {
 
   for (const d of [...state.decisions]) applyMut(state, { type: 'resolveDecision', decisionId: d.id, optionId: rng.pick(d.options).id })
   for (const c of state.crises.filter((x) => x.status === 'active')) {
-    const seq: CrisisResponseId[] = ['investigate']
-    if (c.truthKnown) seq.push(c.truth === 'verified' ? 'apologize' : c.truth === 'disputed' ? 'dispute' : 'evidence')
+    const seq: CrisisResponseId[] = c.kind === 'episode' ? ['correction', 'investigate'] : ['investigate']
+    if (c.truthKnown) seq.push(c.truth === 'verified' ? 'apologize' : c.truth === 'disputed' ? 'dispute' : c.truth === 'fabricated' && state.finance.cash > 8000 && strategy === 'credible' ? 'sue' : 'evidence')
     for (const resp of seq) if (!c.responses.includes(resp) && state.finance.cash > 600) applyMut(state, { type: 'crisisResponse', crisisId: c.id, response: resp })
   }
+  for (const l of state.lawsuits) if (l.status === 'active' && l.againstPlayer && l.merit > 0.5 && state.finance.cash > settlementCost(l) * 1.5) applyMut(state, { type: 'settleLawsuit', id: l.id })
   if (state.flags.pendingTip) applyMut(state, { type: 'tip', choice: strategy === 'sensational' ? 'publish' : state.finance.cash > 1000 ? 'investigate' : 'pass' })
   for (const o of [...state.sponsorOffers]) {
     const s = SPONSOR_BY_ID[o.sponsorId]

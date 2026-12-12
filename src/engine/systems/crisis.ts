@@ -3,6 +3,7 @@ import type { Crisis, GameState, HistoryTruth } from '../types'
 import { DIFFICULTY } from '../config'
 import { audienceShock } from './audience'
 import { addRep, addTrait, log, newId } from './util'
+import { sueOverCrisis, timingMultiplier } from './press'
 
 /**
  * Personal history discovery + crisis management. See docs/PERSONAL_HISTORY.md and docs/CRISIS_ENGINE.md.
@@ -16,6 +17,8 @@ export const CRISIS_RESPONSES = [
   { id: 'dispute', label: 'Publicly dispute it', description: 'Push back on the claims. Backfires if they are verified.', cost: 0 },
   { id: 'evidence', label: 'Publish supporting evidence', description: 'Strong if you have investigated and the claim is misleading or false.', cost: 0 },
   { id: 'lawyer', label: 'Hire legal counsel ($4,000)', description: 'Protects you against fabricated claims; looks defensive otherwise.', cost: 4000 },
+  { id: 'correction', label: 'Issue an on-air correction', description: 'Best for an honest mistake in an episode. Does little for stories about your past.', cost: 0 },
+  { id: 'sue', label: 'Sue for defamation ($3,000 retainer)', description: 'Strong against fabricated stories; backfires badly against true ones. Legal fees run weekly.', cost: 3000 },
   { id: 'suspend', label: 'Pause publishing for two weeks', description: 'Lets things cool down. Costs listeners.', cost: 0 },
   { id: 'ignore', label: 'Say nothing', description: 'Sometimes stories fade. Sometimes they grow.', cost: 0 },
 ] as const
@@ -43,7 +46,7 @@ export function weeklyHistory(state: GameState, rng: Rng): void {
 }
 
 export function openCrisis(state: GameState, title: string, description: string, severity: number, truth: HistoryTruth, historyId: string | null): Crisis {
-  const c: Crisis = { id: newId(state, 'x'), title, description, week: state.week, severity, truth, truthKnown: false, investigated: false, sourceHistoryId: historyId, status: 'active', responses: [], weeksActive: 0 }
+  const c: Crisis = { id: newId(state, 'x'), title, description, week: state.week, severity, truth, truthKnown: false, investigated: false, sourceHistoryId: historyId, status: 'active', responses: [], weeksActive: 0, kind: historyId ? 'history' : 'world', coverage: [] }
   state.crises.push(c)
   // immediate shock scaled by severity and audience size
   audienceShock(state, -severity / 600)
@@ -96,6 +99,16 @@ export function respondToCrisis(state: GameState, crisisId: string, response: Cr
       else if (t === 'misleading') { repDelta = 2; resolve = rng.chance(0.5); msg = 'Lawyers secured a partial correction.' }
       else { repDelta = -3; addTrait(state, 'transparency', -3); msg = 'Lawyering up made you look like you had something to hide.' }
       break
+    case 'correction':
+      if (c.kind === 'episode' && (t === 'verified' || t === 'disputed')) { repDelta = 5 * recovery; addTrait(state, 'accuracy', 3); addTrait(state, 'honesty', 2); resolve = true; msg = 'A clear correction. Fact-checkers noted it approvingly.' }
+      else if (c.kind === 'episode') { repDelta = 1; resolve = rng.chance(0.5); msg = 'You clarified the context. Some people moved on.' }
+      else { repDelta = 0; msg = 'There was nothing in an episode to correct; it read as a dodge.' }
+      break
+    case 'sue': {
+      const r = sueOverCrisis(state, c)
+      repDelta = r.repDelta; resolve = r.resolve; msg = r.msg
+      break
+    }
     case 'suspend':
       state.flags.suspended = true
       state.flags.suspendUntil = state.week + 2
@@ -108,6 +121,7 @@ export function respondToCrisis(state: GameState, crisisId: string, response: Cr
       break
   }
   gainXp()
+  if (repDelta > 0) repDelta *= timingMultiplier(c)
   if (repDelta) { addRep(state, 'generalPublic', repDelta); addRep(state, 'listeners', repDelta * 0.6); addRep(state, 'journalists', repDelta * 0.5); addRep(state, 'sponsors', repDelta * 0.5) }
   if (resolve) {
     c.status = 'resolved'

@@ -3,6 +3,7 @@ import { useGame } from '../../store/game'
 import { Button, Card, Confirm, Empty, Meter, Pill, cx } from '../components/kit'
 import { SKILLS } from '../../engine/types'
 import { CRISIS_RESPONSES, truthLabel } from '../../engine/systems/crisis'
+import { crisisPhase, LEGAL_FEE_WEEKLY, OUTLETS, settlementCost } from '../../engine/systems/press'
 import { weekLabel } from '../../engine/systems/booking'
 import { BACKGROUND_BY_ID } from '../../engine/content/backgrounds'
 
@@ -58,7 +59,7 @@ export function CrisisScreen() {
       <Card title="Active crises">
         {active.length === 0 ? <Empty>No active crises. Enjoy it.</Empty> : active.map((c) => (
           <div key={c.id} className="mb-3 rounded-lg border border-bad/40 bg-panel2 p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2"><div className="font-semibold text-bad">🔥 {c.title}</div><Pill tone="bad">Severity {Math.round(c.severity)}</Pill></div>
+            <div className="flex flex-wrap items-center justify-between gap-2"><div className="font-semibold text-bad">🔥 {c.title}</div><div className="flex gap-1"><Pill tone="warn">{crisisPhase(c) === 'breaking' ? 'Breaking: respond now for the most effect' : crisisPhase(c) === 'peak' ? 'Peak coverage' : 'Fading'}</Pill><Pill tone="bad">Severity {Math.round(c.severity)}</Pill></div></div>
             <p className="my-1 text-sm">{c.description}</p>
             <p className="mb-2 text-xs text-muted">{c.truthKnown ? `Investigation: the story is ${truthLabel(c.truth)}.` : 'You don’t yet know how accurate this story is.'} Active for {c.weeksActive} week(s).{c.status === 'escalated' ? ' A platform has restricted your show.' : ''}</p>
             <div className="flex flex-wrap gap-2">{CRISIS_RESPONSES.map((r) => (
@@ -66,9 +67,23 @@ export function CrisisScreen() {
                 onClick={() => { const res = dispatch({ type: 'crisisResponse', crisisId: c.id, response: r.id }); toast(res.message ?? '', 'info') }}>{r.label}</Button>
             ))}</div>
             {c.responses.length > 0 && <p className="mt-2 text-xs text-muted">Tried: {c.responses.join(', ')}</p>}
+            {(c.coverage?.length ?? 0) > 0 && <p className="mt-1 text-xs text-muted">Covered by: {Array.from(new Set(c.coverage)).map((id) => OUTLETS.find((o) => o.id === id)?.name ?? id).join(', ')}</p>}
           </div>
         ))}
         <p className="text-xs text-muted">Some allegations are true, some are disputed, some are misleading and some are fabricated. The right response depends on which.</p>
+      </Card>
+      <Card title="Legal">
+        {g.lawsuits.filter((l) => l.status === 'active').length === 0 ? <Empty>No active cases.</Empty> : (
+          <ul className="space-y-2">{g.lawsuits.filter((l) => l.status === 'active').map((l) => (
+            <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-panel2 p-3 text-sm">
+              <div>
+                <div className="font-semibold">{l.title}</div>
+                <div className="text-xs text-muted">{l.againstPlayer ? 'Against you' : 'Filed by you'} · claim ${l.claim.toLocaleString()} · {l.weeksLeft} week(s) to a verdict · fees ${LEGAL_FEE_WEEKLY}/week (${l.feesPaid.toLocaleString()} so far) · your lawyer rates the case {l.againstPlayer ? (l.merit > 0.6 ? 'weak for you' : l.merit > 0.35 ? 'a toss-up' : 'strong for you') : (l.merit > 0.6 ? 'strong' : l.merit > 0.35 ? 'a toss-up' : 'weak')}</div>
+              </div>
+              <Button size="sm" disabled={l.againstPlayer && g.finance.cash < settlementCost(l)} onClick={() => { const r = dispatch({ type: 'settleLawsuit', id: l.id }); toast(r.ok ? (l.againstPlayer ? 'Settled.' : 'Dropped.') : r.message ?? '', r.ok ? 'good' : 'bad') }}>{l.againstPlayer ? `Settle for $${settlementCost(l).toLocaleString()}` : 'Drop the case'}</Button>
+            </li>
+          ))}</ul>
+        )}
       </Card>
       <Card title="Your past (what you know about it)">
         {known.length === 0 ? <Empty>Nothing notable you know of… yet.</Empty> : (

@@ -3,7 +3,7 @@
  * so the whole GameState is JSON-serializable for saves.
  */
 
-export const SAVE_VERSION = 3
+export const SAVE_VERSION = 4
 
 export type Difficulty = 'beginner' | 'normal' | 'professional' | 'expert' | 'legendary'
 export type GameMode = 'career' | 'alternate' | 'sandbox'
@@ -386,6 +386,22 @@ export interface Crisis {
   status: 'active' | 'resolved' | 'escalated'
   responses: string[]
   weeksActive: number
+  kind?: 'history' | 'episode' | 'world' // Phase 4
+  episodeId?: string
+  coverage?: string[] // outlet ids that covered it
+}
+
+export interface Lawsuit {
+  id: string
+  title: string
+  againstPlayer: boolean
+  claim: number
+  merit: number // 0..1 chance the plaintiff wins
+  weeksLeft: number
+  startWeek: number
+  status: 'active' | 'settled' | 'won' | 'lost' | 'dropped'
+  crisisId: string | null
+  feesPaid: number
 }
 
 export interface DecisionOption {
@@ -524,6 +540,7 @@ export interface GameState {
   guests: Guest[]
   relationships: Record<string, Relationship>
   ties: GuestTie[]
+  lawsuits: Lawsuit[]
   endorsements: Endorsement[]
   bookings: Booking[]
   episodes: Episode[]

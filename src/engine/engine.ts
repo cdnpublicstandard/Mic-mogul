@@ -1,3 +1,4 @@
+import { settleLawsuit, weeklyPress } from './systems/press'
 import { prepareBooking, type PrepFocus } from './systems/prep'
 import { weeklySocial } from './systems/social'
 /**
@@ -33,6 +34,7 @@ export type Action =
   | { type: 'startSolo'; themes: string[] }
   | { type: 'turn'; action: InterviewAction }
   | { type: 'prepare'; bookingId: string; focus: PrepFocus }
+  | { type: 'settleLawsuit'; id: string }
   | { type: 'publish'; options: PublishOptions }
   | { type: 'discardRecording' }
   | { type: 'buyEquipment'; id: string }
@@ -114,6 +116,7 @@ export function applyMut(state: GameState, action: Action): { message: string | 
       startSolo(state, action.themes.slice(0, 3))
       break
     }
+    case 'settleLawsuit': err(settleLawsuit(state, action.id)); break
     case 'prepare': err(prepareBooking(state, action.bookingId, action.focus)); break
     case 'turn': {
       const t = takeTurn(state, action.action, rng)
@@ -196,6 +199,7 @@ function advanceWeekMut(state: GameState, rng: ReturnType<typeof rngOf>): string
   weeklyWorld(state, rng)
   weeklyHistory(state, rng)
   weeklyCrises(state, rng)
+  weeklyPress(state, rng)
   weeklySocial(state, rng)
   weeklyDecisions(state, rng)
   generateSponsorOffers(state, rng)

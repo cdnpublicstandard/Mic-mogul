@@ -58,7 +58,7 @@ export function Shell() {
     return () => window.removeEventListener('keydown', onKey)
   })
   if (g.status !== 'active') return <EndScreen />
-  const crises = g.crises.filter((c) => c.status === 'active').length
+  const crises = g.crises.filter((c) => c.status === 'active').length + g.lawsuits.filter((l) => l.status === 'active').length
   const badges: Partial<Record<Screen, number>> = {
     personal: g.decisions.length, crisis: crises, sponsors: g.sponsorOffers.length,
     studio: upcomingBookings(g).filter((b) => b.week <= g.week).length + (g.activeInterview ? 1 : 0),

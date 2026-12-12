@@ -1,15 +1,20 @@
 # Progress
 
-_Last updated: 2026-12-12. Current phase: **Phase 3 complete (advanced interviews); Phase 4 next.**_
+_Last updated: 2026-12-12. Current phase: **Phase 4 complete (scandals and press); Phase 5 next.**_
 
 ## Test results (actually executed on 2026-12-11)
 | Check | Command | Result |
 |---|---|---|
 | Type check | `npm run typecheck` | clean |
 | Production build | `npm run build` | succeeds; one JS chunk ~967 kB (Vite size warning) |
-| Unit tests | `npm test` | **47 / 47 passed** (Vitest, ~2 s) |
-| Browser tests | `npm run test:e2e` | **8 / 8 passed** (4 specs × desktop + Pixel 7 mobile, incl. axe scan; re-run after Phase 3) |
+| Unit tests | `npm test` | **54 / 54 passed** (Vitest, ~2 s) |
+| Browser tests | `npm run test:e2e` | **8 / 8 passed** (4 specs × desktop + Pixel 7 mobile, incl. axe scan; re-run after Phase 4) |
 | Batch balance | `npm run simulate -- 80 1040` | 80 bot careers, 267 s, results below |
+
+### Batch simulation after Phase 4 (80 careers)
+- Victory 52.5%, deadline 45%, bankruptcy 0%, crisis recovery 99.3%.
+- By difficulty: beginner 90.5% · normal 76.5% · professional 35.7% · expert 28.6% · legendary 7.1%.
+- By strategy (n≈11): networker 81.8%, credible 72.7%, balanced 50%, rightLean 54.5%, leftLean 45.5%, sensational 41.7%, grinder 25%.
 
 ### Batch simulation after Phase 3 (80 careers, difficulty access offsets retuned to +7/+10/+13)
 - Victory 53.8%, deadline 43.8%, bankruptcy 0%, median peak listeners ~571k.
@@ -55,13 +60,18 @@ _Last updated: 2026-12-12. Current phase: **Phase 3 complete (advanced interview
 - Call-back action, clip-moment detection (clips beyond real moments count 30%), and a "read the room" cue.
 - Save version 3.
 
+## Completed in Phase 4
+- Fictional outlets with mirrored leans; crisis phases with timing effects; coverage in the news feed.
+- Episode-driven scandals (platforming backlash, factual errors, out-of-context clips).
+- On-air corrections; defamation suits (yours and against you) with weekly fees, settlement and verdicts; sponsor ultimatums.
+- Save version 4.
+
 ## Partial
 - Career events: ~106 of the 200 requested (35 history templates, 50 world events, 21 decisions).
 - Influence engine: tracked and shown, few mechanics depend on it yet.
 - Accessibility: axe passes on serious/critical except colour contrast, which is excluded and not yet audited.
 
 ## Outstanding (by phase)
-- Phase 4: richer scandals (press cycles, lawsuits, sponsor fallout chains).
 - Phase 5: business (employees, co-hosts, partnerships, network/company acquisition, live tours, merch).
 - Phase 6: world sim (platform policy shifts, election cycles, market downturns).
 - Phase 7: real data — not started; needs licensed sources and owner approval.
@@ -75,4 +85,4 @@ _Last updated: 2026-12-12. Current phase: **Phase 3 complete (advanced interview
 ## Next actions
 2. Run a 1,000+ career batch and tune the strategy spread.
 3. Fill the career-event library to 200+.
-4. Phase 4: scandals and press cycles.
+4. Phase 5: business (staff, co-hosts, partnerships, network).

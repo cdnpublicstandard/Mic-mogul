@@ -111,6 +111,7 @@ export function newGame(input: NewGameInput): GameState {
     guests: generateGuests(input.seed),
     relationships: {},
     ties: [],
+    lawsuits: [],
     endorsements: [],
     bookings: [],
     episodes: [],

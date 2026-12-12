@@ -1,3 +1,4 @@
+import { fileLawsuit, resolvePressDecision } from './press'
 import { resolveSocialDecision } from './social'
 import { clamp, type Rng } from '../rng'
 import type { GameState, PendingDecision } from '../types'
@@ -71,9 +72,9 @@ export function resolveTip(state: GameState, choice: 'investigate' | 'publish' |
   addRep(state, 'journalists', -12)
   addRep(state, 'generalPublic', -6)
   audienceShock(state, -0.04)
-  log(state, 'bad', 'The scoop you rushed out was false. You face a correction and a legal threat.')
-  state.finance.cash -= 1500
-  return 'It was false. Correction issued and $1,500 in legal costs.'
+  log(state, 'bad', 'The scoop you rushed out was false. You face a correction and a lawsuit.')
+  fileLawsuit(state, { title: 'Defamation suit over your false scoop', againstPlayer: true, claim: 8_000 + Math.min(60_000, state.audience.totalListeners * 0.05), merit: 0.75, weeks: 8 })
+  return 'It was false. You issued a correction, and the subject is suing.'
 }
 
 export function weeklyDecisions(state: GameState, rng: Rng): void {
@@ -92,6 +93,12 @@ export function weeklyDecisions(state: GameState, rng: Rng): void {
 export function resolveDecision(state: GameState, decisionId: string, optionId: string, rng: Rng): string {
   const d = state.decisions.find((x) => x.id === decisionId)
   if (!d) return 'Decision not found.'
+  if (d.templateId.startsWith('press:')) {
+    state.decisions = state.decisions.filter((x) => x !== d)
+    const text = resolvePressDecision(state, d.templateId, optionId, rng)
+    log(state, 'info', `${d.title}: ${text}`)
+    return text
+  }
   if (d.templateId.startsWith('social:')) {
     state.decisions = state.decisions.filter((x) => x !== d)
     const text = resolveSocialDecision(state, d.templateId, optionId, rng)

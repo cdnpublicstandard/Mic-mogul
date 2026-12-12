@@ -1,3 +1,4 @@
+import { onPublishPress } from './press'
 import { onEpisodePublished } from './social'
 import { clamp, type Rng } from '../rng'
 import type { Episode, GameState, PoliticalVector } from '../types'
@@ -138,6 +139,7 @@ export function publishDraft(state: GameState, opts: PublishOptions, rng: Rng): 
     if (b) b.status = 'completed'
   }
   onEpisodePublished(state, ep, s.ended, rng)
+  onPublishPress(state, ep, rng)
   log(state, q >= 60 ? 'good' : 'info', `Published #${ep.number} “${ep.title}”. ${ep.summary}`)
   void before
   state.activeInterview = null

@@ -21,6 +21,8 @@ export const MIGRATIONS: Record<number, Migration> = {
   1: (s) => ({ ...s, ties: generateTies(s.guests as Guest[], s.seed as number), endorsements: [] }),
   // 2 -> 3: Phase 3 interview prep fields are optional; nothing to fill in
   2: (s) => s,
+  // 3 -> 4: Phase 4 lawsuits
+  3: (s) => ({ ...s, lawsuits: [] }),
 }
 
 export function migrate(raw: Record<string, unknown>): GameState {
