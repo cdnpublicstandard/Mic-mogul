@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0-alpha.7 — 2026-12-12 (2.0 Phase 6: how guests decide, research database)
+- **Guests weigh offers their own way.** Every reason a guest gives is about money, your audience, your reputation, relationships, the topics, values, risk or timing, and each fictional guest weighs these differently depending on their goal, negotiation style, ego and appetite for controversy. Their profile shows what they care about most and least once you know them.
+- **Money is not everything.** Paying above a guest's asking fee helps only a little, so a lavish offer from a small show still gets a no. The Legend cannot be paid at all.
+- **Research database (empty by design).** A validated format for real public figures where every fact must be sourced and licensed, sensitive and private topics are refused, and profiles become guests only with a license. The shipped database has 0 profiles rather than invented ones. Settings can check a research file without adding it to your career.
+- No save change (weights come from existing guest data).
+
 ## 2.0.0-alpha.6 — 2026-12-12 (visual library v2)
 - **Illustrated studio.** Your studio is drawn as a room for its level, and the gear you own appears in it (best piece per slot). Buy or sell gear and the room changes. "Inspect your studio" buttons filter the store by area; store rows show the gear.
 - **Art across the game.** Illustrated portraits for fictional guests (real and licensed people, and the Legend, keep their initials), fictional sponsor logos, rival show marks in the rankings, achievement badges, news art for simulated stories, navigation icons, feud art, the Legend invitation and end-of-career art.

@@ -1,5 +1,15 @@
 # Progress
 
+## 2.0 Phase 6 checks (actually executed on 2026-12-12)
+| Check | Command | Result |
+|---|---|---|
+| Type check / lint / build | `npm run typecheck`, `npm run lint`, `npm run build` | clean; lint 0 errors |
+| Unit tests | `npm test` | **176 / 176 passed** (11 new in `phase6.test.ts`: weights deterministic, bounded and neutral for real/licensed/Legend guests; goals weigh the same offer differently; weights ignore politics; main factors tagged; money alone cannot buy a famous guest (1000× the fee adds at most ~11 and still gets a no); cash has no effect on Legend access; research database ships empty; only sourced facts from two sites pass; allegations, beliefs, health and quotations refused; untrusted text cleaned; a profile is usable only with flag + approved source + granted license) |
+| Browser tests | `npm run test:e2e` | **26 / 26 passed** |
+| UI (scripted) | `.scratch/p6ui.mjs`, `.scratch/p6ui2.mjs`, desktop 1280 and phone 412 | research checker reports 1 pass / 1 rejected with the reason and adds nothing; guest profiles show "Cares most / less about"; axe WCAG 2 AA 0 violations; no console errors |
+| Standard sim | `npm run simulate -- 80 1040 reports/sim.json` | **55.0% wins** (Phase 5: 61.3%), bankruptcy 0%; balanced 83.3, grinder 33.3, sensational 16.7, credible 72.7, networker 100, left 36.4, right 45.5 |
+| Political symmetry | `npm run lean-check -- 40 0` | left 15 vs right 14 wins; discordant pairs 6 vs 5 |
+
 ## Visual library v2 integration (actually executed on 2026-12-12)
 Merge: neither `apply-from-v1.2.0.patch` nor `apply-from-v1.2.1.patch` passed `git apply --check`; the visual layer was merged by hand (see `docs/VISUAL_ASSETS.md`). Changed files: `public/assets/mic-mogul/visual-v2/**` (493 SVGs + manifest), `src/ui/visualAssets.ts`, `src/ui/visualAssets.test.ts`, `src/ui/careerEvents.ts`, `src/ui/components/VisualArt.tsx`, `src/ui/art.tsx`, `src/ui/Shell.tsx`, `src/store/game.ts`, `src/ui/screens/{Business,World,Meta,Objective}.tsx`, `src/ui/components/market.tsx`, `tests/e2e/career.spec.ts`, docs.
 | Check | Command | Result |

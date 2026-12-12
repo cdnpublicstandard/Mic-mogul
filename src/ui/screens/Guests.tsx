@@ -13,6 +13,7 @@ import { TIE_WINDOW, tiesOf } from '../../engine/systems/social'
 import type { BookingResult, Guest, GameState } from '../../engine/types'
 import { legendDisplay } from '../../engine/licensing'
 import { PitchesCard } from '../components/market'
+import { GROUP_ICON, GROUP_LABEL, priorities } from '../../engine/systems/guestDecision'
 import { GOAL_LABEL, NEGOTIATION_LABEL, STRATEGY_LABEL, personaTraits } from '../../engine/content/personas'
 import { earlySupport, unavailableReason } from '../../engine/systems/guestLife'
 
@@ -229,6 +230,7 @@ export function GuestProfile({ guest }: { guest: Guest }) {
               {known > 45 && personaTraits(guest.persona).map((t) => <Pill key={t}>{t}</Pill>)}
             </div>
           ) : <p className="text-xs text-muted">Research them or have them on to learn what they are like.</p>}
+          {known > 35 && <Priorities guest={guest} />}
           {earlySupport(guest) >= 15 && <p className="mt-1 text-xs text-good">You had them on before they were famous. They remember.</p>}
           {guest.persona.history.length > 0 && (
             <>
@@ -323,5 +325,17 @@ function InviteModal({ guest, onClose }: { guest: Guest; onClose: () => void }) 
         </div>
       )}
     </Modal>
+  )
+}
+
+/** What this guest weighs most and least when deciding on an invitation. */
+function Priorities({ guest }: { guest: Guest }) {
+  const p = priorities(guest)
+  if (!p.most.length && !p.least.length) return null
+  return (
+    <div className="mt-2 text-xs" aria-label="What matters to them">
+      {p.most.length > 0 && <p><span className="text-muted">Cares most about:</span> {p.most.map((k) => <Pill key={k} tone="good"><span aria-hidden>{GROUP_ICON[k]} </span>{GROUP_LABEL[k]}</Pill>)}</p>}
+      {p.least.length > 0 && <p className="mt-1"><span className="text-muted">Cares less about:</span> {p.least.map((k) => <Pill key={k}><span aria-hidden>{GROUP_ICON[k]} </span>{GROUP_LABEL[k]}</Pill>)}</p>}
+    </div>
   )
 }

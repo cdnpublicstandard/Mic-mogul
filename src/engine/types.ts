@@ -308,10 +308,14 @@ export interface Booking {
   recordedWeek?: number
 }
 
+/** 2.0 Phase 6: what a booking factor is about, so each guest can weigh it differently. */
+export type DecisionGroup = 'money' | 'reach' | 'prestige' | 'relationship' | 'topic' | 'values' | 'safety' | 'timing'
+
 export interface BookingFactor {
   label: string
   impact: number // signed contribution
   visible: boolean // hidden factors are summarized vaguely
+  group?: DecisionGroup
 }
 
 export interface BookingResult {

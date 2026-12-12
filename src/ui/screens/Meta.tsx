@@ -1,4 +1,5 @@
 import { VisualArt } from '../components/VisualArt'
+import { ResearchDbCard } from '../components/research'
 import { useRef, useState } from 'react'
 import { setSoundEnabled, soundEnabled } from '../sfx'
 import { storageIsPersistent, useGame } from '../../store/game'
@@ -131,9 +132,10 @@ export function SettingsScreen() {
       <Card title="Licensing & real-person content">
         <p className="text-sm">Real-person content: <Pill tone={realPersonContentAvailable() ? 'warn' : 'info'}>{realPersonContentAvailable() ? 'licensed build' : 'disabled (fictional stand-ins)'}</Pill></p>
         <ul className="mt-2 text-xs text-muted">{LICENSE_RECORDS.map((r) => <li key={r.subject}>{r.subject}: {r.status}</li>)}</ul>
-        <p className="mt-2 text-xs text-muted">Approved real-world data sources: {DATA_SOURCE_RECORDS.filter((d) => d.status === 'approved').length || 'none'}. This build uses only invented data.</p>
+        <p className="mt-2 text-xs text-muted">Approved real-world data sources: {DATA_SOURCE_RECORDS.filter((d) => d.status === 'approved').length || 'none'}. Live world mode can show real headlines from approved sources, with attribution; everything else in the game is invented.</p>
         <p className="mt-2 text-xs text-muted">Real names and likenesses are enabled only when a license is on record and the build flag is set. Simulated behaviour is always fictional.</p>
       </Card>
+      <ResearchDbCard />
       <Card title="Optional AI dialogue">
         <p className="text-sm text-muted">Not configured. The game is fully playable offline with procedural dialogue. An AI provider can only change dialogue text, never numbers (see INTERVIEW_ENGINE.md).</p>
       </Card>

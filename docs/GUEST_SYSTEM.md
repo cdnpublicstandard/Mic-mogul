@@ -29,3 +29,13 @@ You can sweeten an invitation with edit approval, travel or (negatively) an excl
 - **Pitches.** Guests and agents pitch themselves: someone promoting a project, a guest who remembers you had them on early, a rising name, someone who wants to tell their side, or an agent. Bigger, better-liked shows get more pitches (up to four open; each lasts about two weeks). Promotional, grateful, comeback and stand-in pitches waive the fee.
 - **Cancellations** now give a reason (scheduling clash, illness, family emergency, double-booking, controversy). A cancellation or poaching inside the next two or three weeks offers up to two last-minute stand-ins for the same slot.
 - Quick mode's autopilot and the test bots accept pitches that fill a gap, and answer feuds (bots by strategy; Quick mode offers a truce).
+
+## How guests decide (2.0 Phase 6)
+Every booking factor is tagged with what it is about: money, your audience size, your reputation, relationships, the topics, fit with their values, avoiding risk, or their schedule. Each fictional guest weighs these groups differently, from their persona (`systems/guestDecision.ts`):
+- Goal: fame-seekers weigh audience size, money-motivated guests weigh the fee, legacy-minded guests weigh reputation, cause-driven guests weigh topics and values, comeback guests welcome exposure and worry less about risk.
+- Negotiation style: fee-aware and tough negotiators weigh money more; relationship-driven guests weigh relationships.
+- Ego raises reputation's weight; tolerance for controversy lowers the weight of risk.
+Weights stay between 0.5 and 1.8 and never depend on politics. Real, licensed and Legend guests use neutral weights (no invented preferences). The guest profile shows what they care about most and least once you know them well enough.
+
+Paying above the asking fee helps only a little (at most about +6 before weighting), so the highest bid does not win on its own. The Legend has no fee factor at all: access depends on reach, interviewing, reputation, credibility, the Legend's circle, fame, guest satisfaction, conduct and rapport, never cash.
+

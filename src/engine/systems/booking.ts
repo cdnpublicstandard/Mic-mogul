@@ -9,6 +9,7 @@ import { guestHeat, readTopic } from './topics'
 import { earlySupport, isAvailable, unavailableReason } from './guestLife'
 import { marketFactors, offerStandIns } from './market'
 import { blocBookingFactor } from './blocs'
+import { decisionWeights, weighFactors } from './guestDecision'
 
 /**
  * Guest booking engine. See docs/GUEST_SYSTEM.md.
@@ -46,62 +47,63 @@ export function bookingFactors(state: GameState, g: Guest, input: InvitationInpu
   f.push({ label: 'Baseline willingness', impact: Math.round(22 - g.fame * 0.3 + diff.booking), visible: true })
   const required = (g.fame / 100) * 6.3
   const reach = clamp((Math.log10(L + 10) - required) * 11, -45, 22)
-  f.push({ label: reach >= 0 ? 'Your audience is big enough for them' : 'Your audience is small for a guest of their stature', impact: Math.round(reach), visible: true })
+  f.push({ label: reach >= 0 ? 'Your audience is big enough for them' : 'Your audience is small for a guest of their stature', impact: Math.round(reach), visible: true, group: 'reach' })
   const guestRep = (state.reputation.guests - 40) * 0.35
-  f.push({ label: 'Your reputation among guests', impact: Math.round(guestRep), visible: true })
+  f.push({ label: 'Your reputation among guests', impact: Math.round(guestRep), visible: true, group: 'prestige' })
   const cred = (credibility(state) - 50) * (g.expertise > 65 ? 0.32 : 0.18)
-  f.push({ label: 'Your credibility', impact: Math.round(cred), visible: true })
+  f.push({ label: 'Your credibility', impact: Math.round(cred), visible: true, group: 'prestige' })
   if (r) {
     const relv = r.trust * 0.25 + r.friendship * 0.12 + r.respect * 0.08
-    if (Math.abs(relv) >= 1) f.push({ label: relv >= 0 ? 'Your existing relationship' : 'Bad blood from past interactions', impact: Math.round(relv), visible: true })
+    if (Math.abs(relv) >= 1) f.push({ label: relv >= 0 ? 'Your existing relationship' : 'Bad blood from past interactions', impact: Math.round(relv), visible: true, group: 'relationship' })
   }
   const mutual = mutualConnections(state, g)
-  if (mutual.length) f.push({ label: `Mutual connections (${mutual.slice(0, 2).map((m) => m.name).join(', ')}${mutual.length > 2 ? '…' : ''})`, impact: Math.min(24, mutual.length * 7), visible: true })
+  if (mutual.length) f.push({ label: `Mutual connections (${mutual.slice(0, 2).map((m) => m.name).join(', ')}${mutual.length > 2 ? '…' : ''})`, impact: Math.min(24, mutual.length * 7), visible: true, group: 'relationship' })
   // past interview quality
   if (state.episodes.length > 0) {
     const q = recentAvg(state.episodes, 6, (e) => e.metrics.quality, 50)
-    f.push({ label: 'Reputation of your recent interviews', impact: Math.round((q - 55) * 0.3), visible: true })
+    f.push({ label: 'Reputation of your recent interviews', impact: Math.round((q - 55) * 0.3), visible: true, group: 'prestige' })
   }
   // politics: compatibility vs appetite for debate (symmetric: no ideology is favoured)
   const dist = politicalDistance(g.politics, state.publicPolitics)
   if (state.politicsSamples >= 3) {
     const openness = (g.politics.openness + 1) / 2
     const pol = dist > 0.5 ? (g.debateAppetite > 0.65 ? dist * 10 : -dist * 30 * (1 - openness)) : (0.5 - dist) * 10
-    f.push({ label: pol >= 0 ? (dist > 0.5 ? 'They relish a challenging conversation' : 'Comfortable with the tone of your show') : 'Concerns about ideological fit with your show', impact: Math.round(pol), visible: Math.abs(pol) < 8 })
+    f.push({ label: pol >= 0 ? (dist > 0.5 ? 'They relish a challenging conversation' : 'Comfortable with the tone of your show') : 'Concerns about ideological fit with your show', impact: Math.round(pol), visible: Math.abs(pol) < 8, group: 'values' })
   }
   // topical relevance
   const liked = input.themes.filter((t) => g.interests.includes(t))
-  if (liked.length) f.push({ label: `Interested in ${liked.map(themeName).join(', ')}`, impact: 8 + liked.length * 3, visible: true })
-  else if (input.themes.length) f.push({ label: 'Proposed topics aren’t their focus', impact: -6, visible: true })
+  if (liked.length) f.push({ label: `Interested in ${liked.map(themeName).join(', ')}`, impact: 8 + liked.length * 3, visible: true, group: 'topic' })
+  else if (input.themes.length) f.push({ label: 'Proposed topics aren’t their focus', impact: -6, visible: true, group: 'topic' })
   const sensitive = input.themes.filter((t) => g.sensitiveTopics.includes(t))
-  if (sensitive.length) f.push({ label: `Wary of discussing ${sensitive.map(themeName).join(', ')}`, impact: -22, visible: true })
+  if (sensitive.length) f.push({ label: `Wary of discussing ${sensitive.map(themeName).join(', ')}`, impact: -22, visible: true, group: 'safety' })
   // 2.0: topic heat. Guests in a hot field are busier; a timely topic they care about pulls them in.
   const heat = guestHeat(state, g.interests)
-  if (heat > 0.2) f.push({ label: 'In demand: their field is in the news', impact: -Math.round(heat * 10), visible: true })
-  else if (heat < -0.25) f.push({ label: 'Their field is quiet; they welcome the exposure', impact: Math.round(-heat * 6), visible: true })
+  if (heat > 0.2) f.push({ label: 'In demand: their field is in the news', impact: -Math.round(heat * 10), visible: true, group: 'timing' })
+  else if (heat < -0.25) f.push({ label: 'Their field is quiet; they welcome the exposure', impact: Math.round(-heat * 6), visible: true, group: 'reach' })
   const timely = input.themes.filter((t) => g.interests.includes(t) && ['breaking', 'hot'].includes(readTopic(state, t).phase))
-  if (timely.length) f.push({ label: `Wants to talk about ${themeName(timely[0])} while it is in the news`, impact: 6 + Math.round(Math.max(0, heat) * 8), visible: true })
+  if (timely.length) f.push({ label: `Wants to talk about ${themeName(timely[0])} while it is in the news`, impact: 6 + Math.round(Math.max(0, heat) * 8), visible: true, group: 'topic' })
   // 2.0: guests remember who believed in them early
   const rise = earlySupport(g)
-  if (rise >= 15) f.push({ label: 'You had them on before they were famous', impact: Math.round(Math.min(22, rise * 0.5) * (0.6 + (g.persona?.emotionalIntelligence ?? 0.5) * 0.6)), visible: true })
-  if (g.persona?.status === 'politics') f.push({ label: 'Now in politics: careful about every appearance', impact: -8, visible: true })
-  if ((g.promoUntil ?? -1) >= state.week) f.push({ label: 'They have something to promote', impact: 9, visible: true })
-  for (const sw of sweetenerFactors(state, g, input.sweeteners ?? {})) f.push({ ...sw, visible: true })
-  f.push(...marketFactors(state, g))
+  if (rise >= 15) f.push({ label: 'You had them on before they were famous', impact: Math.round(Math.min(22, rise * 0.5) * (0.6 + (g.persona?.emotionalIntelligence ?? 0.5) * 0.6)), visible: true, group: 'relationship' })
+  if (g.persona?.status === 'politics') f.push({ label: 'Now in politics: careful about every appearance', impact: -8, visible: true, group: 'safety' })
+  if ((g.promoUntil ?? -1) >= state.week) f.push({ label: 'They have something to promote', impact: 9, visible: true, group: 'reach' })
+  for (const sw of sweetenerFactors(state, g, input.sweeteners ?? {})) f.push({ ...sw, visible: true, group: /exclusive/i.test(sw.label) ? 'money' : 'safety' })
+  f.push(...marketFactors(state, g).map((x) => ({ ...x, group: 'reach' as const })))
   const bf = blocBookingFactor(state, g)
-  if (bf) f.push(bf)
+  if (bf) f.push({ ...bf, group: 'values' })
   // fee
   const want = expectedFee(state, g)
   if (want > 0) {
-    const fee = input.fee >= want ? 10 : -(1 - input.fee / want) * 35
-    f.push({ label: input.fee >= want ? 'Appearance fee meets expectations' : 'Appearance fee below their expectations', impact: Math.round(fee), visible: true })
+    // Paying above the ask helps a little, with sharply diminishing returns: money alone never wins a booking.
+    const fee = input.fee >= want ? 10 + Math.min(6, Math.log2(input.fee / want) * 4) : -(1 - input.fee / want) * 35
+    f.push({ label: input.fee > want * 1.2 ? 'Appearance fee above their expectations' : input.fee >= want ? 'Appearance fee meets expectations' : 'Appearance fee below their expectations', impact: Math.round(fee), visible: true, group: 'money' })
   } else if (input.fee > 0) {
-    f.push({ label: 'Offered an honorarium', impact: Math.round(Math.min(8, Math.sqrt(input.fee) / 4)), visible: true })
+    f.push({ label: 'Offered an honorarium', impact: Math.round(Math.min(8, Math.sqrt(input.fee) / 4)), visible: true, group: 'money' })
   }
   // reputational risk
   const risk = cancellationRisk(state)
   const riskImpact = -Math.max(0, risk - 25) * (1 - g.riskTolerance) * 0.6
-  if (riskImpact < -1) f.push({ label: 'Worried about being associated with your controversies', impact: Math.round(riskImpact), visible: true })
+  if (riskImpact < -1) f.push({ label: 'Worried about being associated with your controversies', impact: Math.round(riskImpact), visible: true, group: 'safety' })
   // dealbreakers (hidden preferences)
   for (const d of g.dealbreakers) {
     let hit = 0
@@ -110,16 +112,16 @@ export function bookingFactors(state: GameState, g: Guest, input: InvitationInpu
     if (d === 'controversialGuests' && recentAvg(state.episodes, 6, (e) => (e.guestId ? guestById(state, e.guestId)?.controversy ?? 0 : 0)) > 50) hit = -20
     if (d === 'hostileHosts' && (state.traits.fairness < 40 || state.podcast.interviewStyle === 'hard-hitting')) hit = -15
     if (d === 'partisanShows' && Math.abs(state.publicPolitics.partisanship) > 0.35) hit = -20
-    if (hit) f.push({ label: 'Their team had reservations about your show', impact: hit, visible: false })
+    if (hit) f.push({ label: 'Their team had reservations about your show', impact: hit, visible: false, group: 'safety' })
   }
   // publicist/agent gatekeeping
   if (g.agentId) {
     const agentRel = state.relationships[g.agentId]?.trust ?? 0
-    f.push({ label: agentRel > 10 ? 'Their agent knows you' : 'Their agent screens requests', impact: Math.round(-8 + agentRel * 0.3 + state.player.skills.networking * 0.08), visible: true })
+    f.push({ label: agentRel > 10 ? 'Their agent knows you' : 'Their agent screens requests', impact: Math.round(-8 + agentRel * 0.3 + state.player.skills.networking * 0.08), visible: true, group: 'relationship' })
   }
   // invitation spam
   const recentInvites = r && r.lastInviteWeek !== null && state.week - r.lastInviteWeek < 8 ? r.invitationsSent : 0
-  if (recentInvites > 0) f.push({ label: 'You already asked recently', impact: -18 * recentInvites, visible: true })
+  if (recentInvites > 0) f.push({ label: 'You already asked recently', impact: -18 * recentInvites, visible: true, group: 'relationship' })
   const weekInvites = (state.flags[`invites-${state.week}`] as number) ?? 0
   if (weekInvites > 4) f.push({ label: 'Word is you’re cold-emailing everyone this week', impact: -(weekInvites - 4) * 4, visible: true })
   const booker = staffSkill(state, 'booker')
@@ -127,10 +129,10 @@ export function bookingFactors(state: GameState, g: Guest, input: InvitationInpu
   // negotiation skill
   f.push({ label: 'Your pitch (negotiation & networking)', impact: Math.round((state.player.skills.negotiation + state.player.skills.networking - 40) * 0.08), visible: true })
   // who you've hosted lately (feuds, alliances, right of reply)
-  f.push(...tieBookingFactors(state, g))
+  f.push(...tieBookingFactors(state, g).map((x) => ({ ...x, group: 'relationship' as const })))
   // busy promotional schedule
-  if (g.lastAppearanceWeek !== null && state.week - g.lastAppearanceWeek < 3) f.push({ label: 'Just did another show; busy schedule', impact: -6, visible: true })
-  return f
+  if (g.lastAppearanceWeek !== null && state.week - g.lastAppearanceWeek < 3) f.push({ label: 'Just did another show; busy schedule', impact: -6, visible: true, group: 'timing' })
+  return weighFactors(f, decisionWeights(g))
 }
 
 export function inviteGuest(state: GameState, input: InvitationInput, rng: Rng): BookingResult {
