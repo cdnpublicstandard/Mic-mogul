@@ -1,5 +1,6 @@
 import { emptyArc } from './systems/legacy'
 import { initWorld } from './systems/livingWorld'
+import { addPersonas } from './content/personas'
 import { emptyBusiness } from './systems/business'
 import { generateTies } from './systems/social'
 import type { Guest } from './types'
@@ -38,6 +39,12 @@ export const MIGRATIONS: Record<number, Migration> = {
   8: (s) => ({ ...s, config: { ...(s.config as object), playStyle: 'indepth' } }),
   // 9 -> 10: 2.0 living world, held recordings. Bookings made before 2.0 keep no terms.
   9: (s) => ({ ...s, world: initWorld(s.seed as number), held: [] }),
+  // 10 -> 11: guest personalities (claims, goals, life history). Existing guests get one.
+  10: (s) => {
+    const guests = (s.guests as Guest[]).map((g) => ({ ...g }))
+    addPersonas(guests, s.seed as number)
+    return { ...s, guests }
+  },
 }
 
 export function migrate(raw: Record<string, unknown>): GameState {

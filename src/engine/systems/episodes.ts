@@ -1,3 +1,5 @@
+import { conversationAftermath } from './conversation'
+import { recordAppearance } from './guestLife'
 import { staffSkill } from './business'
 import { onPublishPress } from './press'
 import { onEpisodePublished } from './social'
@@ -140,6 +142,10 @@ export function publishDraft(state: GameState, opts: PublishOptions, rng: Rng): 
 
   // Guest relationship & memory
   if (g) {
+    const conv = conversationAftermath(state, s, rng)
+    if (conv.factChecks) ep.factChecks = conv.factChecks
+    if (conv.misinformation) ep.misinformation = conv.misinformation
+    recordAppearance(state, g)
     g.timesOnPlayerShow++
     g.lastAppearanceWeek = state.week
     const sat = m.guestSatisfaction

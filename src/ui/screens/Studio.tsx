@@ -16,6 +16,7 @@ import type { Booking } from '../../engine/types'
 import { FramingRead, TermsList, TopicBadge, topicIcon } from '../components/v2'
 import { compliantOptions, mustHold, publishBreaches } from '../../engine/systems/contracts'
 import { trendingTopics } from '../../engine/systems/topics'
+import { claimById, claimHint, contradictionKnown } from '../../engine/systems/conversation'
 
 /** Finished recordings waiting for their release date. */
 function HeldRecordings() {
@@ -214,11 +215,12 @@ export function InterviewScreen() {
       <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
         <Card title="Conversation">
           <div ref={logRef} className="max-h-[48vh] space-y-3 overflow-y-auto pr-1" aria-live="polite">
+            {s.opener && <p className="rounded-lg bg-panel2 p-2 text-sm"><span aria-hidden>👋 </span>{s.opener}</p>}
             {s.turns.length === 0 && <p className="text-sm text-muted">{guest ? `${guest.name.split(' ')[0]} settles in. Topics: ${s.themes.map(themeName).join(', ')}.` : 'The red light is on.'}</p>}
             {s.turns.map((t, i) => (
               <div key={i} className="text-sm">
                 <div className="font-medium text-accent2"><span aria-hidden>{Q_ICON[t.category] ?? '🎙️'} </span>You{t.category !== 'followup' && t.category !== 'letTalk' && t.category !== 'interrupt' && t.category !== 'changeTopic' ? ` (${CATEGORY_LABELS[t.category as keyof typeof CATEGORY_LABELS] ?? t.category})` : ''}: <span className="font-normal text-ink">{t.question}</span></div>
-                <div className={cx('mt-0.5 text-ink/90', t.revelation && 'rounded border border-accent2/60 p-1.5')}>{t.mood && <span aria-label={`Reaction: ${t.mood}`} className="mr-1">{MOOD[t.mood]}</span>}{t.revelation && <span className="mr-1 font-semibold text-accent2">Revelation.</span>}{t.answer}{t.clip && <span className="ml-1 rounded bg-accent2/20 px-1 text-[10px] text-accent2">clip moment</span>}</div>
+                <div className={cx('mt-0.5 text-ink/90', t.revelation && 'rounded border border-accent2/60 p-1.5')}>{t.mood && <span aria-label={`Reaction: ${t.mood}`} className="mr-1">{MOOD[t.mood]}</span>}{t.revelation && <span className="mr-1 font-semibold text-accent2">Revelation.</span>}{t.answer}{t.clip && <span className="ml-1 rounded bg-accent2/20 px-1 text-[10px] text-accent2">clip moment</span>}{t.claim && <span className="ml-1 rounded bg-warn/20 px-1 text-[10px] text-warn">claim</span>}{t.thread && <span className="ml-1 rounded bg-accent/20 px-1 text-[10px] text-accent">thread</span>}</div>
                 {t.quote && <blockquote className="mt-1 rounded-lg border-l-4 border-accent2 bg-panel2 px-3 py-1.5"><span className="italic">“{t.quote}”</span> <span className="text-[11px] font-semibold text-accent2">Viral moment: this line will travel.</span></blockquote>}
                 {t.note && <div role="status" className={cx('mt-1 text-xs font-semibold', t.mood === 'bad' ? 'text-warn' : 'text-good')}>{t.note}</div>}
                 {!quick && <div className="mt-0.5 flex flex-wrap gap-1 text-[11px]">{Object.entries(t.deltas).filter(([, v]) => v && Math.abs(v) >= 1).map(([k, v]) => <span key={k} className={(k === 'controversy' ? -1 : 1) * (v ?? 0) > 0 ? 'text-good' : 'text-bad'}>{k} {v! > 0 ? '+' : ''}{Math.round(v!)}</span>)}</div>}
@@ -227,6 +229,23 @@ export function InterviewScreen() {
           </div>
           {!s.ended ? (
             <div className="mt-4 space-y-3 border-t border-line pt-3">
+              {(() => {
+                const c = guest ? claimById(guest, s.openClaim) : undefined
+                if (!c) return null
+                const known = contradictionKnown(g, s, c)
+                return (
+                  <div role="region" aria-label="Claim on the table" className="rounded-lg border border-warn/60 bg-panel2 p-2 text-sm">
+                    <div className="font-semibold"><span aria-hidden>🧐 </span>{guest!.name.split(' ')[0]} {c.text}.</div>
+                    <div className="mt-0.5 text-xs text-muted">{claimHint(g, s, c)} Test it now, or let it stand and move on (a false claim left unchallenged can hurt you).</div>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <Button size="sm" onClick={() => dispatch({ type: 'turn', action: { kind: 'evidence' } })} title="Ask them to back it up. Fair to true claims, and catches weak ones.">📑 Ask for evidence</Button>
+                      <Button size="sm" onClick={() => dispatch({ type: 'turn', action: { kind: 'challengeClaim' } })} title="Push back hard. Great if they are wrong; unfair if they are right.">⚔️ Challenge it</Button>
+                      {known && <Button size="sm" variant="primary" onClick={() => dispatch({ type: 'turn', action: { kind: 'contradiction' } })} title="Read out what they said before. Your research found it.">🗂️ Confront with the record</Button>}
+                    </div>
+                  </div>
+                )
+              })()}
+              {s.thread && <p className="rounded-lg border border-accent/60 bg-panel2 p-2 text-sm"><span aria-hidden>🧵 </span>{s.thread.text} <span className="text-xs text-muted">Follow up now to chase it; it fades after this turn.</span></p>}
               <div className="text-xs font-semibold text-muted">Suggested questions · current topic: {themeName(s.currentTheme)}</div>
               <div className="grid gap-2 sm:grid-cols-2">
                 {opts.map((o, i) => <button key={i} onClick={() => dispatch({ type: 'turn', action: { kind: 'question', category: o.category, text: o.text } })} className="flex gap-2 rounded-lg border border-line bg-panel2 p-2 text-left text-sm hover:border-accent"><span aria-hidden className="text-xl">{Q_ICON[o.category]}</span><span><span className="block text-[10px] uppercase text-muted">{CATEGORY_LABELS[o.category]}</span>{o.text}</span></button>)}
@@ -237,7 +256,7 @@ export function InterviewScreen() {
               </form>}
               {!quick && preview && <p className="text-[11px] text-muted">Reads as: {CATEGORY_LABELS[preview.category]} · phrasing quality {Math.round(preview.quality)}</p>}
               <div className="flex flex-wrap gap-2">
-                <Button size="sm" onClick={() => dispatch({ type: 'turn', action: { kind: 'followup' } })} disabled={s.turns.length === 0}>↪️ Follow up</Button>
+                <Button size="sm" onClick={() => dispatch({ type: 'turn', action: { kind: 'followup' } })} disabled={s.turns.length === 0} variant={s.thread ? 'primary' : undefined}>↪️ {s.thread ? 'Chase that' : 'Follow up'}</Button>
                 {!quick && <Button size="sm" onClick={() => dispatch({ type: 'turn', action: { kind: 'callback' } })} disabled={!callbackAvailable(s)} title="Go back to an earlier strong answer. Once per interview.">🔁 Call back</Button>}
                 {!quick && <Button size="sm" onClick={() => dispatch({ type: 'turn', action: { kind: 'evidence' } })}>📑 Request evidence</Button>}
                 <Button size="sm" onClick={() => dispatch({ type: 'turn', action: { kind: 'letTalk' } })}>🤫 Let them talk</Button>

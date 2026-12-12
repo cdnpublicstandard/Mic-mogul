@@ -19,6 +19,7 @@ import { continueAfterVictory, retire, weeklyArc, weeklyLegacy } from './systems
 import { evaluateLegendEpisode, requestLegendBooking, weeklyEndgame, type LegendTerms } from './systems/endgame'
 import { discardRecording, episodesThisWeek, holdRecording, publishDraft, resumeHeld, canRecord, type PublishOptions } from './systems/episodes'
 import { mustHold, weeklyContracts } from './systems/contracts'
+import { weeklyGuestLife } from './systems/guestLife'
 import { acceptSponsor, borrow, buyEquipment, declineSponsor, dropSponsor, findDayJob, generateSponsorOffers, quitDayJob, repay, sellEquipment, upgradeStudio, weeklyFinance } from './systems/finance'
 import { startInterview, startSolo, takeTurn, type InterviewAction } from './systems/interview'
 import { setPlan, setTrainingFocus, weeklyPersonal } from './systems/personal'
@@ -273,6 +274,7 @@ function advanceWeekMut(state: GameState, rng: ReturnType<typeof rngOf>): string
   weeklyArc(state, rng)
   weeklyCompetitors(state, rng)
   weeklyWorld(state, rng)
+  weeklyGuestLife(state, rng)
   weeklyHistory(state, rng)
   weeklyCrises(state, rng)
   weeklyPress(state, rng)

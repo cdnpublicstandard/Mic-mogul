@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0-alpha.2 — 2026-12-12 (2.0 Phase 2: guests and conversations)
+- **Guest personalities.** Every fictional guest now has a personality, a goal, a media strategy, a negotiation style, a career and public claims. Their profile shows what you have learned about them.
+- **Guests have lives.** Fame rises and falls, awards, new projects, fictional controversies (which reflect on shows that championed them), career changes, runs for office, feuds and reconciliations, time away, retirement, and guests starting rival podcasts. Away and retired guests cannot be booked. Guests you hosted early remember it once they are famous.
+- **Conversational interviews.** Guests make claims that may be true, exaggerated or false. Ask for evidence, challenge it, confront them with the record (if your research found it), or let it pass, with real consequences for accuracy, fairness, journalists and possible misinformation crises. Good answers open threads worth chasing. Personality changes how each question lands. Returning guests remember last time.
+- Save version 11 (older careers' guests get personalities on load).
+
 ## 2.0.0-alpha.1 — 2026-12-12 (2.0 Phase 1: audit fixes and a living world)
 - **Audit** of v1.2.0 with baseline results and a roadmap: `docs/AUDIT_2.0.md`. Rollback tag `v1.2.0`.
 - **Trending topics now matter.** Topics are Breaking, Hot, Steady, Oversaturated or Cold. Heat changes listener appeal, reach, virality, crowding by rivals, guest demand and fees, sponsor odds, pay and mix, and rival growth. Badges on topic pickers, booking cards and the News screen.

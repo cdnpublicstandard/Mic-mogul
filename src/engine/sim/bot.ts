@@ -1,3 +1,4 @@
+import { claimById, claimHint, contradictionKnown } from '../systems/conversation'
 import { cohostEligible, maxStaff, MERCH_LEVELS, TOUR_MIN_LISTENERS } from '../systems/business'
 import type { StaffRole } from '../types'
 import { settlementCost } from '../systems/press'
@@ -216,6 +217,18 @@ export function conductInterview(state: GameState, strategy: Strategy, rng: Rng)
     if (callbackAvailable(s) && s.round >= s.maxRounds - 2 && strategy !== 'idle') { applyMut(state, { type: 'turn', action: { kind: 'callback' } }); continue }
     // honour the agreed mention of their project
     if (s.terms?.plug && !s.plugged && s.round >= 1) { applyMut(state, { type: 'turn', action: { kind: 'plug' } }); continue }
+    // 2.0: a claim is on the table. Bots only use what the player can see (the hint).
+    const claim = claimById(g, s.openClaim)
+    if (claim && strategy !== 'idle') {
+      const hint = claimHint(state, s, claim)
+      if (contradictionKnown(state, s, claim)) { applyMut(state, { type: 'turn', action: { kind: 'contradiction' } }); continue }
+      const doubtful = hint.startsWith('This does not match')
+      const credibleOk = hint.startsWith('From your research')
+      if (strategy === 'credible' && !credibleOk) { applyMut(state, { type: 'turn', action: { kind: 'evidence' } }); continue }
+      if (strategy === 'sensational' && !credibleOk && s.trust > 30) { applyMut(state, { type: 'turn', action: { kind: 'challengeClaim' } }); continue }
+      if ((strategy === 'balanced' || strategy === 'leftLean' || strategy === 'rightLean') && (doubtful || rng.chance(0.5)) && !credibleOk) { applyMut(state, { type: 'turn', action: { kind: 'evidence' } }); continue }
+    }
+    if (s.thread && strategy !== 'idle' && strategy !== 'grinder') { applyMut(state, { type: 'turn', action: { kind: 'followup' } }); continue }
     // aim for the hidden story when the dossier revealed it and trust is high
     const b = state.bookings.find((x) => x.id === s.bookingId)
     const story = b?.storyHint ? hiddenStory(state, s.guestId) : null

@@ -23,3 +23,13 @@ Each turn the player asks a question from a category (friendly, personal, invest
 - **Protected guests** (licensed real people and the Legend) get only neutral, behaviour-free lines: no persona asides and no invented quotes. Their portraits are initials, not drawn faces.
 
 All numbers come from the engine. Any future AI text may only rewrite the wording of questions and answers.
+
+## 2.0: conversation layer (`systems/conversation.ts`)
+- **Claims.** Every fictional guest has up to three public claims about their topics (from `content/personas.ts`). Each is true, exaggerated or false; dishonest guests make more weak claims. The truth is hidden. When a guest makes a claim mid-answer, a "claim on the table" card appears with a clue: your fact sheet may flag it, strong research may say it sounds right, and research of 40+ or opposition research may turn up an earlier statement that contradicts it.
+- **Testing a claim.** 📑 *Ask for evidence* is fair: a true claim holds up (information and credibility), an exaggeration is walked back, a false claim is exposed. ⚔️ *Challenge it* is a gamble: great against a weak claim (viral, credibility), but against a true claim it is *unfair* (credibility down, fairness down on publish, the guest resents it). 🗂️ *Confront with the record* appears only when your research found a contradiction; it exposes a false claim dramatically, or gives a thoughtful answer if they genuinely changed their mind.
+- **Letting it pass.** If you ask something else, the claim stands on the record. False claims aired unchallenged cost accuracy and journalist standing at publish, and with a large audience can become a misinformation crisis about your show. Exposed claims raise accuracy and journalist standing; egotistical guests resent being tested, humble ones respect it.
+- **Threads.** A good answer may open a thread ("hints at a falling-out nobody has written about"). Following up on the next turn pays a large information and engagement bonus; it fades after that.
+- **Personality.** Humour, ego, intelligence, emotional intelligence, controversy tolerance and media strategy scale how each question type lands (`personaMods`).
+- **Memory.** Returning guests open with a line that remembers last time (warmly, coolly, or warily if you fact-checked them).
+- Bots and Quick mode's "Finish it for me" use only what the player can see (the clue), never the hidden truth.
+- Protected guests (licensed real people and the Legend) make no claims and get no persona.

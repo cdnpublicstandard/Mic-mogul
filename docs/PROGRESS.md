@@ -1,5 +1,16 @@
 # Progress
 
+## 2.0 Phase 2 checks (actually executed on 2026-12-12)
+| Check | Command | Result |
+|---|---|---|
+| Type check / build | `npm run build` | clean |
+| Unit tests | `npm test` | **119 / 119 passed** (16 new in `phase2.test.ts`: deterministic personas, none for protected people, claim truth mix, evidence walks back an exaggeration and raises accuracy, unchallenged false claim costs accuracy, unfair challenge costs fairness, contradiction needs research then exposes, no test without a claim, thread bonus, returning-guest opener, a year of life events, away/retired guests cannot be booked, early-support gratitude and booking factor, v10→v11 migration, career and weekly determinism) |
+| Browser tests | `npx playwright test` | **24 / 24 passed** |
+| Claim UI (scripted browser check) | `.scratch/claimui.mjs` on desktop 1280 and phone 412 | claim card, "Confront with the record" and "Chase that" shown; confront resolves the claim; axe WCAG 2 AA: 0 violations; no console errors |
+| Sensational strategy | 40 careers, Phase 1 code vs Phase 2 | first Phase 2 build 6/40 (15%) vs Phase 1 11/40; unfair challenges now still make lively radio (engagement, viral) while costing fairness and credibility; after the fix 12/40 (30%) |
+| Standard sim | `npm run simulate -- 80 1040 reports/sim.json` | 55.0% wins (80 careers; Phase 1 small batch 51.8%), bankruptcy 0%; balanced 75, grinder 41.7, sensational 41.7, credible 72.7, networker 90.9, left 36.4, right 27.3 |
+| Political symmetry | `npm run lean-check -- 40 0` | left 16 vs right 10 wins; discordant pairs 11 vs 5 (sign test p≈0.21, not significant; second offset below) |
+
 ## 2.0 Phase 1 checks (actually executed on 2026-12-12)
 | Check | Command | Result |
 |---|---|---|

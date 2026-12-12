@@ -8,6 +8,7 @@ import { hashSeed } from '../rng'
 import { applyPrepAtStart, callbackAvailable, checkRevelation, isClipMoment, prepModifiers } from './prep'
 import { addStance, emptyStance, stanceOfTurn } from './framing'
 import { applyTermsAtStart, breach, locationQualityPenalty } from './contracts'
+import { afterTurn, openerFor, personaMods, pursueThread, testClaim } from './conversation'
 
 /**
  * Interview engine (deterministic + procedural dialogue). See docs/INTERVIEW_ENGINE.md.
@@ -34,6 +35,10 @@ export type InterviewAction =
   | { kind: 'plug' }
   /** 2.0: keep going past the agreed length (needs the guest's goodwill, or it is a breach). */
   | { kind: 'overtime' }
+  /** 2.0: bluntly challenge the claim the guest just made. */
+  | { kind: 'challengeClaim' }
+  /** 2.0: confront the guest with their own earlier statements (needs research). */
+  | { kind: 'contradiction' }
 
 export const CATEGORY_LABELS: Record<QuestionCategory, string> = {
   friendly: 'Friendly', personal: 'Personal', investigative: 'Investigative', challenging: 'Challenging', humorous: 'Humorous',
@@ -105,6 +110,7 @@ export function startInterview(state: GameState, bookingId: string): InterviewSe
   }
   applyPrepAtStart(s, b)
   applyTermsAtStart(state, s, b, g)
+  s.opener = openerFor(state, g)
   state.activeInterview = s
   return s
 }
@@ -271,7 +277,20 @@ export function takeTurn(state: GameState, action: InterviewAction, rng: Rng): I
 
   if (action.kind === 'promote') s.plugged = true
   addStance((s.stance ??= emptyStance()), stanceOfTurn(category, g, state.player.outlook))
-  const p = categoryEffect(state, s, g, category)
+  let p = categoryEffect(state, s, g, category)
+  // 2.0 conversation layer: testing the claim on the table, or chasing a thread
+  let claimText: string | null = null
+  const testMode = action.kind === 'challengeClaim' ? 'challenge' : action.kind === 'contradiction' ? 'contradiction' : action.kind === 'evidence' && s.openClaim ? 'evidence' : null
+  if ((action.kind === 'challengeClaim' || action.kind === 'contradiction') && !s.openClaim) return null
+  if (testMode && g) {
+    const t = testClaim(state, s, g, testMode)
+    if (t) { p = t.mods; claimText = t.text }
+  }
+  if (action.kind === 'followup') {
+    const th = pursueThread(s, g)
+    if (th) for (const k of Object.keys(th) as (keyof Profile)[]) p[k] += th[k]
+  }
+  personaMods(g, category, p)
   const co = cohostTurnBonus(state)
   p.ent += co; p.eng += co * 0.6
   const pm = prepModifiers(s, category)
@@ -315,6 +334,8 @@ export function takeTurn(state: GameState, action: InterviewAction, rng: Rng): I
   const turn: InterviewTurn = { question, category, answer, deltas: d, mood }
   const rev = checkRevelation(state, s, g, category)
   if (rev) { turn.answer = rev; turn.revelation = true }
+  if (claimText) turn.answer = claimText
+  afterTurn(s, g, turn, fr, testMode !== null)
   turn.clip = isClipMoment(turn)
   if (turn.clip && !turn.revelation && g && !isProtectedGuest(g)) turn.quote = fr.pick(QUOTES).replace(/\{t\}/g, themeName(s.currentTheme).toLowerCase())
   const recent = [...s.turns.slice(-2).map((t) => t.mood), mood]

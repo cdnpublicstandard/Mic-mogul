@@ -3,7 +3,7 @@
  * so the whole GameState is JSON-serializable for saves.
  */
 
-export const SAVE_VERSION = 10
+export const SAVE_VERSION = 11
 
 export type Difficulty = 'beginner' | 'normal' | 'professional' | 'expert' | 'legendary'
 export type GameMode = 'career' | 'alternate' | 'sandbox'
@@ -213,6 +213,8 @@ export interface GuestPersona {
   /** Public claims the guest makes, some of which do not hold up. */
   claims: GuestClaim[]
   status: 'active' | 'retired' | 'unavailable' | 'politics' | 'podcasting'
+  /** Away (filming, touring, recovering) until this week. */
+  awayUntil?: number
 }
 export interface GuestClaim {
   id: string
@@ -221,6 +223,8 @@ export interface GuestClaim {
   truth: 'true' | 'exaggerated' | 'false'
   /** An earlier public statement that contradicts this claim (found with research). */
   contradiction: string | null
+  /** Week the player exposed it on air; exposed claims are not repeated. */
+  exposedWeek?: number
 }
 
 export interface ContentPackInfo {
@@ -331,6 +335,9 @@ export interface InterviewTurn {
   mood?: 'good' | 'ok' | 'bad'
   quote?: string
   note?: string
+  /** 2.0: id of a claim the guest made in this answer, and whether a thread opened. */
+  claim?: string
+  thread?: boolean
 }
 
 export interface InterviewMetrics {
@@ -369,6 +376,18 @@ export interface InterviewSession {
   breaches?: Breach[]
   plugged?: boolean
   overtimeUsed?: boolean
+  /** 2.0 conversation memory. */
+  claimsMade?: string[]
+  openClaim?: string | null
+  /** Doubtful claims that went unchallenged on air. */
+  unaddressed?: string[]
+  /** Claims tested on air (evidence, challenge or contradiction) and how it went. */
+  tested?: { id: string; result: 'held' | 'walkedBack' | 'exposed' | 'unfair' }[]
+  /** An unexpected answer worth pursuing right away. */
+  thread?: { text: string; round: number } | null
+  threadsPursued?: number
+  /** Opening callback to a previous appearance. */
+  opener?: string
 }
 
 export interface Episode {
@@ -395,6 +414,9 @@ export interface Episode {
   highlight?: { kind: 'revelation' | 'quote' | 'clip'; text: string }
   /** 2.0 */
   framing?: Framing
+  /** 2.0: claims tested on air that did not hold up, and false claims left unchallenged. */
+  factChecks?: number
+  misinformation?: number
   topicPhase?: TopicPhase
   breaches?: number
 }
@@ -419,6 +441,8 @@ export interface Competitor {
   status: 'active' | 'hiatus' | 'retired' | 'defunct'
   staff: number
   isLegendShow: boolean
+  /** 2.0: a show started by a fictional guest. */
+  hostGuestId?: string
   dataKind: 'simulated' // real-data records live in the source registry and are never mutated
   recentGuests: string[]
 }

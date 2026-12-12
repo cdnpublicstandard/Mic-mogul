@@ -1,5 +1,8 @@
 # Known issues
 
+- **2.0 guests:** guests with a booked date are never sent away or retired; outright cancellations by guests arrive with the Phase 3 booking market. Guest-run podcasts become ordinary rival shows (no special behaviour yet).
+- **2.0 interviews:** claims and threads use template text (10 claim shapes, 5 contradiction shapes, 6 thread hooks), so long careers will repeat phrasing. The browser tests do not yet click through a claim; a scripted browser check did (see PROGRESS.md).
+
 - **Quick mode** is easier than In-depth: a scripted one-tap player won 14 of 16 normal careers. Its autopilot never takes network deals, co-hosts, cross-promotions or tours.
 - **Quick mode** on phones: the live-read rings sit below the question cards, so you scroll to see them.
 - **Balance:** bots almost never go bankrupt (0.0% in 10,000 careers); late-game cash grows into the tens of millions with little to spend it on.

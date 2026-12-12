@@ -12,6 +12,8 @@ import { TermsList, TopicBadge } from '../components/v2'
 import { TIE_WINDOW, tiesOf } from '../../engine/systems/social'
 import type { BookingResult, Guest, GameState } from '../../engine/types'
 import { legendDisplay } from '../../engine/licensing'
+import { GOAL_LABEL, NEGOTIATION_LABEL, STRATEGY_LABEL, personaTraits } from '../../engine/content/personas'
+import { earlySupport, unavailableReason } from '../../engine/systems/guestLife'
 
 const ARCH_LABEL: Record<string, string> = Object.fromEntries(GUEST_ARCHETYPES.map((a) => [a.id, a.label]))
 
@@ -211,6 +213,28 @@ export function GuestProfile({ guest }: { guest: Guest }) {
       {known > 40 && guest.sensitiveTopics.length > 0 && <div className="mt-1 text-sm"><span className="text-muted">Avoids:</span> {guest.sensitiveTopics.map((t) => <Pill key={t} tone="bad">{themeName(t)}</Pill>)}</div>}
       {known > 60 && <div className="mt-1 text-xs text-muted">Your research suggests they {guest.debateAppetite > 0.6 ? 'enjoy a sparring match' : guest.prefersFriendly > 0.6 ? 'prefer a warm, friendly conversation' : 'like a balanced conversation'}.</div>}
       {guest.agentId && <p className="mt-1 text-xs text-muted">Represented by an agent.</p>}
+      {unavailableReason(g, guest) && <p role="status" className="mt-2 rounded bg-panel2 p-2 text-sm text-warn"><span aria-hidden>⏸️ </span>{unavailableReason(g, guest)}</p>}
+      {guest.persona && (
+        <div className="mt-3">
+          <h3 className="mb-1 text-sm font-semibold">Personality</h3>
+          {known > 25 ? (
+            <div className="flex flex-wrap gap-1 text-xs">
+              <Pill>Now: {guest.persona.career}</Pill>
+              <Pill tone="info">{GOAL_LABEL[guest.persona.goal].replace(/^./, (c) => c.toUpperCase())}</Pill>
+              <Pill>{STRATEGY_LABEL[guest.persona.mediaStrategy]}</Pill>
+              {known > 45 && <Pill>{NEGOTIATION_LABEL[guest.persona.negotiation]}</Pill>}
+              {known > 45 && personaTraits(guest.persona).map((t) => <Pill key={t}>{t}</Pill>)}
+            </div>
+          ) : <p className="text-xs text-muted">Research them or have them on to learn what they are like.</p>}
+          {earlySupport(guest) >= 15 && <p className="mt-1 text-xs text-good">You had them on before they were famous. They remember.</p>}
+          {guest.persona.history.length > 0 && (
+            <>
+              <h3 className="mb-1 mt-3 text-sm font-semibold">In the news</h3>
+              <ul className="max-h-28 space-y-0.5 overflow-auto text-xs text-muted">{[...guest.persona.history].reverse().slice(0, 10).map((h, i) => <li key={i}>wk {h.week % 52 + 1}, yr {Math.floor(h.week / 52) + 1}: {h.text}</li>)}</ul>
+            </>
+          )}
+        </div>
+      )}
       <h3 className="mb-1 mt-4 text-sm font-semibold">Your relationship</h3>
       {r ? (
         <div className="text-sm">

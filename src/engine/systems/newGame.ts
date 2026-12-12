@@ -8,6 +8,7 @@ import type { Difficulty, GameConfig, GameState, PersonalHistoryEvent, Player, P
 import { REPUTATION_GROUPS, REPUTATION_TRAITS, SAVE_VERSION, SKILLS } from '../types'
 import { BACKGROUND_BY_ID, BACKGROUNDS } from '../content/backgrounds'
 import { generateGuests } from '../content/guests'
+import { addPersonas } from '../content/personas'
 import { generateCompetitors } from '../content/competitors'
 import { SEGMENT_TEMPLATES, vec } from '../content/segments'
 import { THEMES } from '../content/themes'
@@ -182,6 +183,7 @@ export function newGame(input: NewGameInput): GameState {
   }
   for (const pack of input.contentPacks ?? []) state.contentPacks.push(addPackGuests(state.guests, pack, input.seed))
   state.ties = generateTies(state.guests, input.seed)
+  addPersonas(state.guests, input.seed)
   recomputeProduction(state)
 
   // Pre-existing contacts from background

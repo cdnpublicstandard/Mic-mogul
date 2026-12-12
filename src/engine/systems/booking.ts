@@ -6,6 +6,7 @@ import { DIFFICULTY } from '../config'
 import { addRep, cancellationRisk, credibility, guestById, log, newId, politicalDistance, recentAvg, rel, remember, themeName } from './util'
 import { proposeTerms, sweetenerFactors, type InviteSweeteners } from './contracts'
 import { guestHeat, readTopic } from './topics'
+import { earlySupport, isAvailable, unavailableReason } from './guestLife'
 
 /**
  * Guest booking engine. See docs/GUEST_SYSTEM.md.
@@ -78,6 +79,10 @@ export function bookingFactors(state: GameState, g: Guest, input: InvitationInpu
   else if (heat < -0.25) f.push({ label: 'Their field is quiet; they welcome the exposure', impact: Math.round(-heat * 6), visible: true })
   const timely = input.themes.filter((t) => g.interests.includes(t) && ['breaking', 'hot'].includes(readTopic(state, t).phase))
   if (timely.length) f.push({ label: `Wants to talk about ${themeName(timely[0])} while it is in the news`, impact: 6 + Math.round(Math.max(0, heat) * 8), visible: true })
+  // 2.0: guests remember who believed in them early
+  const rise = earlySupport(g)
+  if (rise >= 15) f.push({ label: 'You had them on before they were famous', impact: Math.round(Math.min(22, rise * 0.5) * (0.6 + (g.persona?.emotionalIntelligence ?? 0.5) * 0.6)), visible: true })
+  if (g.persona?.status === 'politics') f.push({ label: 'Now in politics: careful about every appearance', impact: -8, visible: true })
   if ((g.promoUntil ?? -1) >= state.week) f.push({ label: 'They have something to promote', impact: 9, visible: true })
   for (const sw of sweetenerFactors(state, g, input.sweeteners ?? {})) f.push({ ...sw, visible: true })
   // fee
@@ -128,6 +133,8 @@ export function inviteGuest(state: GameState, input: InvitationInput, rng: Rng):
   if (!g) return { outcome: 'declined', score: -100, factors: [], message: 'Unknown guest.' }
   if (g.id === state.endgame.legendGuestId) return { outcome: 'declined', score: -100, factors: [], message: 'This guest can only be approached through the endgame objective.' }
   if (state.bookings.some((b) => b.guestId === g.id && b.status === 'scheduled')) return { outcome: 'declined', score: 0, factors: [], message: 'Already booked.' }
+  const away = unavailableReason(state, g)
+  if (away) return { outcome: 'declined', score: -100, factors: [], message: away }
   const factors = bookingFactors(state, g, input)
   const noise = rng.normal() * 7 + (g.availability - 0.5) * 16
   factors.push({ label: 'Their schedule and mood this week', impact: Math.round(noise), visible: false })
@@ -228,7 +235,7 @@ export function suggestedGuests(state: GameState, n = 8): Guest[] {
   const busy = new Set<string>()
   for (const b of state.bookings) if (b.status === 'scheduled') busy.add(b.guestId)
   return state.guests
-    .filter((g) => g.id !== 'legend' && g.fame <= reachFame && !busy.has(g.id))
+    .filter((g) => g.id !== 'legend' && g.fame <= reachFame && !busy.has(g.id) && isAvailable(state, g))
     .map((g) => ({ g, s: (g.interests.some((t) => state.player.interests.includes(t)) ? 20 : 0) + (state.relationships[g.id]?.trust ?? 0) + g.fame * 0.5 }))
     .sort((a, b) => b.s - a.s)
     .slice(0, n)
