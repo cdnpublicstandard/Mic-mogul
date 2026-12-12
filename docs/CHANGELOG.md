@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.0 — 2026-12-12
+- Phase 3: interview prep packs, hidden-story revelations, call backs, clip moments, room reading. Harder difficulties' access offsets raised to +7/+10/+13. Save version 3.
+
 ## 0.2.0 — 2026-12-11
 - Phase 2: guest feuds and alliances, right of reply, endorsements and criticism, stance moments, viewpoint diversity, whiplash. Save version 2.
 

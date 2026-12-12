@@ -5,7 +5,7 @@ import { generateTies, resolveSocialDecision, STANCE_ISSUES, tieBookingFactors, 
 import { bookingFactors } from './systems/booking'
 import { migrate } from './save'
 import { guestById } from './systems/util'
-import type { Episode, GameState } from './types'
+import { SAVE_VERSION, type Episode, type GameState } from './types'
 
 function fresh(seed = 11): GameState {
   const base = randomPlayerInput(seed)
@@ -75,7 +75,7 @@ describe('political stance moments', () => {
   })
 })
 
-describe('save migration v1 → v2', () => {
+describe('save migration from v1', () => {
   it('adds the same ties a new game would have', () => {
     const s = fresh(21)
     const v1 = JSON.parse(JSON.stringify(s))
@@ -83,6 +83,6 @@ describe('save migration v1 → v2', () => {
     const m = migrate(v1)
     expect(m.ties).toEqual(generateTies(s.guests, s.seed))
     expect(m.endorsements).toEqual([])
-    expect(m.saveVersion).toBe(2)
+    expect(m.saveVersion).toBe(SAVE_VERSION)
   })
 })

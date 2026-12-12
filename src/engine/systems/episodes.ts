@@ -73,6 +73,8 @@ export function publishDraft(state: GameState, opts: PublishOptions, rng: Rng): 
     slant: episodeSlant(state, g?.id ?? null, s.themes),
     isLegend: s.isLegend,
     summary: '',
+    clipMoments: s.turns.filter((t) => t.clip).length,
+    revelation: s.turns.some((t) => t.revelation),
   }
   const before = state.audience.totalListeners
   const { gained, lost } = applyEpisode(state, ep, rng)

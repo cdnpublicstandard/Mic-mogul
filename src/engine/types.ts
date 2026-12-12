@@ -3,7 +3,7 @@
  * so the whole GameState is JSON-serializable for saves.
  */
 
-export const SAVE_VERSION = 2
+export const SAVE_VERSION = 3
 
 export type Difficulty = 'beginner' | 'normal' | 'professional' | 'expert' | 'legendary'
 export type GameMode = 'career' | 'alternate' | 'sandbox'
@@ -224,6 +224,8 @@ export interface Booking {
   conditions: string[]
   status: BookingStatus
   isLegend: boolean
+  prepPacks?: string[] // Phase 3 prep focus ids
+  storyHint?: string // revealed by a background dossier
 }
 
 export interface BookingFactor {
@@ -247,6 +249,8 @@ export interface InterviewTurn {
   category: QuestionCategory | 'followup' | 'evidence' | 'changeTopic' | 'letTalk' | 'interrupt'
   answer: string
   deltas: Partial<InterviewMetrics>
+  clip?: boolean // a clip-worthy moment
+  revelation?: boolean
 }
 
 export interface InterviewMetrics {
@@ -276,6 +280,9 @@ export interface InterviewSession {
   turns: InterviewTurn[]
   ended: 'completed' | 'walkout' | 'endedEarly' | null
   isLegend: boolean
+  prepPacks?: string[]
+  revealed?: boolean
+  callbackUsed?: boolean
 }
 
 export interface Episode {
@@ -296,6 +303,8 @@ export interface Episode {
   slant: PoliticalVector
   isLegend: boolean
   summary: string
+  clipMoments?: number // Phase 3
+  revelation?: boolean
 }
 
 export interface DraftEpisode {

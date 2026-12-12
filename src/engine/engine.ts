@@ -1,3 +1,4 @@
+import { prepareBooking, type PrepFocus } from './systems/prep'
 import { weeklySocial } from './systems/social'
 /**
  * Public engine API. The UI never mutates GameState directly: it calls `apply(state, action)`
@@ -31,6 +32,7 @@ export type Action =
   | { type: 'startInterview'; bookingId: string }
   | { type: 'startSolo'; themes: string[] }
   | { type: 'turn'; action: InterviewAction }
+  | { type: 'prepare'; bookingId: string; focus: PrepFocus }
   | { type: 'publish'; options: PublishOptions }
   | { type: 'discardRecording' }
   | { type: 'buyEquipment'; id: string }
@@ -112,6 +114,7 @@ export function applyMut(state: GameState, action: Action): { message: string | 
       startSolo(state, action.themes.slice(0, 3))
       break
     }
+    case 'prepare': err(prepareBooking(state, action.bookingId, action.focus)); break
     case 'turn': {
       const t = takeTurn(state, action.action, rng)
       data = t

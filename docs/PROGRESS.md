@@ -1,15 +1,21 @@
 # Progress
 
-_Last updated: 2026-12-11. Current phase: **Phase 2 complete (relationships and politics); Phase 3 next.**_
+_Last updated: 2026-12-11. Current phase: **Phase 3 complete (advanced interviews); Phase 4 next.**_
 
 ## Test results (actually executed on 2026-12-11)
 | Check | Command | Result |
 |---|---|---|
 | Type check | `npm run typecheck` | clean |
 | Production build | `npm run build` | succeeds; one JS chunk ~967 kB (Vite size warning) |
-| Unit tests | `npm test` | **40 / 40 passed** (Vitest, ~2 s) |
-| Browser tests | `npm run test:e2e` | **8 / 8 passed** (4 specs × desktop + Pixel 7 mobile, incl. axe scan; guest-invite spec fixed for unaffordable fees and re-run) |
+| Unit tests | `npm test` | **47 / 47 passed** (Vitest, ~2 s) |
+| Browser tests | `npm run test:e2e` | **8 / 8 passed** (4 specs × desktop + Pixel 7 mobile, incl. axe scan; re-run after Phase 3) |
 | Batch balance | `npm run simulate -- 80 1040` | 80 bot careers, 267 s, results below |
+
+### Batch simulation after Phase 3 (80 careers, difficulty access offsets retuned to +7/+10/+13)
+- Victory 53.8%, deadline 43.8%, bankruptcy 0%, median peak listeners ~571k.
+- By difficulty: beginner 81% · normal 82.4% · professional 50% · expert 28.6% · legendary 7.1%.
+- By strategy (n≈11 each): networker 81.8%, credible 72.7%, balanced 58.3%, rightLean 54.5%, leftLean 45.5%, sensational 33.3%, grinder 33.3%. The 9-point lean gap flipped direction versus Phase 2 (where both were 54.5%), so it looks like sample noise; a larger run is planned for Phase 10.
+- Before retuning, the first Phase 3 run hit 62.5% overall with expert at 64%. Revelation and prep bonuses were reduced and the harder difficulties' access thresholds raised.
 
 ### Batch simulation after Phase 2 (80 careers, 264 s)
 - Victory 50%, deadline 45%, bankruptcy 0%, crisis recovery 100%.
@@ -43,13 +49,18 @@ _Last updated: 2026-12-11. Current phase: **Phase 2 complete (relationships and 
 - Symmetric hot-button stance moments, viewpoint diversity score, tone whiplash.
 - Save version 2 with migration from version 1 (tested).
 
+## Completed in Phase 3
+- Prep packs (background dossier, opposition research, fact sheet, pre-interview call), up to 2 per booking, costing energy.
+- Hidden guest stories that trigger a one-time revelation when the right question meets enough trust.
+- Call-back action, clip-moment detection (clips beyond real moments count 30%), and a "read the room" cue.
+- Save version 3.
+
 ## Partial
 - Career events: ~106 of the 200 requested (35 history templates, 50 world events, 21 decisions).
 - Influence engine: tracked and shown, few mechanics depend on it yet.
 - Accessibility: axe passes on serious/critical except colour contrast, which is excluded and not yet audited.
 
 ## Outstanding (by phase)
-- Phase 3: advanced interviews (prep packs, live follow-ups, clip moments).
 - Phase 4: richer scandals (press cycles, lawsuits, sponsor fallout chains).
 - Phase 5: business (employees, co-hosts, partnerships, network/company acquisition, live tours, merch).
 - Phase 6: world sim (platform policy shifts, election cycles, market downturns).
@@ -59,10 +70,9 @@ _Last updated: 2026-12-11. Current phase: **Phase 2 complete (relationships and 
 - Optional cloud saves (Supabase) — not started; not required for local play.
 
 ## Blockers
-- GitHub repo not reachable yet (the Claude GitHub App needs access to it); code is committed locally and backed up in project files.
+- None. Code is on GitHub at cdnpublicstandard/Mic-mogul (main).
 
 ## Next actions
-1. Push to the repo the owner chooses.
 2. Run a 1,000+ career batch and tune the strategy spread.
 3. Fill the career-event library to 200+.
-4. Phase 3: advanced interviews (prep packs, live follow-ups, clip moments).
+4. Phase 4: scandals and press cycles.

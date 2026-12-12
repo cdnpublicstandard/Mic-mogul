@@ -9,6 +9,32 @@ import { THEMES } from '../../engine/content/themes'
 import type { Episode } from '../../engine/types'
 import { legendDisplay } from '../../engine/licensing'
 import { FINAL_SUCCESS } from '../../engine/systems/endgame'
+import { callbackAvailable, MAX_PACKS, PREP_PACKS, readTheRoom, type PrepFocus } from '../../engine/systems/prep'
+import type { Booking } from '../../engine/types'
+
+function PrepControls({ b }: { b: Booking }) {
+  const { game, dispatch, toast } = useGame()
+  const g = game!
+  const packs = b.prepPacks ?? []
+  return (
+    <div className="mt-2 w-full">
+      <div className="flex flex-wrap gap-1">
+        {(Object.keys(PREP_PACKS) as PrepFocus[]).map((f) => {
+          const done = packs.includes(f)
+          return (
+            <button key={f} aria-pressed={done} disabled={done || packs.length >= MAX_PACKS} title={PREP_PACKS[f].desc}
+              onClick={() => { const r = dispatch({ type: 'prepare', bookingId: b.id, focus: f }); if (!r.ok) toast(r.message ?? 'Cannot prepare', 'bad') }}
+              className={cx('rounded-full border px-2 py-0.5 text-xs', done ? 'border-good text-good' : 'border-line text-muted hover:text-ink disabled:opacity-40')}>
+              {done ? '✓ ' : ''}{PREP_PACKS[f].label} <span className="text-[10px]">(−{PREP_PACKS[f].energy} energy)</span>
+            </button>
+          )
+        })}
+      </div>
+      <p className="mt-1 text-[11px] text-muted">Prep packs: {packs.length}/{MAX_PACKS}. Hover or long-press a pack to see what it does. Energy now {Math.round(g.player.energy)}.</p>
+      {b.storyHint && <p className="mt-1 text-xs text-accent2">Dossier: {b.storyHint}</p>}
+    </div>
+  )
+}
 
 export function Studio() {
   const { game, dispatch, go, toast } = useGame()
@@ -43,12 +69,25 @@ export function Studio() {
                     <div className="text-xs text-muted">Topics: {b.agreedThemes.map(themeName).join(', ')} · Research prep {prep}/100{b.conditions.length ? ` · Conditions: ${b.conditions.join(', ')}` : ''}</div>
                   </div>
                   <Button variant="primary" disabled={!!blocker} onClick={() => { const r = dispatch({ type: 'startInterview', bookingId: b.id }); if (r.ok) go('interview'); else toast(r.message ?? 'Cannot start', 'bad') }}>Start interview</Button>
+                  <PrepControls b={b} />
                 </li>
               )
             })}
           </ul>
         )}
       </Card>
+      {later.length > 0 && (
+        <Card title="Coming up: prepare ahead">
+          <ul className="space-y-2">
+            {later.map((b) => { const guest = guestById(g, b.guestId)!; return (
+              <li key={b.id} className="rounded-lg bg-panel2 p-3">
+                <div className="font-semibold">{b.isLegend ? '🏆 ' : ''}{guest.name} <span className="text-sm font-normal text-muted">· {weekLabel(g, b.week)}</span></div>
+                <PrepControls b={b} />
+              </li>
+            ) })}
+          </ul>
+        </Card>
+      )}
       <Card title="Solo episode">
         <p className="mb-2 text-sm text-muted">No guest needed. Pick up to three themes; your skills and research drive the result.</p>
         <div className="mb-3 flex max-h-40 flex-wrap gap-1 overflow-auto">
@@ -90,7 +129,7 @@ export function InterviewScreen() {
             {s.turns.map((t, i) => (
               <div key={i} className="text-sm">
                 <div className="font-medium text-accent2">You{t.category !== 'followup' && t.category !== 'letTalk' && t.category !== 'interrupt' && t.category !== 'changeTopic' ? ` (${CATEGORY_LABELS[t.category as keyof typeof CATEGORY_LABELS] ?? t.category})` : ''}: <span className="font-normal text-ink">{t.question}</span></div>
-                <div className="mt-0.5 text-ink/90">{t.answer}</div>
+                <div className={cx('mt-0.5 text-ink/90', t.revelation && 'rounded border border-accent2/60 p-1.5')}>{t.revelation && <span className="mr-1 font-semibold text-accent2">Revelation.</span>}{t.answer}{t.clip && <span className="ml-1 rounded bg-accent2/20 px-1 text-[10px] text-accent2">clip moment</span>}</div>
                 <div className="mt-0.5 flex flex-wrap gap-1 text-[11px]">{Object.entries(t.deltas).filter(([, v]) => v && Math.abs(v) >= 1).map(([k, v]) => <span key={k} className={(k === 'controversy' ? -1 : 1) * (v ?? 0) > 0 ? 'text-good' : 'text-bad'}>{k} {v! > 0 ? '+' : ''}{Math.round(v!)}</span>)}</div>
               </div>
             ))}
@@ -108,6 +147,7 @@ export function InterviewScreen() {
               {preview && <p className="text-[11px] text-muted">Reads as: {CATEGORY_LABELS[preview.category]} · phrasing quality {Math.round(preview.quality)}</p>}
               <div className="flex flex-wrap gap-2">
                 <Button size="sm" onClick={() => dispatch({ type: 'turn', action: { kind: 'followup' } })} disabled={s.turns.length === 0}>Follow up</Button>
+                <Button size="sm" onClick={() => dispatch({ type: 'turn', action: { kind: 'callback' } })} disabled={!callbackAvailable(s)} title="Go back to an earlier strong answer. Once per interview.">Call back</Button>
                 <Button size="sm" onClick={() => dispatch({ type: 'turn', action: { kind: 'evidence' } })}>Request evidence</Button>
                 <Button size="sm" onClick={() => dispatch({ type: 'turn', action: { kind: 'letTalk' } })}>Let them talk</Button>
                 <Button size="sm" onClick={() => dispatch({ type: 'turn', action: { kind: 'interrupt' } })}>Interrupt</Button>
@@ -129,6 +169,7 @@ export function InterviewScreen() {
           <Card title="Live read">
             <div className="space-y-2">
               {guest && <Meter label={`${name.split(' ')[0]}’s comfort`} value={s.trust} />}
+              {guest && <p className="text-xs text-muted" role="status">{readTheRoom(g, s)}</p>}
               {guest && <Meter label="Guest satisfaction" value={s.metrics.guestSatisfaction} />}
               <Meter label="Engagement" value={s.metrics.engagement} />
               <Meter label="Information" value={s.metrics.information} />
@@ -140,6 +181,8 @@ export function InterviewScreen() {
           </Card>
           <Card title="Your prep">
             <Meter label="Preparation" value={s.prep} />
+            {(s.prepPacks?.length ?? 0) > 0 && <p className="mt-2 text-xs">Packs: {s.prepPacks!.map((f) => PREP_PACKS[f as PrepFocus]?.label ?? f).join(', ')}</p>}
+            <p className="mt-1 text-xs">Clip moments so far: {s.turns.filter((t) => t.clip).length}</p>
             <p className="mt-2 text-xs text-muted">Preparation boosts investigative, technical and evidence questions. Research hours in the weeks before an interview build it up.</p>
           </Card>
         </div>
@@ -174,7 +217,7 @@ export function PublishScreen() {
             <Field label="Headline & thumbnail style" hint="Sensational packaging spreads further but erodes trust and credibility, and alienates sensitive listeners.">
               <select className={inputCls} value={headline} onChange={(e) => setHeadline(e.target.value as Episode['headlineStyle'])}><option value="descriptive">Descriptive</option><option value="curious">Curiosity hook</option><option value="sensational">Sensational</option></select>
             </Field>
-            <Field label={`Short clips to cut: ${clips}`} hint="Each clip costs a little energy; works best on short-video platforms."><input type="range" min={0} max={6} value={clips} onChange={(e) => setClips(Number(e.target.value))} /></Field>
+            <Field label={`Short clips to cut: ${clips}`} hint={`You have ${s?.turns.filter((t) => t.clip).length ?? 0} clip-worthy moments. Clips beyond that are padding and do little. Each clip costs a little energy; works best on short-video platforms.`}><input type="range" min={0} max={6} value={clips} onChange={(e) => setClips(Number(e.target.value))} /></Field>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={cut} onChange={(e) => setCut(e.target.checked)} /> Cut the most controversial moments</label>
           </div>
         </Card>

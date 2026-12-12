@@ -19,6 +19,8 @@ type Migration = (s: Record<string, unknown>) => Record<string, unknown>
 export const MIGRATIONS: Record<number, Migration> = {
   // 1 -> 2: Phase 2 guest feuds/alliances and endorsements
   1: (s) => ({ ...s, ties: generateTies(s.guests as Guest[], s.seed as number), endorsements: [] }),
+  // 2 -> 3: Phase 3 interview prep fields are optional; nothing to fill in
+  2: (s) => s,
 }
 
 export function migrate(raw: Record<string, unknown>): GameState {

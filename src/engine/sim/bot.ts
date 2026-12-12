@@ -1,3 +1,4 @@
+import { callbackAvailable, hiddenStory } from '../systems/prep'
 /**
  * Automated players used for balancing and tests. Bots only use information a human
  * player can see (public profiles, meters, explanations); they never read hidden prefs.
@@ -148,6 +149,12 @@ export function botWeek(state: GameState, strategy: Strategy, rng: Rng): void {
   while (episodesThisWeek(state) < Math.min(recordingCapacity(state), 2) && state.player.energy > 15 && guard++ < 3) {
     const due = upcomingBookings(state).find((b) => b.week <= state.week)
     if (due) {
+      if (strategy !== 'grinder') {
+        const packs: Record<string, ['background' | 'opposition' | 'facts' | 'rapport', 'background' | 'opposition' | 'facts' | 'rapport']> = {
+          credible: ['facts', 'opposition'], sensational: ['opposition', 'background'], networker: ['rapport', 'background'],
+        }
+        for (const f of packs[strategy] ?? ['background', 'rapport']) applyMut(state, { type: 'prepare', bookingId: due.id, focus: f })
+      }
       const res = applyMut(state, { type: 'startInterview', bookingId: due.id })
       if (!res.ok) break
     } else {
@@ -191,6 +198,14 @@ export function conductInterview(state: GameState, strategy: Strategy, rng: Rng)
     const last = s.turns[s.turns.length - 1]
     const lastGood = last && (last.deltas.engagement ?? 0) + (last.deltas.guestSatisfaction ?? 0) > 6
     const lastBad = last && (last.deltas.guestSatisfaction ?? 0) < -3
+    if (callbackAvailable(s) && s.round >= s.maxRounds - 2 && strategy !== 'idle') { applyMut(state, { type: 'turn', action: { kind: 'callback' } }); continue }
+    // aim for the hidden story when the dossier revealed it and trust is high
+    const b = state.bookings.find((x) => x.id === s.bookingId)
+    const story = b?.storyHint ? hiddenStory(state, s.guestId) : null
+    if (story && !s.revealed && s.trust >= story.minTrust) {
+      if (s.currentTheme !== story.themeId) { applyMut(state, { type: 'turn', action: { kind: 'changeTopic', themeId: story.themeId } }); continue }
+      applyMut(state, { type: 'turn', action: { kind: 'question', category: story.category, text: 'Tell me about that time.' } }); continue
+    }
     if (lastGood && s.lastCategory !== 'followup' && rng.chance(0.6)) { applyMut(state, { type: 'turn', action: { kind: 'followup' } }); continue }
     const pref: Record<Strategy, QuestionCategory[]> = {
       balanced: ['friendly', 'personal', 'philosophical', 'humorous', 'investigative', 'emotional', 'evidence'],

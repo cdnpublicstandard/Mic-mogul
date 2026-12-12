@@ -2,6 +2,7 @@ import { clamp, Rng } from '../rng'
 import type { GameState, Guest, InterviewMetrics, InterviewSession, InterviewTurn, QuestionCategory } from '../types'
 import { THEME_BY_ID } from '../content/themes'
 import { guestById, politicalDistance, rel, themeName } from './util'
+import { applyPrepAtStart, callbackAvailable, checkRevelation, isClipMoment, prepModifiers } from './prep'
 
 /**
  * Interview engine (deterministic + procedural dialogue). See docs/INTERVIEW_ENGINE.md.
@@ -18,6 +19,7 @@ export type InterviewAction =
   | { kind: 'changeTopic'; themeId: string }
   | { kind: 'letTalk' }
   | { kind: 'interrupt' }
+  | { kind: 'callback' }
   | { kind: 'end' }
 
 export const CATEGORY_LABELS: Record<QuestionCategory, string> = {
@@ -87,6 +89,7 @@ export function startInterview(state: GameState, bookingId: string): InterviewSe
     ended: null,
     isLegend: b.isLegend,
   }
+  applyPrepAtStart(s, b)
   state.activeInterview = s
   return s
 }
@@ -216,10 +219,19 @@ export function takeTurn(state: GameState, action: InterviewAction, rng: Rng): I
     question = `Let’s switch gears and talk about ${themeName(action.themeId).toLowerCase()}.`
   } else if (action.kind === 'followup') { category = 'followup'; question = 'Hold on — go deeper on that.' }
   else if (action.kind === 'evidence') { category = 'evidence'; question = 'What’s the evidence behind that claim?' }
+  else if (action.kind === 'callback') {
+    if (!callbackAvailable(s)) return null
+    s.callbackUsed = true
+    category = 'followup'
+    question = 'Earlier you said something that stuck with me. Can we go back to it?'
+  }
   else if (action.kind === 'letTalk') { category = 'letTalk'; question = '(You sit back and let them run with it.)' }
   else { category = 'interrupt'; question = '(You cut in.) Sorry — let me stop you there.' }
 
   const p = categoryEffect(state, s, g, category as never)
+  const pm = prepModifiers(s, category)
+  p.sat += pm.satAdd; p.info *= pm.infoMult; p.cred += pm.credAdd; p.trust += pm.trustAdd
+  if (action.kind === 'callback') { p.eng += 6; p.info += 3; p.sat += 3; p.trust += 3 }
   // repetition fatigue: same category three times running is stale
   const count = (s.categoryCounts[category] ?? 0) + 1
   s.categoryCounts[category] = count
@@ -253,6 +265,9 @@ export function takeTurn(state: GameState, action: InterviewAction, rng: Rng): I
   const mood: 'good' | 'ok' | 'bad' = total > 9 ? 'good' : total < 0 ? 'bad' : 'ok'
   const answer = g ? rng.pick(ANSWERS[mood]).replace('{guest}', g.name.split(' ')[0]) : soloLine(mood, rng)
   const turn: InterviewTurn = { question, category, answer, deltas: d }
+  const rev = checkRevelation(state, s, g, category)
+  if (rev) { turn.answer = rev; turn.revelation = true }
+  turn.clip = isClipMoment(turn)
   s.turns.push(turn)
   if (g && s.trust < 8 && (g.debateAppetite < 0.6 || s.metrics.guestSatisfaction < 15)) {
     s.ended = 'walkout'
