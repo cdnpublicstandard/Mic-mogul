@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { GuestFace, ShowCover } from '../art'
 import { useGame } from '../../store/game'
 import { Button, Card, Confirm, Empty, Field, Meter, Pill, cx, fmt, inputCls } from '../components/kit'
 import { guestById, themeName } from '../../engine/systems/util'
@@ -118,7 +119,7 @@ export function InterviewScreen() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-bold">{guest ? `Live: ${name}` : 'Solo recording'}</h1>
+        <div className="flex items-center gap-3">{guest ? <GuestFace g={g} guest={guest} size={52} /> : <ShowCover podcast={g.podcast} size={52} />}<h1 className="text-2xl font-bold">{guest ? `Live: ${name}` : 'Solo recording'}</h1></div>
         <Pill tone="info">Segment {Math.min(s.round + 1, s.maxRounds)} / {s.maxRounds}</Pill>
       </div>
       {s.isLegend && <p className="rounded-lg border border-accent/50 p-2 text-xs text-muted">{legend.disclaimer} To win, finish all segments with guest satisfaction ≥ {FINAL_SUCCESS.satisfaction} and quality ≥ {FINAL_SUCCESS.quality} (higher on harder difficulties), then publish.</p>}
@@ -206,7 +207,7 @@ export function PublishScreen() {
   if (!s || !s.ended) return <Card><Empty>Nothing to publish yet. <Button size="sm" onClick={() => go('studio')}>Go to the studio</Button></Empty></Card>
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold">Edit & publish</h1>
+      <div className="flex items-center gap-3"><ShowCover podcast={g.podcast} size={56} episode={g.episodes.length + 1} /><h1 className="text-2xl font-bold">Edit & publish</h1></div>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Packaging">
           <div className="space-y-3">

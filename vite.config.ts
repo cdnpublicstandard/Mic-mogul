@@ -13,6 +13,8 @@ function csp(): Plugin {
 }
 
 export default defineConfig({
+  // relative asset paths so the built game also runs from a sub-folder or a file host
+  base: './',
   plugins: [react(), tailwindcss(), csp()],
   build: {
     rolldownOptions: {

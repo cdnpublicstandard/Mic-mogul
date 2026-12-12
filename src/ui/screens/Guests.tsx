@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { GuestFace } from '../art'
 import { useGame } from '../../store/game'
 import { Button, Card, Delta, Empty, Field, Modal, Pill, cx, fmt, inputCls, money } from '../components/kit'
 import { GUEST_ARCHETYPES } from '../../engine/content/guests'
@@ -66,7 +67,7 @@ export function Guests() {
                       const booked = g.bookings.some((b) => b.guestId === x.id && b.status === 'scheduled')
                       return (
                         <tr key={x.id} className={cx('border-t border-line', selectedGuestId === x.id && 'bg-panel2')}>
-                          <td className="py-1.5"><button className="text-left font-medium hover:text-accent" onClick={() => selectGuest(x.id)}>{x.name}</button>{x.timesOnPlayerShow > 0 && <span className="ml-1 text-xs text-good">★{x.timesOnPlayerShow}</span>}</td>
+                          <td className="py-1.5"><button className="flex items-center gap-2 text-left font-medium hover:text-accent" onClick={() => selectGuest(x.id)}><span aria-hidden><GuestFace g={g} guest={x} size={28} /></span>{x.name}</button>{x.timesOnPlayerShow > 0 && <span className="ml-1 text-xs text-good">★{x.timesOnPlayerShow}</span>}</td>
                           <td className="text-muted">{x.title}</td>
                           <td className="text-right tabular-nums">{x.fame}</td>
                           <td className="text-right tabular-nums">{r ? <Delta v={Math.round(r.trust)} /> : <span className="text-muted">—</span>}</td>
@@ -101,8 +102,8 @@ export function GuestProfile({ guest }: { guest: Guest }) {
   const [inviting, setInviting] = useState(false)
   return (
     <Card title={ARCH_LABEL[guest.category]}>
-      <h2 className="text-xl font-bold">{guest.name}</h2>
-      <p className="text-sm text-muted">{guest.title}</p>
+      <div className="flex items-center gap-3"><GuestFace g={g} guest={guest} size={64} /><div><h2 className="text-xl font-bold">{guest.name}</h2>
+      <p className="text-sm text-muted">{guest.title}</p></div></div>
       <p className="mt-2 text-sm">{guest.bio}</p>
       <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs">
         <div className="rounded bg-panel2 p-2"><div className="text-muted">Fame</div><div className="text-base font-semibold">{guest.fame}</div></div>

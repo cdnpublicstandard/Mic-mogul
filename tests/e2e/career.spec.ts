@@ -109,3 +109,18 @@ test('after a victory the player can keep playing in legacy mode and later retir
   await expect(page.getByRole('heading', { name: 'VICTORY' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Keep playing (legacy mode)' })).toHaveCount(0)
 })
+
+test('first-week guide walks through steps and can be skipped and restored', async ({ page }) => {
+  await newCareer(page)
+  const tour = page.getByRole('region', { name: 'Guided tour' })
+  await expect(tour.getByRole('heading', { name: 'Know the goal' })).toBeVisible()
+  await tour.getByRole('button', { name: /Open Rex Calloway/ }).click()
+  await expect(tour.getByRole('heading', { name: 'Plan your hours' })).toBeVisible()
+  await tour.getByRole('button', { name: /Open the planner/ }).click()
+  await expect(tour.getByRole('heading', { name: 'Invite your first guest' })).toBeVisible()
+  await tour.getByRole('button', { name: 'Skip tour' }).click()
+  await expect(tour).toHaveCount(0)
+  await openNav(page, 'How to play')
+  await page.getByRole('button', { name: 'Show the first-week guide' }).click()
+  await expect(page.getByRole('region', { name: 'Guided tour' }).getByRole('heading', { name: 'Invite your first guest' })).toBeVisible()
+})

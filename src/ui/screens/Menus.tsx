@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { useGame } from '../../store/game'
+import { storageIsPersistent, useGame } from '../../store/game'
 import { Button, Card, Field, Pill, Slider, cx, inputCls } from '../components/kit'
 import { BACKGROUNDS, BACKGROUND_BY_ID } from '../../engine/content/backgrounds'
 import { CATEGORIES, PLATFORMS, PODCAST_FORMATS } from '../../engine/content/categories'
@@ -14,6 +14,7 @@ export function MainMenu() {
   const { setMenu, load, slots, importSave } = useGame()
   const hasAuto = slots().some((s) => s.slot === 'autosave')
   const [err, setErr] = useState<string | null>(null)
+  const [paste, setPaste] = useState('')
   const file = useRef<HTMLInputElement>(null)
   const legend = legendDisplay(false)
   return (
@@ -35,6 +36,11 @@ export function MainMenu() {
             if (r) setErr(r)
           }} />
         </div>
+        <details className="mt-3 text-left text-sm"><summary className="cursor-pointer text-center text-muted">Paste a save code</summary>
+          <textarea className={cx(inputCls, 'mt-2 h-20 w-full font-mono text-xs')} value={paste} onChange={(e) => setPaste(e.target.value)} aria-label="Save code" />
+          <Button className="mt-1" size="sm" disabled={!paste.trim()} onClick={() => { const r = importSave(paste.trim()); if (r) setErr(r) }}>Load this save</Button>
+        </details>
+        {!storageIsPersistent && <p className="mt-3 text-xs text-warn">This browser won’t keep saves after you close the page. Use Saves → “Copy save code” before you leave.</p>}
         {err && <p role="alert" className="mt-4 text-sm text-bad">{err}</p>}
         <p className="mt-10 text-xs text-muted">{legend.disclaimer} All guests, podcasts, companies and events are fictional and simulated. Nothing you do here contacts real people or publishes anything.</p>
       </div>

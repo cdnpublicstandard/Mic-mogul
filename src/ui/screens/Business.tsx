@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { StudioScene } from '../art'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useGame } from '../../store/game'
 import { Button, Card, Confirm, Empty, Field, Pill, Stat, cx, fmt, inputCls, money } from '../components/kit'
@@ -112,6 +113,8 @@ export function EquipmentScreen() {
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Studio & equipment</h1>
+      <div className="overflow-hidden rounded-xl border border-line"><StudioScene g={g} className="block h-48 w-full sm:h-64" /></div>
+      <p className="text-xs text-muted">Everything you buy shows up in the room: mics, lights, cameras, acoustic panels, furniture and, at bigger studios, your branded set.</p>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Stat label="Studio" value={STUDIO_LEVELS[g.studioLevel - 1].name} />
         <Stat label="Production quality" value={g.productionQuality} sub={`cap ${STUDIO_LEVELS[g.studioLevel - 1].qualityCap} at this studio`} />

@@ -1,12 +1,14 @@
 import { Suspense, lazy, useEffect, useState, type ComponentType } from 'react'
+import { ShowCover } from './art'
 import { useGame, type Screen } from '../store/game'
 import { Button, Modal, cx, fmt, money } from './components/kit'
+import { Coach } from './components/Coach'
 import { dateLabel, playerRank, careerYear } from '../engine/systems/util'
 import { episodesThisWeek, recordingCapacity } from '../engine/systems/episodes'
 import { upcomingBookings } from '../engine/systems/booking'
 import { legendDisplay } from '../engine/licensing'
 import type { GameState, LogEntry } from '../engine/types'
-import { EndScreen, HelpScreen } from './screens/Meta'
+import { EndScreen, HelpScreen, AchievementsScreen, HistoryScreen, SavesScreen, SettingsScreen } from './screens/Meta'
 
 // Screens load on first visit (smaller first download).
 const named = <K extends string>(load: () => Promise<Record<K, ComponentType>>, key: K) => lazy(() => load().then((m) => ({ default: m[key] })))
@@ -28,10 +30,6 @@ const CompanyScreen = named(() => import('./screens/Company'), 'CompanyScreen')
 const PersonalScreen = named(() => import('./screens/Personal'), 'PersonalScreen')
 const CrisisScreen = named(() => import('./screens/Personal'), 'CrisisScreen')
 const ObjectiveScreen = named(() => import('./screens/Objective'), 'ObjectiveScreen')
-const AchievementsScreen = named(() => import('./screens/Meta'), 'AchievementsScreen')
-const HistoryScreen = named(() => import('./screens/Meta'), 'HistoryScreen')
-const SavesScreen = named(() => import('./screens/Meta'), 'SavesScreen')
-const SettingsScreen = named(() => import('./screens/Meta'), 'SettingsScreen')
 
 const NAV: { group: string; items: { id: Screen; label: string; icon: string }[] }[] = [
   { group: 'Career', items: [
@@ -87,7 +85,7 @@ export function Shell() {
       <header className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line bg-panel px-3 py-2">
         <button className="rounded-md px-2 py-1 lg:hidden" onClick={() => setNavOpen(!navOpen)} aria-label="Toggle navigation" aria-expanded={navOpen}>☰</button>
         <div className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg font-black text-black" style={{ background: g.podcast.logoColor }} aria-hidden>{g.podcast.logoGlyph}</div>
+          <span aria-hidden><ShowCover podcast={g.podcast} size={34} /></span>
           <div className="leading-tight"><div className="text-sm font-bold">{g.podcast.name}</div><div className="text-[11px] text-muted">{dateLabel(g)} · Year {careerYear(g)}</div></div>
         </div>
         <TopStat label="Cash" value={money(g.finance.cash)} tone={g.finance.cash < 0 ? 'bad' : undefined} />
@@ -115,6 +113,7 @@ export function Shell() {
           ))}
         </nav>
         <main className="min-w-0 flex-1 overflow-y-auto p-3 sm:p-5" id="main" tabIndex={0} aria-label="Screen content">
+          <Coach />
           <Suspense fallback={<p className="text-sm text-muted" role="status">Loading…</p>}><ScreenView screen={screen} /></Suspense>
         </main>
       </div>

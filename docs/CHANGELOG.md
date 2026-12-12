@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 — 2026-12-12 (Phase 11: polish)
+- Fair starting backgrounds: batch runner no longer ties each background to one strategy; seven backgrounds retuned, all 21 now win 44–54% for bots.
+- Playable from a single private link: relative asset paths, in-memory save fallback when browser storage is blocked, copy/paste save codes on the main menu and Saves screen.
+- First-week guide: a 9-step coach (goal, planner, booking, solo episode, interviewing, publishing, money, end of week, first guest) that ticks off from real play; skip or restore it any time.
+- Art and sound: seeded guest portraits (licensed real people get initials only), show and episode cover art, a studio room that fills with the gear you buy, short synthesised sound effects with an on/off setting. All original.
+
 ## 1.0.0 — 2026-12-12
 - Phase 10: 10,000-career balancing (48.6% wins; 86/69/45/27/17% by difficulty; no lean bias), difficulty and background retuning, sharded batch runner and merge script, release docs (README, TESTING, DEPLOYMENT).
 

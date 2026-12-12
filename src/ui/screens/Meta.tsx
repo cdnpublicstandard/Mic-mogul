@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import { useGame } from '../../store/game'
+import { setSoundEnabled, soundEnabled } from '../sfx'
+import { storageIsPersistent, useGame } from '../../store/game'
 import { Button, Card, Confirm, Empty, Field, Pill, cx, fmt, inputCls, money } from '../components/kit'
 import { ACHIEVEMENTS } from '../../engine/systems/achievements'
 import { legendDisplay, DATA_SOURCE_RECORDS, LICENSE_RECORDS, realPersonContentAvailable } from '../../engine/licensing'
@@ -53,6 +54,7 @@ export function SavesScreen() {
   const [label, setLabel] = useState('My save')
   const [list, setList] = useState(slots())
   const [del, setDel] = useState<string | null>(null)
+  const [paste, setPaste] = useState('')
   const file = useRef<HTMLInputElement>(null)
   const refresh = () => setList(slots())
   return (
@@ -70,9 +72,15 @@ export function SavesScreen() {
             a.click()
             URL.revokeObjectURL(a.href)
           }}>Export to file</Button>
+          <Button onClick={async () => { try { await navigator.clipboard.writeText(exportSave()); toast('Save copied. Paste it somewhere safe.', 'good') } catch { toast('This browser blocked copying.', 'bad') } }}>Copy save code</Button>
           <Button onClick={() => file.current?.click()}>Import from file</Button>
           <input ref={file} type="file" accept=".json,application/json" className="hidden" aria-label="Import save" onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; const err = importSave(await f.text()); toast(err ?? 'Save imported.', err ? 'bad' : 'good') }} />
         </div>
+        {!storageIsPersistent && <p className="mt-2 rounded bg-panel2 p-2 text-sm text-warn" role="status">This browser isn’t letting the game keep saves after you close it. Use “Copy save code” before you leave, and paste it below next time.</p>}
+        <details className="mt-2 text-sm"><summary className="cursor-pointer text-muted">Paste a save code</summary>
+          <textarea className={cx(inputCls, 'mt-2 h-20 w-full font-mono text-xs')} value={paste} onChange={(e) => setPaste(e.target.value)} aria-label="Save code" />
+          <Button className="mt-1" size="sm" disabled={!paste.trim()} onClick={() => { const err = importSave(paste.trim()); toast(err ?? 'Save loaded.', err ? 'bad' : 'good'); if (!err) setPaste('') }}>Load this save</Button>
+        </details>
         <p className="mt-2 text-xs text-muted">The game autosaves every week. Saves live in this browser’s storage; export files to back them up. Cloud saves are an optional future integration.</p>
       </Card>
       <Card title="Slots">
@@ -93,6 +101,7 @@ export function SavesScreen() {
 export function SettingsScreen() {
   const { theme, setTheme, game, quit } = useGame()
   const [confirmQuit, setConfirmQuit] = useState(false)
+  const [sound, setSound] = useState(soundEnabled())
   const g = game!
   return (
     <div className="space-y-4">
@@ -100,6 +109,10 @@ export function SettingsScreen() {
       <Card title="Display">
         <div className="flex gap-2"><Button variant={theme === 'dark' ? 'primary' : 'subtle'} onClick={() => setTheme('dark')}>Dark</Button><Button variant={theme === 'light' ? 'primary' : 'subtle'} onClick={() => setTheme('light')}>Light</Button></div>
         <p className="mt-2 text-xs text-muted">Keyboard: Alt+N advances the week. Tab through controls; Esc closes dialogs.</p>
+      </Card>
+      <Card title="Sound">
+        <div className="flex gap-2"><Button variant={sound ? 'primary' : 'subtle'} aria-pressed={sound} onClick={() => { setSoundEnabled(true); setSound(true) }}>Sound effects on</Button><Button variant={!sound ? 'primary' : 'subtle'} aria-pressed={!sound} onClick={() => { setSoundEnabled(false); setSound(false) }}>Off</Button></div>
+        <p className="mt-2 text-xs text-muted">Short original chimes for going on air, clip moments, publishing, purchases and the weekly recap.</p>
       </Card>
       <Card title="This career">
         <ul className="text-sm text-muted">
@@ -123,7 +136,7 @@ export function SettingsScreen() {
 }
 
 export function HelpScreen() {
-  const { game, go } = useGame()
+  const { game, go, coachHidden, setCoachHidden } = useGame()
   const legend = legendDisplay(game!.config.realPersonContent)
   return (
     <div className="max-w-3xl space-y-4">
@@ -142,7 +155,10 @@ export function HelpScreen() {
       <Card title="You can lose">
         <p className="text-sm text-muted">Bankruptcy (10 weeks insolvent), health collapse, losing all professional viability, permanent de-platforming, or running out the career clock. One bad episode never ends a career, and comebacks are possible.</p>
       </Card>
-      <Button variant="primary" onClick={() => go('dashboard')}>Go to the dashboard</Button>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="primary" onClick={() => go('dashboard')}>Go to the dashboard</Button>
+        {coachHidden && <Button onClick={() => setCoachHidden(false)}>Show the first-week guide</Button>}
+      </div>
     </div>
   )
 }

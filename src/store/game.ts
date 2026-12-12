@@ -2,6 +2,8 @@ import { create } from 'zustand'
 import type { GameState } from '../engine/types'
 import { apply, type Action } from '../engine/engine'
 import { newGame, type NewGameInput } from '../engine/systems/newGame'
+import { coachDefaultHidden } from '../ui/coach'
+import { play, type Sfx } from '../ui/sfx'
 import { deserialize, listSlots, loadSlot, saveSlot, deleteSlot, serialize, type SlotInfo } from '../engine/save'
 
 export type Screen =
@@ -18,6 +20,10 @@ interface Store {
   toasts: Toast[]
   theme: 'dark' | 'light'
   selectedGuestId: string | null
+  /** Guided tour: screens visited this career, and whether the tour is hidden. */
+  coachVisited: Screen[]
+  coachHidden: boolean
+  setCoachHidden: (hidden: boolean) => void
   start: (input: NewGameInput) => void
   dispatch: (a: Action) => { ok: boolean; message: string | null; data?: unknown }
   go: (s: Screen) => void
@@ -37,7 +43,60 @@ interface Store {
 
 const AUTOSAVE = 'autosave'
 let toastId = 0
-const storage = (): Storage | null => (typeof localStorage !== 'undefined' ? localStorage : null)
+/** In-memory fallback when the browser blocks storage (private modes, sandboxed frames). */
+class MemoryStorage implements Storage {
+  private m = new Map<string, string>()
+  get length() { return this.m.size }
+  clear() { this.m.clear() }
+  getItem(k: string) { return this.m.has(k) ? this.m.get(k)! : null }
+  key(i: number) { return [...this.m.keys()][i] ?? null }
+  removeItem(k: string) { this.m.delete(k) }
+  setItem(k: string, v: string) { this.m.set(k, String(v)) }
+}
+let resolvedStorage: Storage | null | undefined
+export let storageIsPersistent = true
+const storage = (): Storage | null => {
+  if (resolvedStorage !== undefined) return resolvedStorage
+  try {
+    const ls = typeof localStorage !== 'undefined' ? localStorage : null
+    if (ls) { ls.setItem('mic-mogul/probe', '1'); ls.removeItem('mic-mogul/probe') }
+    resolvedStorage = ls
+  } catch {
+    resolvedStorage = typeof window !== 'undefined' ? new MemoryStorage() : null
+    storageIsPersistent = false
+  }
+  return resolvedStorage
+}
+
+/** Which sound (if any) an action deserves. Cosmetic only. */
+function soundFor(a: Action, before: GameState, after: GameState): Sfx | null {
+  if (after.achievements.length > before.achievements.length) return 'achievement'
+  switch (a.type) {
+    case 'startInterview': case 'startSolo': return 'onAir'
+    case 'turn': {
+      const t = after.activeInterview?.turns[after.activeInterview.turns.length - 1]
+      if (!t || (before.activeInterview?.turns.length ?? 0) === after.activeInterview!.turns.length) return null
+      return t.revelation ? 'reveal' : t.clip ? 'clip' : null
+    }
+    case 'publish': return after.episodes.length > before.episodes.length ? 'publish' : null
+    case 'buyEquipment': case 'upgradeStudio': case 'acceptSponsor': return 'cash'
+    case 'advanceWeek': return after.audience.totalListeners >= before.audience.totalListeners ? 'weekUp' : 'weekDown'
+    default: return null
+  }
+}
+
+const coachKey = (id: string) => `mic-mogul/coach/${id}`
+function readCoach(g: GameState): { coachVisited: Screen[]; coachHidden: boolean } {
+  try {
+    const raw = storage()?.getItem(coachKey(g.id))
+    if (raw) { const c = JSON.parse(raw); return { coachVisited: Array.isArray(c.visited) ? c.visited : [], coachHidden: !!c.hidden } }
+  } catch { /* fall through */ }
+  return { coachVisited: [], coachHidden: coachDefaultHidden(g) }
+}
+function writeCoach(g: GameState | null, visited: Screen[], hidden: boolean) {
+  if (!g) return
+  try { storage()?.setItem(coachKey(g.id), JSON.stringify({ visited, hidden })) } catch { /* not critical */ }
+}
 
 export const useGame = create<Store>((set, get) => ({
   game: null,
@@ -46,9 +105,12 @@ export const useGame = create<Store>((set, get) => ({
   toasts: [],
   theme: (storage()?.getItem('mic-mogul/theme') as 'dark' | 'light') || 'dark',
   selectedGuestId: null,
+  coachVisited: [],
+  coachHidden: false,
+  setCoachHidden: (coachHidden) => { set({ coachHidden }); writeCoach(get().game, get().coachVisited, coachHidden) },
   start: (input) => {
     const g = newGame(input)
-    set({ game: g, menu: null, screen: 'help' })
+    set({ game: g, menu: null, screen: 'help', coachVisited: [], coachHidden: false })
     const s = storage()
     if (s) saveSlot(s, AUTOSAVE, g, 'Autosave')
   },
@@ -58,6 +120,7 @@ export const useGame = create<Store>((set, get) => ({
     try {
       const r = apply(g, a)
       set({ game: r.state })
+      if (r.ok) { const fx = soundFor(a, g, r.state); if (fx) play(fx) }
       if (a.type === 'advanceWeek' || a.type === 'publish') {
         const s = storage()
         try { if (s) saveSlot(s, AUTOSAVE, r.state, 'Autosave') } catch { get().toast('Autosave failed: browser storage is full.', 'bad') }
@@ -70,7 +133,13 @@ export const useGame = create<Store>((set, get) => ({
       return { ok: false, message: msg }
     }
   },
-  go: (screen) => set({ screen }),
+  go: (screen) => {
+    const { coachVisited, coachHidden, game } = get()
+    if (coachVisited.includes(screen)) { set({ screen }); return }
+    const visited = [...coachVisited, screen]
+    set({ screen, coachVisited: visited })
+    writeCoach(game, visited, coachHidden)
+  },
   setMenu: (menu) => set({ menu }),
   toast: (text, kind = 'info') => {
     const id = ++toastId
@@ -96,7 +165,7 @@ export const useGame = create<Store>((set, get) => ({
     if (!s) return 'Storage unavailable.'
     try {
       const g = loadSlot(s, slot)
-      set({ game: g, menu: null, screen: 'dashboard' })
+      set({ game: g, menu: null, screen: 'dashboard', ...readCoach(g) })
       return null
     } catch (e) {
       return e instanceof Error ? e.message : String(e)
@@ -108,7 +177,7 @@ export const useGame = create<Store>((set, get) => ({
   importSave: (text) => {
     try {
       const g = deserialize(text)
-      set({ game: g, menu: null, screen: 'dashboard' })
+      set({ game: g, menu: null, screen: 'dashboard', ...readCoach(g) })
       return null
     } catch (e) {
       return e instanceof Error ? e.message : String(e)

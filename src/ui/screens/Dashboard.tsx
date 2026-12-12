@@ -1,4 +1,5 @@
 import { Area, AreaChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { ShowCover } from '../art'
 import { useGame } from '../../store/game'
 import { Button, Card, Empty, Meter, Stat, cx, fmt, money } from '../components/kit'
 import { cancellationRisk, categoryRank, credibility, guestById, guestNetworkStrength, overallReputation, playerRank, careerYear, dateLabel, themeName } from '../../engine/systems/util'
@@ -22,9 +23,12 @@ export function Dashboard() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
+        <div className="flex items-center gap-3">
+          <ShowCover podcast={g.podcast} size={64} episode={g.episodes.length || undefined} />
+          <div>
           <h1 className="text-2xl font-bold">Dashboard</h1>
           <p className="text-sm text-muted">{dateLabel(g)} · Career year {careerYear(g)}{g.config.careerLimitYears ? ` of ${g.config.careerLimitYears}` : ''}</p>
+          </div>
         </div>
         <button onClick={() => go('objective')} className="min-w-64 rounded-xl border border-accent/50 bg-panel p-3 text-left hover:border-accent">
           <div className="text-xs text-muted">Progress toward the {legend.name} interview</div>
