@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type InputHTMLAttributes, type ReactNode } from 'react'
 
 export function cx(...c: (string | false | null | undefined)[]): string {
   return c.filter(Boolean).join(' ')
@@ -81,6 +81,25 @@ export function Field({ label, children, hint }: { label: string; children: Reac
       <span className="block [&>input]:w-full [&>select]:w-full [&>textarea]:w-full">{children}</span>
       {hint && <span className="mt-1 block text-xs text-muted">{hint}</span>}
     </label>
+  )
+}
+
+/** Number field that lets you type freely (even clear it) and only clamps when you leave the field. */
+export function NumberInput({ value, onValue, min, max, className, ...rest }: { value: number; onValue: (n: number) => void; min: number; max: number } & Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'min' | 'max' | 'type'>) {
+  const [text, setText] = useState(String(value))
+  const [editing, setEditing] = useState(false)
+  const commit = () => {
+    const n = Number(text)
+    const v = text.trim() === '' || !Number.isFinite(n) ? value : Math.max(min, Math.min(max, Math.round(n)))
+    setText(String(v)); setEditing(false)
+    if (v !== value) onValue(v)
+  }
+  return (
+    <input {...rest} className={className ?? inputCls} type="number" inputMode="numeric" min={min} max={max} value={editing ? text : String(value)}
+      onFocus={(e) => { setText(String(value)); setEditing(true); rest.onFocus?.(e) }}
+      onChange={(e) => { setEditing(true); setText(e.target.value); const n = Number(e.target.value); if (e.target.value.trim() !== '' && Number.isFinite(n) && n >= min && n <= max) onValue(Math.round(n)) }}
+      onBlur={(e) => { commit(); rest.onBlur?.(e) }}
+      onKeyDown={(e) => { if (e.key === 'Enter') commit(); rest.onKeyDown?.(e) }} />
   )
 }
 

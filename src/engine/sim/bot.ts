@@ -8,12 +8,12 @@ import { callbackAvailable, hiddenStory } from '../systems/prep'
  */
 import { Rng, clamp } from '../rng'
 import type { Difficulty, GameState, QuestionCategory, Skill } from '../types'
-import { BACKGROUNDS } from '../content/backgrounds'
+import { BACKGROUND_BY_ID, BACKGROUNDS } from '../content/backgrounds'
 import { EQUIPMENT, STUDIO_LEVELS } from '../content/economy'
 import { SPONSOR_BY_ID } from '../content/economy'
 import { THEMES } from '../content/themes'
 import { applyMut } from '../engine'
-import { newGame, randomPlayerInput } from '../systems/newGame'
+import { legacyTimePlan, newGame, randomPlayerInput } from '../systems/newGame'
 import { suggestedGuests, upcomingBookings } from '../systems/booking'
 import { suggestedQuestions } from '../systems/interview'
 import { legendAccess } from '../systems/endgame'
@@ -56,6 +56,7 @@ export function runCareer(seed: number, strategy: Strategy, difficulty: Difficul
   if (strategy === 'leftLean') { base.player.outlook.economic = -0.6; base.player.outlook.social = -0.6 }
   if (strategy === 'rightLean') { base.player.outlook.economic = 0.6; base.player.outlook.social = 0.6 }
   const state = newGame({ seed, difficulty, player: base.player, podcast: base.podcast })
+  state.timePlan = legacyTimePlan(BACKGROUND_BY_ID[state.player.backgroundId]?.dayJobHours ?? 0)
   const rng = new Rng(seed ^ 0x777)
   let maxDebt = 0
   let bestRank = 9999

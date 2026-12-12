@@ -14,7 +14,8 @@ import { HISTORY_TEMPLATES } from '../content/events'
 import { ECONOMY, STARTER_EQUIPMENT } from '../content/economy'
 import { remember, log, zeroVec } from './util'
 import { recomputeProduction } from './finance'
-import { DIFFICULTY } from '../config'
+import { DIFFICULTY, HOURS_PER_EPISODE } from '../config'
+import { WORK_ACTIVITIES } from './personal'
 
 export { DIFFICULTY }
 
@@ -36,8 +37,29 @@ export function baseSkills(): SkillSet {
   return s
 }
 
-export function defaultTimePlan(dayJobHours: number): TimeAllocation {
+/** The pre-Phase 11 starting plan. Batch-simulation bots still start from it so results stay comparable. */
+export function legacyTimePlan(dayJobHours: number): TimeAllocation {
   return { dayJob: dayJobHours, recording: 6, research: 4, networking: 3, marketing: 3, business: 1, training: 2, family: 6, health: 4, rest: 8 }
+}
+
+/**
+ * A starting week a human can actually sustain: fits the weekly hour budget and leaves energy
+ * rising by about 11 a week before publishing (one episode costs 8). Side work is dropped first,
+ * then family time, and only then are day-job hours cut (never below 10).
+ */
+export function defaultTimePlan(dayJobHours: number, weeklyHours = 70): TimeAllocation {
+  const p: TimeAllocation = { dayJob: dayJobHours, recording: HOURS_PER_EPISODE + 1, research: 3, networking: 2, marketing: 2, business: 1, training: 1, family: 4, health: 3, rest: 8 }
+  const restNeeded = () => {
+    const work = WORK_ACTIVITIES.reduce((s, a) => s + p[a], 0)
+    return Math.max(8, Math.ceil((11 - 12 - p.health * 0.6 + work * 0.55) / 1.2))
+  }
+  const total = () => Object.values(p).reduce((s, v) => s + v, 0)
+  const trims: (keyof TimeAllocation)[] = ['training', 'business', 'marketing', 'networking', 'research', 'family', 'family', 'health']
+  p.rest = restNeeded()
+  for (const k of trims) { if (total() <= weeklyHours) break; while (total() > weeklyHours && p[k] > (k === 'family' ? 2 : k === 'health' ? 2 : 0)) { p[k]--; p.rest = restNeeded() } }
+  while (total() > weeklyHours && p.dayJob > 10) { p.dayJob--; p.rest = restNeeded() }
+  while (total() > weeklyHours && p.rest > 8) p.rest--
+  return p
 }
 
 export function newGame(input: NewGameInput): GameState {
@@ -142,7 +164,7 @@ export function newGame(input: NewGameInput): GameState {
     equipment: [...STARTER_EQUIPMENT],
     studioLevel: 1,
     productionQuality: 0,
-    timePlan: defaultTimePlan(bg.dayJobHours),
+    timePlan: defaultTimePlan(bg.dayJobHours, diff.hours),
     stats: [],
     endgame: { legendGuestId: 'legend', attempts: 0, cooldownUntil: 0, lastResponse: null, bookingId: null, failedInterviews: 0, referralsFromCircle: [], completed: false, arc: emptyArc() },
     status: 'active',

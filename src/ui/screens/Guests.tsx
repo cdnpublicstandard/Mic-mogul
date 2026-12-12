@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { GuestFace } from '../art'
 import { useGame } from '../../store/game'
-import { Button, Card, Delta, Empty, Field, Modal, Pill, cx, fmt, inputCls, money } from '../components/kit'
+import { Button, Card, Delta, Empty, Field, Modal, Pill, cx, fmt, inputCls, money, NumberInput } from '../components/kit'
 import { GUEST_ARCHETYPES } from '../../engine/content/guests'
 import { guestById, themeName } from '../../engine/systems/util'
 import { mutualConnections } from '../../engine/systems/booking'
@@ -168,7 +168,7 @@ function InviteModal({ guest, onClose }: { guest: Guest; onClose: () => void }) 
             <div className="mb-1 text-xs text-muted">Proposed topics (up to 3)</div>
             <div className="flex flex-wrap gap-1">{pool.map((t) => { const on = themes.includes(t); return <button key={t} aria-pressed={on} onClick={() => setThemes(on ? themes.filter((x) => x !== t) : [...themes, t].slice(-3))} className={cx('rounded-full border px-2 py-0.5 text-xs', on ? 'border-accent bg-accent text-on-accent' : 'border-line text-muted')}>{themeName(t)}</button> })}</div>
           </div>
-          <Field label="Appearance fee / honorarium ($)" hint={guest.appearanceCost ? `Their usual fee is ${money(guest.appearanceCost)}.` : 'Most guests appear for free.'}><input className={inputCls} type="number" min={0} max={1_000_000} value={fee} onChange={(e) => setFee(Math.max(0, Math.min(1_000_000, Number(e.target.value) || 0)))} /></Field>
+          <Field label="Appearance fee / honorarium ($)" hint={guest.appearanceCost ? `Their usual fee is ${money(guest.appearanceCost)}.` : 'Most guests appear for free.'}><NumberInput min={0} max={1_000_000} value={fee} onValue={setFee} /></Field>
           <Field label="Preferred recording week"><select className={inputCls} value={weeksOut} onChange={(e) => setWeeksOut(Number(e.target.value))}>{[1, 2, 3, 4, 6, 8].map((w) => <option key={w} value={w}>In {w} week{w > 1 ? 's' : ''}</option>)}</select></Field>
           {fee > g.finance.cash && <p className="text-sm text-bad">You can’t currently afford that fee.</p>}
           <p className="text-xs text-muted">Repeatedly inviting the same person, or blasting invitations to everyone, hurts your chances.</p>

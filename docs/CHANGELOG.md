@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.1 — 2026-12-12 (bug sweep)
+- Number boxes (age, loan amount, guest fee) can be cleared and retyped; they only clamp when you leave the field.
+- New careers start with a weekly plan that fits the hour budget and keeps energy rising (the old default drained energy to zero within about five weeks for anyone with a day job, and was over the hour budget on most difficulties). The planner now shows energy per week. Bots keep the old starting plan so batch results are unchanged.
+- Phones: cash, listeners, energy and episodes now show under the top bar; tapping outside the menu closes it.
+- "Next week" with an unfinished recording takes you to it with an explanation instead of silently doing nothing.
+
 ## 1.1.0 — 2026-12-12 (Phase 11: polish)
 - Fair starting backgrounds: batch runner no longer ties each background to one strategy; seven backgrounds retuned, all 21 now win 44–54% for bots.
 - Playable from a single private link: relative asset paths, in-memory save fallback when browser storage is blocked, copy/paste save codes on the main menu and Saves screen.

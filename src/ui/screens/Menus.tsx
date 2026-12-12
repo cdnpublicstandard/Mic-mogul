@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { storageIsPersistent, useGame } from '../../store/game'
-import { Button, Card, Field, Pill, Slider, cx, inputCls } from '../components/kit'
+import { Button, Card, Field, Pill, Slider, cx, inputCls, NumberInput } from '../components/kit'
 import { BACKGROUNDS, BACKGROUND_BY_ID } from '../../engine/content/backgrounds'
 import { CATEGORIES, PLATFORMS, PODCAST_FORMATS } from '../../engine/content/categories'
 import { THEMES } from '../../engine/content/themes'
@@ -131,7 +131,7 @@ export function NewCareer() {
         <Card>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Name"><input className={inputCls} value={p.name} maxLength={40} onChange={(e) => setP({ name: e.target.value })} /></Field>
-            <Field label="Age"><input className={inputCls} type="number" min={18} max={80} value={p.age} onChange={(e) => setP({ age: Math.max(18, Math.min(80, Number(e.target.value) || 18)) })} /></Field>
+            <Field label="Age"><NumberInput min={18} max={80} value={p.age} onValue={(age) => setP({ age })} /></Field>
             <Field label="Gender"><input className={inputCls} value={p.gender} maxLength={30} onChange={(e) => setP({ gender: e.target.value })} /></Field>
             <Field label="Appearance"><select className={inputCls} value={p.appearance} onChange={(e) => setP({ appearance: e.target.value })}>{['Casual', 'Sharp-dressed', 'Rugged', 'Artsy', 'Sporty', 'Bookish'].map((x) => <option key={x}>{x}</option>)}</select></Field>
             <Field label="Nationality"><input className={inputCls} value={p.nationality} maxLength={40} onChange={(e) => setP({ nationality: e.target.value })} /></Field>

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { StudioScene } from '../art'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useGame } from '../../store/game'
-import { Button, Card, Confirm, Empty, Field, Pill, Stat, cx, fmt, inputCls, money } from '../components/kit'
+import { Button, Card, Confirm, Empty, Field, Pill, Stat, cx, fmt, inputCls, money, NumberInput } from '../components/kit'
 import { companyValuation, creditLimit, equipmentUpkeep, lastLedgerTotals } from '../../engine/systems/finance'
 import { EQUIPMENT, EQUIPMENT_BY_ID, SPONSOR_BY_ID, STUDIO_LEVELS } from '../../engine/content/economy'
 import { weekLabel } from '../../engine/systems/booking'
@@ -49,7 +49,7 @@ export function FinanceScreen() {
       </div>
       <Card title="Loans">
         <div className="flex flex-wrap items-end gap-2">
-          <Field label="Amount ($)"><input className={inputCls} type="number" min={0} step={500} value={amt} onChange={(e) => setAmt(Math.max(0, Number(e.target.value) || 0))} /></Field>
+          <Field label="Amount ($)"><NumberInput min={0} max={100_000_000} step={500} value={amt} onValue={setAmt} /></Field>
           <Button onClick={() => { const r = dispatch({ type: 'borrow', amount: amt }); toast(r.ok ? `Borrowed ${money(amt)}.` : r.message ?? '', r.ok ? 'good' : 'bad') }}>Borrow</Button>
           <Button onClick={() => { const r = dispatch({ type: 'repay', amount: amt }); toast(r.ok ? 'Repaid.' : r.message ?? '', r.ok ? 'good' : 'bad') }} disabled={f.debt <= 0}>Repay</Button>
           <span className="text-xs text-muted">Interest {Math.round(f.loanRate * 100)}% a year. Your credit limit grows with reputation, audience and sponsors.</span>

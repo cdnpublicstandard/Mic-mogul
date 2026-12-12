@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useGame } from '../../store/game'
 import { Button, Card, Field, Pill, Slider, inputCls } from '../components/kit'
-import { ACTIVITY_LABELS, plannedHours, validatePlan, WORK_ACTIVITIES } from '../../engine/systems/personal'
+import { ACTIVITY_LABELS, plannedHours, validatePlan, weeklyEnergyChange, WORK_ACTIVITIES } from '../../engine/systems/personal'
 import { HOURS_PER_EPISODE } from '../../engine/config'
 import { dayJobIncome } from '../../engine/systems/finance'
 import { SKILLS, type Skill, type TimeActivity, type TimeAllocation } from '../../engine/types'
@@ -42,6 +42,7 @@ export function Planner() {
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <Pill tone={work > 55 ? 'bad' : work > 45 ? 'warn' : 'good'}>Work hours: {work}</Pill>
             <Pill>Episodes possible: {Math.floor(plan.recording / HOURS_PER_EPISODE)}</Pill>
+            {(() => { const e = Math.round(weeklyEnergyChange(plan) - 8 * Math.floor(plan.recording / HOURS_PER_EPISODE)); return <Pill tone={e < 0 ? 'bad' : 'good'}>Energy per week: {e >= 0 ? '+' : ''}{e} (after publishing)</Pill> })()}
             {plan.rest < 6 && <Pill tone="bad">Very little rest</Pill>}
             {g.player.hasDayJob && <Pill>Day job pays ~${Math.round((dayJobIncome(g) / Math.max(1, g.timePlan.dayJob)) * plan.dayJob)}/wk</Pill>}
           </div>

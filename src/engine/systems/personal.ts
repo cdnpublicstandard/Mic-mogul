@@ -44,6 +44,12 @@ function gainXp(state: GameState, skill: Skill, xp: number): void {
   }
 }
 
+/** Energy gained (or lost) in a week from the time plan alone, before publishing costs. */
+export function weeklyEnergyChange(t: TimeAllocation): number {
+  const work = WORK_ACTIVITIES.reduce((s, a) => s + t[a], 0)
+  return t.rest * 1.2 + t.health * 0.6 - work * 0.55 + 12
+}
+
 export function weeklyPersonal(state: GameState, episodesThisWeek: number, rng: Rng): void {
   const p = state.player
   const t = state.timePlan
@@ -52,7 +58,7 @@ export function weeklyPersonal(state: GameState, episodesThisWeek: number, rng: 
   const recovery = t.rest * 1.1 + t.health * 1.4 + t.family * 0.6
   // stress & energy
   p.stress = clamp(p.stress + Math.max(0, work - 45) * 0.7 - recovery * 0.35 + (state.crises.some((c) => c.status === 'active') ? 4 : 0) + (state.finance.cash < 0 ? 5 : 0) + 3, 0, 100)
-  p.energy = clamp(p.energy + t.rest * 1.2 + t.health * 0.6 - work * 0.55 + 12, 0, 100)
+  p.energy = clamp(p.energy + weeklyEnergyChange(t), 0, 100)
   p.health = clamp(p.health + t.health * 0.5 - (p.stress > 70 ? 2.5 : 0) - (t.rest < 5 ? 2 : 0) + 0.3, 0, 100)
   p.relationshipStability = clamp(p.relationshipStability + t.family * 0.35 - 2 - (work > 60 ? 2 : 0), 0, 100)
   p.satisfaction = clamp(p.satisfaction + (episodesThisWeek > 0 ? 1 : -1) + (state.audience.weeklyGrowth > 0 ? 1 : -0.5) - p.stress / 50 + p.relationshipStability / 100, 0, 100)

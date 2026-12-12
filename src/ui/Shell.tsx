@@ -58,6 +58,12 @@ export function Shell() {
   const [summary, setSummary] = useState<{ before: GameState; after: GameState } | null>(null)
   const g = game!
   const advance = () => {
+    if (g.activeInterview) {
+      const done = !!g.activeInterview.ended
+      go(done ? 'publish' : 'interview')
+      toast(done ? 'Publish (or discard) your recording before ending the week.' : 'Finish the recording that is still open before ending the week.', 'bad')
+      return
+    }
     const before = g
     const r = dispatch({ type: 'advanceWeek' })
     if (!r.ok || (r.message && !r.message.startsWith('Advanced'))) { toast(r.message ?? 'Could not advance.', 'bad'); return }
@@ -94,10 +100,17 @@ export function Shell() {
         <TopStat label="Energy" value={`${Math.round(g.player.energy)}`} tone={g.player.energy < 25 ? 'bad' : undefined} />
         <TopStat label="Episodes this week" value={`${eps}/${cap}`} />
         <div className="ml-auto flex items-center gap-2">
-          <Button variant="primary" onClick={advance} title="Advance to next week (Alt+N)" disabled={!!g.activeInterview && !g.activeInterview.ended}>Next week ▶</Button>
+          <Button variant="primary" onClick={advance} title="Advance to next week (Alt+N)">Next week ▶</Button>
         </div>
       </header>
+      <div className="grid grid-cols-4 gap-1 border-b border-line bg-panel px-3 py-1 text-center sm:hidden" aria-label="Key numbers">
+        <MiniStat label="Cash" value={money(g.finance.cash)} bad={g.finance.cash < 0} />
+        <MiniStat label="Listeners" value={fmt(g.audience.totalListeners)} />
+        <MiniStat label="Energy" value={`${Math.round(g.player.energy)}`} bad={g.player.energy < 25} />
+        <MiniStat label="Episodes" value={`${eps}/${cap}`} />
+      </div>
       <div className="flex min-h-0 flex-1">
+        {navOpen && <div aria-hidden className="fixed inset-0 z-30 bg-black/50 lg:hidden" onClick={() => setNavOpen(false)} />}
         <nav aria-label="Main" className={cx('w-56 shrink-0 overflow-y-auto border-r border-line bg-panel p-2', navOpen ? 'fixed inset-y-0 left-0 z-40 mt-[52px]' : 'hidden lg:block')}>
           {NAV.map((grp) => (
             <div key={grp.group} className="mb-3">
@@ -120,6 +133,10 @@ export function Shell() {
       <WeekSummary data={summary} onClose={() => setSummary(null)} />
     </div>
   )
+}
+
+function MiniStat({ label, value, bad }: { label: string; value: string; bad?: boolean }) {
+  return <div className="leading-tight"><div className="text-[10px] text-muted">{label}</div><div className={cx('text-xs font-semibold tabular-nums', bad && 'text-bad')}>{value}</div></div>
 }
 
 function TopStat({ label, value, tone }: { label: string; value: string; tone?: 'bad' }) {
