@@ -10,6 +10,7 @@ import { earlySupport, isAvailable, unavailableReason } from './guestLife'
 import { marketFactors, offerStandIns } from './market'
 import { blocBookingFactor } from './blocs'
 import { decisionWeights, weighFactors } from './guestDecision'
+import { availableCash, listing, studioAttributes } from './assets'
 
 /**
  * Guest booking engine. See docs/GUEST_SYSTEM.md.
@@ -132,7 +133,27 @@ export function bookingFactors(state: GameState, g: Guest, input: InvitationInpu
   f.push(...tieBookingFactors(state, g).map((x) => ({ ...x, group: 'relationship' as const })))
   // busy promotional schedule
   if (g.lastAppearanceWeek !== null && state.week - g.lastAppearanceWeek < 3) f.push({ label: 'Just did another show; busy schedule', impact: -6, visible: true, group: 'timing' })
-  return weighFactors(f, decisionWeights(g))
+  f.push(...studioFactors(state, g))
+  const weighed = weighFactors(f, decisionWeights(g))
+  // analytics service: your data team spots what their team won't say
+  return state.perks?.includes('analytics') ? weighed.map((x) => ({ ...x, visible: true })) : weighed
+}
+
+/** 2.0 Phase 7: where you record and the services you pay for. Small, capped effects: money never books a guest on its own. */
+export function studioFactors(state: GameState, g: Guest): BookingFactor[] {
+  const out: BookingFactor[] = []
+  if (g.id === 'legend' || g.isLegendCircle) return out
+  const perks = state.perks ?? []
+  if (g.fame >= 40) {
+    const a = studioAttributes(state)
+    const v = clamp((a.comfort - 30) * 0.12 + (listing(state).appeal - 40) * 0.06, -4, 8)
+    if (Math.abs(v) >= 1) out.push({ label: v > 0 ? 'Impressed by your studio' : 'Your studio feels cramped for a guest like them', impact: Math.round(v), visible: true, group: 'prestige' })
+  }
+  if (perks.includes('agent')) out.push({ label: 'Your booking agency’s contacts', impact: 5, visible: true, group: 'relationship' })
+  if (perks.includes('transport') && g.fame >= 60) out.push({ label: 'Car and travel arranged for them', impact: 4, visible: true, group: 'timing' })
+  if (perks.includes('security') && g.fame >= 75) out.push({ label: 'Professional security on site', impact: 6, visible: true, group: 'safety' })
+  if (perks.includes('vip') && g.fame >= 60) out.push({ label: 'A proper green room and hospitality', impact: 5, visible: true, group: 'prestige' })
+  return out
 }
 
 export function inviteGuest(state: GameState, input: InvitationInput, rng: Rng): BookingResult {
@@ -142,6 +163,7 @@ export function inviteGuest(state: GameState, input: InvitationInput, rng: Rng):
   if (state.bookings.some((b) => b.guestId === g.id && b.status === 'scheduled')) return { outcome: 'declined', score: 0, factors: [], message: 'Already booked.' }
   const away = unavailableReason(state, g)
   if (away) return { outcome: 'declined', score: -100, factors: [], message: away }
+  if (input.fee > 0 && availableCash(state) < input.fee) return { outcome: 'declined', score: 0, factors: [], message: `You can’t promise a $${input.fee.toLocaleString()} fee: only $${Math.max(0, availableCash(state)).toLocaleString()} is not already committed.` }
   const factors = bookingFactors(state, g, input)
   const noise = rng.normal() * 7 + (g.availability - 0.5) * 16
   factors.push({ label: 'Their schedule and mood this week', impact: Math.round(noise), visible: false })
@@ -189,6 +211,7 @@ export function acceptCounter(state: GameState, input: InvitationInput, result: 
   const g = guestById(state, input.guestId)
   if (!g || result.outcome !== 'counter') return 'Nothing to accept.'
   const fee = result.counterFee ?? input.fee
+  if (fee > 0 && availableCash(state) < fee) return 'Not enough uncommitted cash to promise that fee.'
   const themes = result.counterThemes ?? input.themes
   const week = state.week + 2
   state.bookings.push({ id: newId(state, 'b'), guestId: g.id, week, feePaid: fee, agreedThemes: themes, conditions: result.counterThemes ? ['Guest chose topics'] : [], status: 'scheduled', isLegend: false, terms: proposeTerms(state, g, themes, week, input.sweeteners) })

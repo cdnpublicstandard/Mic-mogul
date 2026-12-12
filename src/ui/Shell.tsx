@@ -207,6 +207,8 @@ type WeekData = { before: GameState; weekStart: GameState; after: GameState; not
 const LEDGER_LABEL: Record<string, string> = {
   advertising: '📢 Ads', sponsorships: '🤝 Sponsors', memberships: '💳 Members', merch: '👕 Merch', dayJob: '💼 Day job', tour: '🎟️ Tour',
   living: '🏠 Living', rent: '🏢 Studio rent', equipment: '🎚️ Gear upkeep', marketing: '📣 Marketing', salaries: '👥 Salaries', guestFees: '🎤 Guest fees',
+  sublet: '🔑 Sublet', utilities: '💡 Utilities', mortgage: '🏦 Mortgage', maintenance: '🧰 Property upkeep', services: '⭐ Services', leases: '📄 Gear leases', repairs: '🔧 Repairs',
+  propertyDeposit: '🔐 Deposit', propertyReleased: '🔓 Deposit back', propertyPurchase: '🏠 Down payment', studioFitOut: '🛠️ Fit-out', leaseBreak: '📄 Lease break',
 }
 const ledgerLabel = (k: string) => LEDGER_LABEL[k] ?? k.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase())
 

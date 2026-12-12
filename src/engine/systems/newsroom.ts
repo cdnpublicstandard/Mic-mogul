@@ -286,7 +286,7 @@ function trimStories(state: GameState): void {
 
 export function researchRate(state: GameState, s: Story): number {
   const staff = s.assignedStaffId ? state.business.staff.find((e) => e.id === s.assignedStaffId) : undefined
-  return 6 + state.player.skills.research / 10 + (staff ? staff.skill * (0.6 + staff.morale / 250) / 6 : 0)
+  return 6 + (state.perks?.includes('research') ? 6 : 0) + state.player.skills.research / 10 + (staff ? staff.skill * (0.6 + staff.morale / 250) / 6 : 0)
 }
 
 export function weeklyNewsroom(state: GameState, rng: Rng): void {

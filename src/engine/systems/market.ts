@@ -1,3 +1,4 @@
+import { availableCash } from './assets'
 import { clamp, hashSeed, Rng } from '../rng'
 import type { BookingFactor, Competitor, GameState, Guest, MarketState, Pitch, PitchReason } from '../types'
 import { addRep, addTrait, guestById, isProtected, log, newId, remember, themeName } from './util'
@@ -155,7 +156,7 @@ export function acceptPitch(state: GameState, pitchId: string): string | null {
   if (!p) return 'That pitch has expired.'
   const g = guestById(state, p.guestId)
   if (!g) return 'Guest not found.'
-  if (p.fee > state.finance.cash) return 'You cannot afford their fee.'
+  if (p.fee > availableCash(state)) return state.finance.cash >= p.fee ? 'That money is already promised to other booked guests.' : 'You cannot afford their fee.'
   if (state.bookings.some((b) => b.guestId === g.id && b.status === 'scheduled')) return 'Already booked.'
   const week = Math.max(p.recordWeek, state.week)
   state.bookings.push({ id: newId(state, 'b'), guestId: g.id, week, feePaid: p.fee, agreedThemes: p.themes, conditions: p.reason === 'standIn' ? ['Last-minute stand-in'] : [], status: 'scheduled', isLegend: false, terms: proposeTerms(state, g, p.themes, week) })

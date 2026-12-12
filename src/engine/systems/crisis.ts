@@ -47,6 +47,8 @@ export function weeklyHistory(state: GameState, rng: Rng): void {
 }
 
 export function openCrisis(state: GameState, title: string, description: string, severity: number, truth: HistoryTruth, historyId: string | null): Crisis {
+  // a PR firm on retainer softens the first blow
+  if (state.perks?.includes('pr')) severity = Math.round(severity * 0.75)
   const c: Crisis = { id: newId(state, 'x'), title, description, week: state.week, severity, truth, truthKnown: false, investigated: false, sourceHistoryId: historyId, status: 'active', responses: [], weeksActive: 0, kind: historyId ? 'history' : 'world', coverage: [] }
   state.crises.push(c)
   // immediate shock scaled by severity and audience size

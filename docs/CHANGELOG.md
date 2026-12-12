@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.0-alpha.8 — 2026-12-12 (2.0 Phase 7: money, gear, property and perks)
+- **Start with what your situation allows.** Starting cash now depends on difficulty ($15,000 Beginner down to $500 Legendary) and your background.
+- **Gear wears out.** Buy new, buy used for 60%, or lease by the week. Everything wears; service it before it breaks. Only your best item of each kind counts fully, so stacking gear doesn't help. Each item says what it improves, and your studio shows ten attribute bars.
+- **Property market.** Ten studios from your bedroom to a broadcast campus. Rent, lease or buy with a mortgage; sublet spare rooms; get your deposit back when you leave. Confirmations show the up-front cost, weekly cost and what you get back.
+- **Services and perks.** Twelve weekly services from insurance to a VIP green room, each with one measurable effect. They help a little with famous guests and never with the Legend.
+- **Money you've promised is held back.** Booked guest fees are reserved, so you can't spend the same money twice. New "Available cash and commitments" card on Finance.
+- Save version 15 (older saves get gear condition, a studio matching their level, and no perks).
+
 ## 2.0.0-alpha.7 — 2026-12-12 (2.0 Phase 6: how guests decide, research database)
 - **Guests weigh offers their own way.** Every reason a guest gives is about money, your audience, your reputation, relationships, the topics, values, risk or timing, and each fictional guest weighs these differently depending on their goal, negotiation style, ego and appetite for controversy. Their profile shows what they care about most and least once you know them.
 - **Money is not everything.** Paying above a guest's asking fee helps only a little, so a lavish offer from a small show still gets a no. The Legend cannot be paid at all.

@@ -13,7 +13,7 @@ import { compliantOptions, mustHold } from '../systems/contracts'
 import { Rng, clamp } from '../rng'
 import type { Difficulty, GameState, QuestionCategory, Skill } from '../types'
 import { BACKGROUND_BY_ID, BACKGROUNDS } from '../content/backgrounds'
-import { EQUIPMENT, STUDIO_LEVELS } from '../content/economy'
+import { EQUIPMENT } from '../content/economy'
 import { SPONSOR_BY_ID } from '../content/economy'
 import { THEMES } from '../content/themes'
 import { newsTarget, readyStory } from '../systems/newsroom'
@@ -22,7 +22,11 @@ import { legacyTimePlan, newGame, randomPlayerInput } from '../systems/newGame'
 import { suggestedGuests, upcomingBookings } from '../systems/booking'
 import { suggestedQuestions } from '../systems/interview'
 import { legendAccess } from '../systems/endgame'
-import { lastLedgerTotals } from '../systems/finance'
+import { lastLedgerTotals, upgradeStudioCost } from '../systems/finance'
+import { nextStudioListing, repairCost } from '../systems/assets'
+import { PERK_BY_ID } from '../content/perks'
+
+const BOT_PERKS: Partial<Record<string, string[]>> = { networker: ['agent', 'transport'], credible: ['research', 'legal'], sensational: ['social', 'pr'], grinder: ['catering'], balanced: ['analytics'] }
 import { recordingCapacity, episodesThisWeek } from '../systems/episodes'
 import { politicalDistance, playerRank } from '../systems/util'
 import type { CrisisResponseId } from '../systems/crisis'
@@ -219,8 +223,18 @@ export function botWeek(state: GameState, strategy: Strategy, rng: Rng): void {
     const next = EQUIPMENT.filter((e) => e.kind === k && e.quality > best && e.minStudio <= state.studioLevel).sort((a, b) => a.cost - b.cost)[0]
     if (next && next.cost < state.finance.cash * 0.2 && state.finance.debt === 0) applyMut(state, { type: 'buyEquipment', id: next.id })
   }
-  const ns = STUDIO_LEVELS[state.studioLevel]
-  if (ns && state.finance.cash > ns.upgradeCost * 3 && state.audience.totalListeners >= ns.minListeners && r.profit > ns.rent * 8) applyMut(state, { type: 'upgradeStudio' })
+  const ns = nextStudioListing(state)
+  if (ns && state.finance.cash > upgradeStudioCost(state) * 3 && state.audience.totalListeners >= ns.minListeners && r.profit > ns.rent * 8) applyMut(state, { type: 'upgradeStudio' })
+  for (const id of state.equipment) if ((state.gear[id]?.condition ?? 100) < 50 && repairCost(state, id) < state.finance.cash * 0.1) applyMut(state, { type: 'repairGear', id })
+  // services: each strategy signs up for what suits it once the profit can carry the fee, and drops them when money is tight
+  const wanted = ['insurance', ...(BOT_PERKS[strategy] ?? [])]
+  for (const id of wanted) {
+    const p = PERK_BY_ID[id]
+    if (!p) continue
+    const on = state.perks.includes(id)
+    if (!on && r.profit > p.weekly * 4 * 4 && state.finance.cash > p.weekly * 20) applyMut(state, { type: 'togglePerk', id })
+    else if (on && r.profit < 0 && state.finance.cash < p.weekly * 8) applyMut(state, { type: 'togglePerk', id })
+  }
   if (state.finance.debt > 0 && state.finance.cash > 5_000) applyMut(state, { type: 'repay', amount: state.finance.cash - 3_000 })
   state.finance.marketingBudget = clamp(Math.round(Math.max(0, r.profit) / 4 * (strategy === 'grinder' ? 0.3 : 0.15)), 0, 50_000)
 

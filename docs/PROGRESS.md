@@ -1,5 +1,15 @@
 # Progress
 
+## 2.0 Phase 7 checks (actually executed on 2026-12-12)
+| Check | Command | Result |
+|---|---|---|
+| Type check / lint / build | `npm run typecheck`, `npm run lint`, `npm run build` | clean; lint 0 errors |
+| Unit tests | `npm test` | **194 / 194 passed** (18 new in `phase7.test.ts`: capital table and background scaling; ten mics don't stack; used/lease prices, condition and resale; wear lowers production and servicing restores it; insurance $50 excess; property levels and art; rent/lease/buy costs, deposits back, lease break penalty; mortgage paid down; renting cheaper to start; audience and cash gates; sublet income; booked fees held back from purchases and new fee offers; perk gates and weekly costs; studio and perks help famous guests by at most a little; analytics reveals hidden factors; money, property and perks don't change Legend access; v14→v15 migration; determinism) |
+| Browser tests | `npm run test:e2e` | **28 / 28 passed** (new: lease gear, sign up for insurance, see both in commitments, axe clean; visual test updated for the new Buy button) |
+| UI (scripted) | `.scratch/p7ui.mjs`, desktop 1280 and phone 412 | 10 attribute bars, 10 listings with art, 12 perks; renting the storefront shows a confirmation with up-front, weekly and level change, then moves you; used and leased gear show condition; finance lists the held guest fee and four weeks of costs; axe 0 violations; no console errors or failed requests |
+| Standard sim | `npm run simulate -- 80 1040 reports/sim.json` | first run **58.8%**; after raising the Legend bar on Beginner (−6→−3) and Normal (1→2): **57.5% wins**, bankruptcy **1.3%** (first bankruptcies since 1.x); balanced 66.7, grinder 41.7, sensational 33.3, credible 72.7, networker 100, left 45.5, right 45.5; beginner 95.2, normal 58.8, professional 35.7, expert 50, legendary 28.6 |
+| Political symmetry | `npm run lean-check -- 40 0` | left 14 vs right 10 wins; discordant pairs 8 vs 4 (two-sided sign test p≈0.39, within noise; Phase 6 was 15 vs 14). Nothing added in Phase 7 reads politics. Watch in the Phase 13 large batch. |
+
 ## 2.0 Phase 6 checks (actually executed on 2026-12-12)
 | Check | Command | Result |
 |---|---|---|

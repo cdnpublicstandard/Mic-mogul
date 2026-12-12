@@ -83,6 +83,7 @@ export function publishDraft(state: GameState, opts: PublishOptions, rng: Rng): 
   // a news story you are covering: speed matters, accuracy matters more
   const coverage = boostForStory(state, s.themes, m)
   if (state.market?.feudBoostWeek === state.week) { m.viral = clamp(m.viral + 8, 0, 100); m.controversy = clamp(m.controversy + 5, 0, 100); delete state.market.feudBoostWeek }
+  if (state.perks?.includes('social')) m.viral = clamp(Math.round(m.viral * 1.1), 0, 100)
   const clips = clamp(Math.round(opts.clips), 0, 6)
   const editor = staffSkill(state, 'editor')
   if (clips > 0 && !editor) state.player.energy = clamp(state.player.energy - clips * 1.5, 0, 100)

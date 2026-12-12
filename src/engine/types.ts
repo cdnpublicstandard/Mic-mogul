@@ -3,7 +3,7 @@
  * so the whole GameState is JSON-serializable for saves.
  */
 
-export const SAVE_VERSION = 14
+export const SAVE_VERSION = 15
 
 export type Difficulty = 'beginner' | 'normal' | 'professional' | 'expert' | 'legendary'
 export type GameMode = 'career' | 'alternate' | 'sandbox'
@@ -310,6 +310,27 @@ export interface Booking {
 
 /** 2.0 Phase 6: what a booking factor is about, so each guest can weigh it differently. */
 export type DecisionGroup = 'money' | 'reach' | 'prestige' | 'relationship' | 'topic' | 'values' | 'safety' | 'timing'
+
+export interface GearMeta {
+  bought: number // week
+  condition: number // 0..100; wears down, repairs restore it
+  used?: boolean
+  /** Weekly lease payment; leased items are returned, not sold. */
+  lease?: number
+}
+
+export interface PropertyState {
+  id: string // content/property.ts listing id
+  tenure: 'home' | 'rent' | 'lease' | 'own'
+  since: number
+  leaseEnd?: number
+  deposit: number
+  mortgage?: { balance: number; weekly: number }
+  value?: number
+  sublet?: boolean
+  /** Listings you have already fitted out (moving back costs no new fit-out). */
+  fitted: string[]
+}
 
 export interface BookingFactor {
   label: string
@@ -914,6 +935,12 @@ export interface GameState {
   campaigns: Campaign[]
   /** 2.0 Phase 5 */
   newsroom: NewsroomState
+  /** 2.0 Phase 7: condition and terms of each owned or leased item, by equipment id. */
+  gear: Record<string, GearMeta>
+  /** 2.0 Phase 7: where you record and on what terms. */
+  property: PropertyState
+  /** 2.0 Phase 7: active perks and services (ids from content/perks.ts). */
+  perks: string[]
   researchBank: Record<string, number> // guestId -> research points
   usedEventIds: Record<string, number> // template id -> last week used (anti-repeat)
 }

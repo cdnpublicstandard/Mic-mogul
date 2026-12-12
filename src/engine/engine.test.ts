@@ -145,7 +145,7 @@ describe('guest booking', () => {
   it('very famous guests decline a brand-new show, with explanations', () => {
     const g = fresh()
     const star = g.guests.filter((x) => x.id !== 'legend').sort((a, b) => b.fame - a.fame)[0]
-    const res = inviteGuest(g, { guestId: star.id, themes: star.interests.slice(0, 1), fee: star.appearanceCost }, new Rng(1))
+    const res = inviteGuest(g, { guestId: star.id, themes: star.interests.slice(0, 1), fee: Math.min(star.appearanceCost, g.finance.cash) }, new Rng(1))
     expect(res.outcome === 'declined' || res.outcome === 'needsInfo').toBe(true)
     expect(res.factors.some((f) => f.label.includes('audience'))).toBe(true)
   })

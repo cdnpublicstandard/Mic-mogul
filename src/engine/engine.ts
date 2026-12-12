@@ -24,7 +24,8 @@ import { weeklyBlocs } from './systems/blocs'
 import { startCampaign, stopCampaign, weeklyInfluence } from './systems/influence'
 import { EMERGENCY_COST, EMERGENCY_ENERGY, assignResearcher, canEmergency, commissionResearch, followStory, importStories, issueCorrection, loadSnapshot, setFocus, storyById, weeklyNewsroom } from './systems/newsroom'
 import { acceptPitch, declinePitch, respondToFeud, weeklyMarket, type FeudResponse } from './systems/market'
-import { acceptSponsor, borrow, buyEquipment, declineSponsor, dropSponsor, findDayJob, generateSponsorOffers, quitDayJob, repay, sellEquipment, upgradeStudio, weeklyFinance } from './systems/finance'
+import { acceptSponsor, borrow, buyEquipment, declineSponsor, dropSponsor, findDayJob, generateSponsorOffers, quitDayJob, repairGear, repay, sellEquipment, upgradeStudio, weeklyFinance } from './systems/finance'
+import { moveProperty, toggleSublet, togglePerk } from './systems/assets'
 import { startInterview, startSolo, takeTurn, type InterviewAction } from './systems/interview'
 import { setPlan, setTrainingFocus, weeklyPersonal } from './systems/personal'
 import { resolveDecision, resolveTip, weeklyDecisions, weeklyWorld } from './systems/world'
@@ -80,9 +81,13 @@ export type Action =
   | { type: 'loadSnapshot'; snapshot: unknown }
   | { type: 'setWorldMode'; mode: WorldMode }
   | { type: 'resumeHeld'; bookingId: string }
-  | { type: 'buyEquipment'; id: string }
+  | { type: 'buyEquipment'; id: string; mode?: 'new' | 'used' | 'lease' }
   | { type: 'sellEquipment'; id: string }
+  | { type: 'repairGear'; id: string }
   | { type: 'upgradeStudio' }
+  | { type: 'moveProperty'; id: string; tenure: 'home' | 'rent' | 'lease' | 'own' }
+  | { type: 'toggleSublet' }
+  | { type: 'togglePerk'; id: string }
   | { type: 'borrow'; amount: number }
   | { type: 'repay'; amount: number }
   | { type: 'acceptSponsor'; sponsorId: string }
@@ -242,7 +247,11 @@ export function applyMut(state: GameState, action: Action): { message: string | 
       break
     }
     case 'resumeHeld': err(resumeHeld(state, action.bookingId)); break
-    case 'buyEquipment': err(buyEquipment(state, action.id)); break
+    case 'buyEquipment': err(buyEquipment(state, action.id, action.mode ?? 'new')); break
+    case 'repairGear': err(repairGear(state, action.id)); break
+    case 'moveProperty': err(moveProperty(state, action.id, action.tenure)); break
+    case 'toggleSublet': err(toggleSublet(state)); break
+    case 'togglePerk': err(togglePerk(state, action.id)); break
     case 'sellEquipment': err(sellEquipment(state, action.id)); break
     case 'upgradeStudio': err(upgradeStudio(state)); break
     case 'borrow': err(borrow(state, action.amount)); if (ok) state.flags.hadDebt = true; break

@@ -16,6 +16,7 @@ import { SEGMENT_TEMPLATES, vec } from '../content/segments'
 import { THEMES } from '../content/themes'
 import { HISTORY_TEMPLATES } from '../content/events'
 import { ECONOMY, STARTER_EQUIPMENT } from '../content/economy'
+import { STARTING_CAPITAL } from '../content/perks'
 import { remember, log, zeroVec } from './util'
 import { recomputeProduction } from './finance'
 import { DIFFICULTY, HOURS_PER_EPISODE } from '../config'
@@ -115,7 +116,7 @@ export function newGame(input: NewGameInput): GameState {
     weeklyHours: diff.hours,
     startingCashMultiplier: diff.cash,
   }
-  const cash = input.sandbox?.startingCash ?? Math.round(bg.startingCash * diff.cash)
+  const cash = input.sandbox?.startingCash ?? startingCapital(input.difficulty, bg.startingCash)
 
   const themes: GameState['themes'] = {}
   for (const t of THEMES) themes[t.id] = { popularity: clamp(t.basePopularity + rng.normal() * 8, 5, 95), saturation: rng.range(10, 40) }
@@ -172,6 +173,9 @@ export function newGame(input: NewGameInput): GameState {
     sponsors: [],
     sponsorOffers: [],
     equipment: [...STARTER_EQUIPMENT],
+    gear: Object.fromEntries(STARTER_EQUIPMENT.map((id) => [id, { bought: 0, condition: 80, used: true }])),
+    property: { id: 'bedroom', tenure: 'home', since: 0, deposit: 0, fitted: ['bedroom'] },
+    perks: [],
     studioLevel: 1,
     productionQuality: 0,
     timePlan: defaultTimePlan(bg.dayJobHours, diff.hours),
@@ -266,4 +270,14 @@ export function randomPlayerInput(seed: number): Pick<NewGameInput, 'player' | '
       platforms: ['podapps', 'video'], editorialPhilosophy: 'neutral', interviewStyle: 'balanced', contentRestrictions: 'standard',
     },
   }
+}
+
+/**
+ * 2.0 Phase 7: starting capital. Each difficulty has a base (Beginner $15k … Legendary $500);
+ * a background's savings scale it up or down (square root, so wealth helps but never decides).
+ */
+export function startingCapital(difficulty: string, backgroundCash: number): number {
+  const base = STARTING_CAPITAL[difficulty] ?? 5_000
+  const f = Math.min(6, Math.max(0.4, Math.sqrt(backgroundCash / 5_000)))
+  return Math.round((base * f) / 50) * 50
 }

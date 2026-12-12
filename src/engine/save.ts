@@ -1,3 +1,5 @@
+import { DEFAULT_LISTING } from './content/property'
+import type { GearMeta, PropertyState } from './types'
 import { emptyArc } from './systems/legacy'
 import { initWorld } from './systems/livingWorld'
 import { addPersonas } from './content/personas'
@@ -53,6 +55,14 @@ export const MIGRATIONS: Record<number, Migration> = {
   // 12 -> 13: audience blocs and influence campaigns (standing starts neutral)
   12: (s) => ({ ...s, blocs: emptyBlocs(), influenceBank: 0, campaigns: [] }),
   13: (s) => ({ ...s, newsroom: emptyNewsroom(), config: { ...(s.config as object), worldMode: 'simulated' } }),
+  14: (s) => {
+    const level = (s.studioLevel as number) ?? 1
+    const id = DEFAULT_LISTING[level] ?? 'bedroom'
+    const gear: Record<string, GearMeta> = {}
+    for (const e of (s.equipment as string[]) ?? []) gear[e] = { bought: 0, condition: 85 }
+    const property: PropertyState = { id, tenure: level <= 2 ? 'home' : 'rent', since: (s.week as number) ?? 0, deposit: 0, fitted: [id] }
+    return { ...s, gear, property, perks: [] }
+  },
 }
 
 export function migrate(raw: Record<string, unknown>): GameState {

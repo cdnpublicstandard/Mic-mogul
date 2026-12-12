@@ -8,6 +8,7 @@ import { ECONOMY, EQUIPMENT_BY_ID, SPONSOR_BY_ID, SPONSORS, STUDIO_LEVELS } from
 import { BACKGROUND_BY_ID } from '../content/backgrounds'
 import { DIFFICULTY } from '../config'
 import { addRep, addTrait, cancellationRisk, log, overallReputation } from './util'
+import { availableCash, conditionFactor, leasePayment, moveCost, moveProperty, nextStudioListing, resaleValue, repairCost, setRecomputeHook, USED_CONDITION, USED_PRICE, weeklyAssets } from './assets'
 
 /** Production quality: best item per equipment kind, capped by studio level, plus skill. */
 export function recomputeProduction(state: GameState): void {
@@ -15,7 +16,9 @@ export function recomputeProduction(state: GameState): void {
   for (const id of state.equipment) {
     const e = EQUIPMENT_BY_ID[id]
     if (!e) continue
-    best[e.kind] = Math.max(best[e.kind] ?? 0, e.quality)
+    // worn gear performs a little worse (normalised so that well-kept gear, ~85%, counts in full)
+    const q = e.quality * Math.min(1, conditionFactor(state.gear?.[id]?.condition ?? 85) / conditionFactor(85))
+    best[e.kind] = Math.max(best[e.kind] ?? 0, q)
   }
   const gear = Object.values(best).reduce((s, v) => s + v, 0) // max ~ 200
   const skill = state.player.skills.technicalProduction
@@ -27,43 +30,72 @@ export function equipmentUpkeep(state: GameState): number {
   return state.equipment.reduce((s, id) => s + (EQUIPMENT_BY_ID[id]?.upkeep ?? 0), 0)
 }
 
-export function buyEquipment(state: GameState, id: string): string | null {
+export type BuyMode = 'new' | 'used' | 'lease'
+
+/** Up-front price for an item bought on given terms (a lease needs four weeks up front). */
+export function equipmentPrice(id: string, mode: BuyMode = 'new'): number {
+  const e = EQUIPMENT_BY_ID[id]
+  if (!e) return 0
+  if (mode === 'used') return Math.round(e.cost * USED_PRICE)
+  if (mode === 'lease') return leasePayment(e) * 4
+  return e.cost
+}
+
+export function buyEquipment(state: GameState, id: string, mode: BuyMode = 'new'): string | null {
   const e = EQUIPMENT_BY_ID[id]
   if (!e) return 'Unknown item.'
   if (state.equipment.includes(id)) return 'You already own this.'
   if (e.minStudio > state.studioLevel) return `Requires a ${STUDIO_LEVELS[e.minStudio - 1].name}.`
-  if (state.finance.cash < e.cost) return 'Not enough cash.'
-  cashFlow(state, 'equipmentPurchases', -e.cost)
-  state.finance.totalSpent += e.cost
+  if (mode !== 'new' && e.cost < 100) return 'Not offered used or on lease.'
+  const price = equipmentPrice(id, mode)
+  if (availableCash(state) < price) return state.finance.cash < price ? 'Not enough cash.' : 'Not enough available cash: some of it is already promised to booked guests.'
+  cashFlow(state, mode === 'lease' ? 'leases' : 'equipmentPurchases', -price)
   state.equipment.push(id)
+  state.gear[id] = { bought: state.week, condition: mode === 'used' ? USED_CONDITION : 100, ...(mode === 'used' ? { used: true } : {}), ...(mode === 'lease' ? { lease: leasePayment(e) } : {}) }
   recomputeProduction(state)
-  log(state, 'money', `Bought ${e.name} for $${e.cost.toLocaleString()}. Production quality now ${state.productionQuality}.`)
+  const how = mode === 'lease' ? `Leased ${e.name} for $${leasePayment(e).toLocaleString()}/week` : `Bought ${mode === 'used' ? 'a used ' : ''}${e.name} for $${price.toLocaleString()}`
+  log(state, 'money', `${how}. Production quality now ${state.productionQuality}.`)
   return null
 }
 
 export function sellEquipment(state: GameState, id: string): string | null {
   const e = EQUIPMENT_BY_ID[id]
   if (!e || !state.equipment.includes(id)) return 'You do not own this.'
-  const value = Math.round(e.cost * 0.4)
+  const leased = !!state.gear[id]?.lease
+  const value = resaleValue(state, id)
   state.equipment = state.equipment.filter((x) => x !== id)
-  cashFlow(state, 'equipmentSales', value)
+  delete state.gear[id]
+  if (value) cashFlow(state, 'equipmentSales', value)
   recomputeProduction(state)
-  log(state, 'money', `Sold ${e.name} for $${value.toLocaleString()}.`)
+  log(state, 'money', leased ? `Returned the leased ${e.name}.` : `Sold ${e.name} for $${value.toLocaleString()}.`)
   return null
 }
 
-export function upgradeStudio(state: GameState): string | null {
-  const next = STUDIO_LEVELS[state.studioLevel]
-  if (!next) return 'Already at the top studio level.'
-  if (state.audience.totalListeners < next.minListeners) return `Needs ${next.minListeners.toLocaleString()} listeners to justify.`
-  if (state.finance.cash < next.upgradeCost) return 'Not enough cash.'
-  cashFlow(state, 'studioUpgrade', -next.upgradeCost)
-  state.finance.totalSpent += next.upgradeCost
-  state.studioLevel = next.level
+export function repairGear(state: GameState, id: string): string | null {
+  const e = EQUIPMENT_BY_ID[id]
+  const m = state.gear[id]
+  if (!e || !m || !state.equipment.includes(id)) return 'You do not own this.'
+  const cost = m.lease || state.perks.includes('insurance') ? Math.min(50, repairCost(state, id)) : repairCost(state, id)
+  if (!cost) return 'It is already in good condition.'
+  if (availableCash(state) < cost) return 'Not enough available cash.'
+  cashFlow(state, 'repairs', -cost)
+  m.condition = 100
   recomputeProduction(state)
-  addRep(state, 'podcastIndustry', 2)
-  log(state, 'milestone', `Moved into a ${next.name}.`)
+  log(state, 'money', `Serviced the ${e.name} for $${cost.toLocaleString()}.`)
   return null
+}
+
+/** Older one-step upgrade (bots, autopilot, Quick mode): move to the next standard listing, renting it. */
+export function upgradeStudio(state: GameState): string | null {
+  const next = nextStudioListing(state)
+  if (!next) return 'Already at the top studio level.'
+  return moveProperty(state, next.id, next.rent === 0 ? 'home' : 'rent')
+}
+
+/** Up-front cash the one-step upgrade needs now. */
+export function upgradeStudioCost(state: GameState): number {
+  const next = nextStudioListing(state)
+  return next ? moveCost(state, next, next.rent === 0 ? 'home' : 'rent') : 0
 }
 
 export function creditLimit(state: GameState): number {
@@ -206,25 +238,15 @@ export function weeklyFinance(state: GameState, episodesThisWeek: number, guestF
   if (dj) income.dayJob = dj
 
   expenses.living = f.livingCost
-  const studio = STUDIO_LEVELS[state.studioLevel - 1]
-  if (studio.rent) expenses.rent = Math.round(studio.rent * diff.costs)
+  weeklyAssets(state, rng, income, expenses)
   const upkeep = equipmentUpkeep(state)
   if (upkeep) expenses.equipment = Math.round(upkeep * diff.costs)
   if (guestFees) expenses.guestFees = guestFees
   if (f.marketingBudget) expenses.marketing = f.marketingBudget
   if (f.debt > 0) expenses.interest = Math.round((f.debt * f.loanRate) / 52)
   const businessSavings = clamp(state.timePlan.business * 0.01 + state.player.skills.financialManagement / 1000, 0, 0.12)
-  for (const k of Object.keys(expenses)) if (k !== 'interest' && k !== 'guestFees') expenses[k] = Math.round(expenses[k] * (1 - businessSavings))
+  for (const k of Object.keys(expenses)) if (k !== 'interest' && k !== 'guestFees' && k !== 'mortgage') expenses[k] = Math.round(expenses[k] * (1 - businessSavings))
   businessLedger(state, income, expenses)
-  // equipment failure (reliability)
-  for (const id of state.equipment) {
-    const e = EQUIPMENT_BY_ID[id]
-    if (e && e.cost > 0 && rng.chance((1 - e.reliability) * 0.02)) {
-      const repair = Math.round(e.cost * 0.25)
-      expenses.repairs = (expenses.repairs ?? 0) + repair
-      log(state, 'bad', `Your ${e.name} broke. Repairs cost $${repair.toLocaleString()}.`)
-    }
-  }
   const totalIn = Object.values(income).reduce((s, v) => s + v, 0)
   const totalOut = Object.values(expenses).reduce((s, v) => s + v, 0)
   f.cash += totalIn - totalOut
@@ -261,8 +283,12 @@ export function weeklyFinance(state: GameState, episodesThisWeek: number, guestF
   }
   if (f.cash < 0) f.weeksInsolvent++
   else f.weeksInsolvent = Math.max(0, f.weeksInsolvent - 1)
-  f.personalWealth = Math.round(f.cash - f.debt + state.equipment.reduce((s, id) => s + (EQUIPMENT_BY_ID[id]?.cost ?? 0) * 0.4, 0))
+  const ps = state.property
+  const equity = ps.tenure === 'own' ? (ps.value ?? 0) - (ps.mortgage?.balance ?? 0) : ps.deposit
+  f.personalWealth = Math.round(f.cash - f.debt + equity + state.equipment.reduce((s, id) => s + resaleValue(state, id), 0))
 }
+
+setRecomputeHook(recomputeProduction)
 
 export function lastLedgerTotals(state: GameState, weeks = 4): { revenue: number; expenses: number; profit: number } {
   const rows = state.finance.weeklyLedger.slice(-weeks)

@@ -12,10 +12,11 @@ import type { CrisisResponseId } from './crisis'
 import { applyMut } from '../engine'
 import { Rng, clamp, hashSeed } from '../rng'
 import { BACKGROUND_BY_ID } from '../content/backgrounds'
-import { EQUIPMENT, SPONSOR_BY_ID, STUDIO_LEVELS } from '../content/economy'
+import { EQUIPMENT, SPONSOR_BY_ID } from '../content/economy'
 import { defaultTimePlan } from './newGame'
 import { validatePlan } from './personal'
-import { lastLedgerTotals } from './finance'
+import { lastLedgerTotals, upgradeStudioCost } from './finance'
+import { nextStudioListing, repairCost } from './assets'
 import { bookingFactors, suggestedGuests } from './booking'
 import { settlementCost } from './press'
 import { recordingCapacity } from './episodes'
@@ -133,8 +134,9 @@ export function runAutopilot(state: GameState): string[] {
     const next = EQUIPMENT.filter((e) => e.kind === k && e.quality > best && e.minStudio <= state.studioLevel).sort((a, c) => a.cost - c.cost)[0]
     if (next && next.cost < state.finance.cash * 0.2 && state.finance.debt === 0) did(applyMut(state, { type: 'buyEquipment', id: next.id }), `Bought ${next.name}`)
   }
-  const ns = STUDIO_LEVELS[state.studioLevel]
-  if (ns && state.finance.cash > ns.upgradeCost * 3 && state.audience.totalListeners >= ns.minListeners && r4.profit > ns.rent * 8) did(applyMut(state, { type: 'upgradeStudio' }), 'Moved into a bigger studio')
+  const ns = nextStudioListing(state)
+  if (ns && state.finance.cash > upgradeStudioCost(state) * 3 && state.audience.totalListeners >= ns.minListeners && r4.profit > ns.rent * 8) did(applyMut(state, { type: 'upgradeStudio' }), 'Moved into a bigger studio')
+  for (const id of state.equipment) if ((state.gear[id]?.condition ?? 100) < 50 && repairCost(state, id) < state.finance.cash * 0.1) did(applyMut(state, { type: 'repairGear', id }), 'Serviced worn gear')
   if (state.finance.debt > 0 && state.finance.cash > 5_000) did(applyMut(state, { type: 'repay', amount: state.finance.cash - 3_000 }), 'Paid down debt')
   state.finance.marketingBudget = clamp(Math.round((Math.max(0, r4.profit) / 4) * 0.15), 0, 50_000)
   return notes

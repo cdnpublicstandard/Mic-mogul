@@ -81,7 +81,7 @@ function soundFor(a: Action, before: GameState, after: GameState): Sfx | null {
       return t.revelation ? 'reveal' : t.clip ? 'clip' : null
     }
     case 'publish': return after.episodes.length > before.episodes.length ? 'publish' : null
-    case 'buyEquipment': case 'upgradeStudio': case 'acceptSponsor': return 'cash'
+    case 'buyEquipment': case 'upgradeStudio': case 'moveProperty': case 'acceptSponsor': return 'cash'
     case 'advanceWeek': return after.audience.totalListeners >= before.audience.totalListeners ? 'weekUp' : 'weekDown'
     default: return null
   }
