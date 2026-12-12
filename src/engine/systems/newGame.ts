@@ -1,3 +1,4 @@
+import { emptyArc } from './legacy'
 import { type ContentPack, addPackGuests } from '../content/packs'
 import { emptyBusiness } from './business'
 import { generateTies } from './social'
@@ -118,6 +119,7 @@ export function newGame(input: NewGameInput): GameState {
     lawsuits: [],
     business: emptyBusiness(),
     contentPacks: [],
+    postVictory: null,
     endorsements: [],
     bookings: [],
     episodes: [],
@@ -142,7 +144,7 @@ export function newGame(input: NewGameInput): GameState {
     productionQuality: 0,
     timePlan: defaultTimePlan(bg.dayJobHours),
     stats: [],
-    endgame: { legendGuestId: 'legend', attempts: 0, cooldownUntil: 0, lastResponse: null, bookingId: null, failedInterviews: 0, referralsFromCircle: [], completed: false },
+    endgame: { legendGuestId: 'legend', attempts: 0, cooldownUntil: 0, lastResponse: null, bookingId: null, failedInterviews: 0, referralsFromCircle: [], completed: false, arc: emptyArc() },
     status: 'active',
     outcome: null,
     flags: { trainingFocus: 'interviewing', adRateMult: 1, adRateUntil: 0, platformBoost: '', platformBoostUntil: 0, forcedRestWeeks: 0 },

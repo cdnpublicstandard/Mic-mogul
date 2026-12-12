@@ -3,7 +3,7 @@
  * so the whole GameState is JSON-serializable for saves.
  */
 
-export const SAVE_VERSION = 6
+export const SAVE_VERSION = 7
 
 export type Difficulty = 'beginner' | 'normal' | 'professional' | 'expert' | 'legendary'
 export type GameMode = 'career' | 'alternate' | 'sandbox'
@@ -537,6 +537,15 @@ export interface EndgameState {
   failedInterviews: number
   referralsFromCircle: string[]
   completed: boolean
+  /** Phase 8 Legend arc before the interview. */
+  arc: { noticedWeek: number | null; guestSpotWeek: number | null; guestSpotResult: 'great' | 'fine' | 'rough' | 'declined' | null }
+}
+
+export interface PostVictoryState {
+  victoryWeek: number
+  /** legacy goal id -> week reached */
+  legacy: Record<string, number>
+  retiredWeek: number | null
 }
 
 export interface GameConfig {
@@ -577,6 +586,8 @@ export interface GameState {
   business: BusinessState
   /** Content packs loaded at career start (Phase 7). */
   contentPacks: ContentPackInfo[]
+  /** Set when the player keeps playing after victory (Phase 8). */
+  postVictory: PostVictoryState | null
   endorsements: Endorsement[]
   bookings: Booking[]
   episodes: Episode[]

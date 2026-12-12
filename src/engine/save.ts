@@ -1,3 +1,4 @@
+import { emptyArc } from './systems/legacy'
 import { emptyBusiness } from './systems/business'
 import { generateTies } from './systems/social'
 import type { Guest } from './types'
@@ -28,6 +29,8 @@ export const MIGRATIONS: Record<number, Migration> = {
   4: (s) => ({ ...s, business: emptyBusiness() }),
   // 5 -> 6: Phase 7 content packs (older saves never had any)
   5: (s) => ({ ...s, contentPacks: [] }),
+  // 6 -> 7: Phase 8 Legend arc and post-victory sandbox
+  6: (s) => ({ ...s, endgame: { ...(s.endgame as object), arc: emptyArc() }, postVictory: null }),
 }
 
 export function migrate(raw: Record<string, unknown>): GameState {

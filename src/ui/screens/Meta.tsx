@@ -5,6 +5,7 @@ import { ACHIEVEMENTS } from '../../engine/systems/achievements'
 import { legendDisplay, DATA_SOURCE_RECORDS, LICENSE_RECORDS, realPersonContentAvailable } from '../../engine/licensing'
 import { careerYear, credibility, playerRank } from '../../engine/systems/util'
 import { HOURS_PER_EPISODE } from '../../engine/config'
+import { LEGACY_GOALS, canContinueAfterVictory, legacyScore } from '../../engine/systems/legacy'
 
 export function AchievementsScreen() {
   const { game } = useGame()
@@ -147,9 +148,10 @@ export function HelpScreen() {
 }
 
 export function EndScreen() {
-  const { game, quit } = useGame()
+  const { game, quit, dispatch, go } = useGame()
   const g = game!
   const won = g.status === 'won'
+  const legacy = legacyScore(g)
   const legend = legendDisplay(g.config.realPersonContent)
   return (
     <div className="flex min-h-full items-center justify-center p-4">
@@ -168,9 +170,18 @@ export function EndScreen() {
           <div className="rounded bg-panel2 p-2"><div className="text-xs text-muted">Net worth</div>{money(g.finance.personalWealth)}</div>
           <div className="rounded bg-panel2 p-2"><div className="text-xs text-muted">Achievements</div>{g.achievements.length}</div>
         </div>
-        <div className="mt-6 flex justify-center gap-2">
-          <Button variant="primary" onClick={quit}>Main menu</Button>
+        {won && (
+          <div className="mt-5 rounded-lg bg-panel2 p-3 text-left">
+            <h2 className="text-sm font-semibold">Legacy score: {legacy.total} / 1000</h2>
+            <div className="mt-1 grid grid-cols-2 gap-x-4 text-xs text-muted sm:grid-cols-3">{legacy.parts.map((p) => <div key={p.label}>{p.label}: <span className="text-ink">{p.value}</span></div>)}</div>
+            {g.postVictory && <p className="mt-2 text-xs text-muted">Legacy goals: {LEGACY_GOALS.filter((x) => g.postVictory!.legacy[x.id] !== undefined).map((x) => x.name).join(', ') || 'none'}.</p>}
+          </div>
+        )}
+        <div className="mt-6 flex flex-wrap justify-center gap-2">
+          {canContinueAfterVictory(g) && <Button variant="primary" onClick={() => { const r = dispatch({ type: 'continueAfterVictory' }); if (r.ok) go('objective') }}>Keep playing (legacy mode)</Button>}
+          <Button variant={canContinueAfterVictory(g) ? 'subtle' : 'primary'} onClick={quit}>Main menu</Button>
         </div>
+        {canContinueAfterVictory(g) && <p className="mt-2 text-xs text-muted">Your victory is saved for good. In legacy mode there is no deadline, and if the career later falls apart you retire as a winner.</p>}
         <div className="mt-5 text-left">
           <h2 className="mb-1 text-sm font-semibold text-muted">Career milestones</h2>
           <ul className="max-h-56 space-y-0.5 overflow-auto text-xs">{g.log.filter((l) => l.kind === 'milestone').map((l, i) => <li key={i}><span className="text-muted">Y{Math.floor(l.week / 52) + 1} W{(l.week % 52) + 1}</span> {l.text}</li>)}</ul>

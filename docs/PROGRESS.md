@@ -1,16 +1,22 @@
 # Progress
 
-_Last updated: 2026-12-12. Current phase: **Phase 7 complete (content packs, licensed-data registry, protected people); Phase 8 next.**_
+_Last updated: 2026-12-12. Current phase: **Phase 8 complete (road to the Legend, legacy mode); Phase 9 next.**_
 
-## Test results (actually executed on 2026-12-12; unit and browser tests re-run after Phase 7)
+## Test results (actually executed on 2026-12-12, after Phase 8)
 | Check | Command | Result |
 |---|---|---|
 | Type check | `npm run typecheck` | clean |
 | Production build | `npm run build` | succeeds; one JS chunk ~967 kB (Vite size warning) |
-| Unit tests | `npm test` | **65 / 65 passed** (Vitest, ~2 s) |
-| Browser tests | `npm run test:e2e` | **10 / 10 passed** (5 specs × desktop + Pixel 7 mobile, incl. axe scan and loading the example guest pack) |
-| Batch balance | `npm run simulate -- 80 1040` | 80 bot careers, 320 s, results below (run after Phase 6; Phase 7 changed no balance values) |
+| Unit tests | `npm test` | **70 / 70 passed** (Vitest, ~2 s) |
+| Browser tests | `npm run test:e2e` | **12 / 12 passed** (6 specs × desktop + Pixel 7 mobile, incl. axe scan, the example guest pack, and legacy mode after an imported winning save) |
+| Batch balance | `npm run simulate -- 80 1040` | 80 bot careers, 308 s, results below |
 | Political symmetry | `npx tsx scripts/lean-check.ts 40 <offset>` ×5 | 200 paired careers (same seed, only lean differs): left 89 wins, right 81; discordant pairs 35 vs 34 |
+
+### Batch simulation after Phase 8 (80 careers, 308 s)
+- Victory 45%, deadline 51.3%, bankruptcy 0%, crisis recovery 99.6%, Legend booked in 45% of careers, median peak ~530k.
+- By difficulty: beginner 76.2% · normal 64.7% · professional 28.6% · expert 21.4% · legendary 14.3%.
+- By strategy (n≈11): balanced 66.7%, credible 54.5%, networker 54.5%, leftLean 45.5%, sensational 41.7%, grinder 33.3%, rightLean 18.2%. The runner gives each strategy the same 11 seeds every time, so the lean gap repeats; the 200-seed paired test (below) is the real symmetry check.
+- Up from 42.5% after Phase 6: the guest-spot invitation adds Legend rapport (bots accept or decline at random).
 
 ### Batch simulation after Phase 6 (80 careers, 320 s)
 - Victory 42.5%, deadline 53.8%, bankruptcy 0%, crisis recovery 100%, median peak listeners ~532k.
@@ -99,13 +105,17 @@ _Last updated: 2026-12-12. Current phase: **Phase 7 complete (content packs, lic
 - One side effect: the Legend no longer has a hidden "revelation" story, so the final interview can't trigger one. A 3-career spot check showed slightly lower peak audiences after winning (e.g. 352k → 338k) and identical win/cash results.
 - No real-world data was added. Live-world and historical modes stay disabled until the owner approves a licensed source.
 
+## Completed in Phase 8
+- The road to the Legend: being noticed, an optional guest spot on the Legend's show, booking, interview, shown as a 4-step track on the Objective screen.
+- Legacy mode after victory: keep playing with no deadline, 8 legacy goals (including a return visit from the Legend), retire at any time, legacy score on the victory screen. Later setbacks retire you as a winner.
+- Save version 7 with migration from 6 (tested).
+
 ## Partial
 - Influence engine: tracked and shown, few mechanics depend on it yet.
 - Accessibility: axe passes on serious/critical except colour contrast, which is excluded and not yet audited.
 
 ## Outstanding (by phase)
 - Real-world data itself: none; needs a licensed source and owner approval (hooks are in place).
-- Phase 8: endgame expansion (multi-part Legend arc, post-victory sandbox).
 - Phase 9–10: polish, code-splitting, i18n, 10,000-career balancing, deployment (needs approval).
 - Optional cloud saves (Supabase) — not started; not required for local play.
 
@@ -113,5 +123,5 @@ _Last updated: 2026-12-12. Current phase: **Phase 7 complete (content packs, lic
 - None. Code is on GitHub at cdnpublicstandard/Mic-mogul (main).
 
 ## Next actions
-1. Phase 8: endgame expansion and post-victory sandbox.
+1. Phase 9: polish, code-splitting, colour-contrast audit, accessibility.
 2. Phase 10: 1,000+ career batch and retune the strategy spread.

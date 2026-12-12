@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useGame } from '../../store/game'
-import { Button, Card, Field, Meter, Pill, cx, inputCls } from '../components/kit'
+import { Button, Card, Confirm, Field, Meter, Pill, cx, inputCls } from '../components/kit'
 import { legendAccess, type LegendTerms } from '../../engine/systems/endgame'
 import { legendDisplay } from '../../engine/licensing'
 import { guestById, themeName } from '../../engine/systems/util'
 import { weekLabel } from '../../engine/systems/booking'
+import { LEGACY_GOALS } from '../../engine/systems/legacy'
 
 export function ObjectiveScreen() {
   const { game, dispatch, toast, go, selectGuest } = useGame()
@@ -15,10 +16,31 @@ export function ObjectiveScreen() {
   const booking = g.bookings.find((b) => b.isLegend && b.status === 'scheduled')
   const [terms, setTerms] = useState<LegendTerms>({ location: 'theirStudio', length: 'three', topics: lg.interests.slice(0, 2), editorial: 'standard' })
   const circle = g.guests.filter((x) => x.isLegendCircle)
+  const [confirmRetire, setConfirmRetire] = useState(false)
+  const pv = g.postVictory
+  const arc = g.endgame.arc
+  const spot = { great: 'went really well', fine: 'went fine', rough: 'was rough', declined: 'declined' } as const
+  const arcSteps: [string, boolean, string][] = [
+    ['Noticed', arc.noticedWeek !== null, arc.noticedWeek !== null ? `${legend.name} mentioned your show (${weekLabel(g, arc.noticedWeek)}).` : 'Reach 100,000 listeners and an access score within 14 of the threshold.'],
+    ['Guest spot', arc.guestSpotResult !== null, arc.guestSpotResult ? `Invitation to their show: ${spot[arc.guestSpotResult]}.` : 'After being noticed, with fame 40+, an invitation to appear on their show may come. Optional.'],
+    ['Booked', !!booking || g.endgame.completed, booking ? `Recording ${weekLabel(g, booking.week)}.` : 'Meet the requirements and send a request.'],
+    ['The interview', g.endgame.completed, g.endgame.completed ? 'Done. Career victory.' : 'Complete it, keep them happy, publish it.'],
+  ]
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">The objective: interview {legend.name}</h1>
       <p className="rounded-lg border border-line bg-panel p-3 text-xs text-muted">{legend.disclaimer}</p>
+      {pv && (
+        <Card title="Legacy mode">
+          <p className="text-sm">You already won ({weekLabel(g, pv.victoryWeek)}). Keep building, or retire whenever you like. A second great interview with {legend.name} counts as a legacy goal.</p>
+          <ul className="mt-2 grid gap-1 text-sm sm:grid-cols-2">{LEGACY_GOALS.map((x) => { const wk = pv.legacy[x.id]; return <li key={x.id} className={cx(wk !== undefined ? 'text-good' : 'text-muted')}>{wk !== undefined ? '✓' : '○'} <b>{x.name}</b>: {x.description}</li> })}</ul>
+          <Button className="mt-3" variant="danger" onClick={() => setConfirmRetire(true)}>Retire</Button>
+          <Confirm open={confirmRetire} onClose={() => setConfirmRetire(false)} title="Retire now?" body="Your career ends here as a winner, with your legacy score." confirmLabel="Retire" onConfirm={() => dispatch({ type: 'retire' })} />
+        </Card>
+      )}
+      {!pv && <Card title="The road to the Legend">
+        <ol className="grid gap-2 sm:grid-cols-4">{arcSteps.map(([label, done, text], i) => <li key={label} className={cx('rounded-lg border p-2 text-xs', done ? 'border-good' : 'border-line')}><div className={cx('text-sm font-semibold', done ? 'text-good' : 'text-ink')}>{done ? '✓' : i + 1}. {label}</div><p className="mt-1 text-muted">{text}</p></li>)}</ol>
+      </Card>}
       <Card>
         <p className="text-sm">The only way to win: <b>secure, record, complete and publish</b> a successful interview with {legend.name} on <i>your</i> show. Appearing on {legend.show}, topping the charts or getting rich don’t count, though they can help.</p>
       </Card>

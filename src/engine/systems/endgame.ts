@@ -1,3 +1,4 @@
+import { recordRematch } from './legacy'
 import { clamp, type Rng } from '../rng'
 import type { Episode, GameState } from '../types'
 import { audienceShock } from './audience'
@@ -141,6 +142,13 @@ export function evaluateLegendEpisode(state: GameState, ep: Episode, ended: 'com
   if (!ep.isLegend) return
   const bump = Math.max(0, DIFFICULTY[state.config.difficulty].access) / 2
   const ok = ep.metrics.guestSatisfaction >= FINAL_SUCCESS.satisfaction + bump && ep.metrics.quality >= FINAL_SUCCESS.quality + bump
+  if (ok && ended === 'completed' && state.postVictory) {
+    state.endgame.bookingId = null
+    state.endgame.cooldownUntil = state.week + 52
+    audienceShock(state, 0.1, 0)
+    recordRematch(state)
+    return
+  }
   if (ok && ended === 'completed') {
     state.endgame.completed = true
     state.status = 'won'

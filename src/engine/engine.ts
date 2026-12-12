@@ -15,6 +15,7 @@ import { acceptCounter, inviteGuest, weeklyBookings, type InvitationInput } from
 import { weeklyCompetitors } from './systems/competitors'
 import { discloseHistory, respondToCrisis, weeklyCrises, weeklyHistory, type CrisisResponseId } from './systems/crisis'
 import { checkAchievements } from './systems/achievements'
+import { continueAfterVictory, retire, weeklyArc, weeklyLegacy } from './systems/legacy'
 import { evaluateLegendEpisode, requestLegendBooking, weeklyEndgame, type LegendTerms } from './systems/endgame'
 import { discardRecording, episodesThisWeek, publishDraft, canRecord, type PublishOptions } from './systems/episodes'
 import { acceptSponsor, borrow, buyEquipment, declineSponsor, dropSponsor, findDayJob, generateSponsorOffers, quitDayJob, repay, sellEquipment, upgradeStudio, weeklyFinance } from './systems/finance'
@@ -67,6 +68,8 @@ export type Action =
   | { type: 'disclose'; historyId: string }
   | { type: 'tip'; choice: 'investigate' | 'publish' | 'pass' }
   | { type: 'legendRequest'; terms: LegendTerms }
+  | { type: 'continueAfterVictory' }
+  | { type: 'retire' }
   | { type: 'changeFormat'; categoryId?: string; format?: GameState['podcast']['format']; interviewStyle?: GameState['podcast']['interviewStyle'] }
   | { type: 'toggleMemberships' }
   | { type: 'togglePlatform'; platform: string }
@@ -87,6 +90,7 @@ export function apply(prev: GameState, action: Action): ApplyResult {
 
 /** Mutating variant. Returns a message (error or info) and ok flag. */
 export function applyMut(state: GameState, action: Action): { message: string | null; ok: boolean; data?: unknown } {
+  if (action.type === 'continueAfterVictory') { const m = continueAfterVictory(state); return { message: m ?? 'Back to work.', ok: !m } }
   if (state.status !== 'active' && action.type !== 'publish') return { message: 'This career has ended.', ok: false }
   const rng = rngOf(state)
   let message: string | null = null
@@ -185,6 +189,7 @@ export function applyMut(state: GameState, action: Action): { message: string | 
       ok = res.ok
       break
     }
+    case 'retire': err(retire(state)); break
     case 'changeFormat': {
       const p = state.podcast
       const changed = (action.categoryId && action.categoryId !== p.categoryId) || (action.format && action.format !== p.format)
@@ -225,6 +230,7 @@ function advanceWeekMut(state: GameState, rng: ReturnType<typeof rngOf>): string
   recomputeProduction(state)
   weeklyBookings(state, rng)
   weeklyEndgame(state, rng)
+  weeklyArc(state, rng)
   weeklyCompetitors(state, rng)
   weeklyWorld(state, rng)
   weeklyHistory(state, rng)
@@ -260,6 +266,7 @@ function advanceWeekMut(state: GameState, rng: ReturnType<typeof rngOf>): string
   if (state.stats.length > 1100) state.stats.shift()
   state.week++
   checkAchievements(state)
+  weeklyLegacy(state)
   checkFailure(state)
   return `Advanced to week ${state.week + 1}.`
 }
@@ -276,6 +283,7 @@ export function checkFailure(state: GameState): void {
 }
 
 function fail(state: GameState, reason: string): void {
+  if (state.postVictory) { retire(state, `After your victory, the career ended: ${reason}`); return }
   state.status = 'lost'
   state.outcome = reason
   log(state, 'bad', `CAREER OVER. ${reason}`)

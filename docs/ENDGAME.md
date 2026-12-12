@@ -26,3 +26,15 @@ Negotiate location, length, topics and editorial terms. Each week before recordi
 
 ## Losses
 Bankruptcy (10 weeks insolvent), health reaching 0, average reputation < 6 after week 26, escalated crisis with no platforms, or the career deadline.
+
+## The road to the Legend (Phase 8) — `systems/legacy.ts`
+1. **Noticed.** Once you have 100,000 listeners and an access score within 14 of your threshold, the Legend mentions your show on air (+5 trust, once).
+2. **Guest spot (optional).** At least 8 weeks later, with fame 40+, each week has a 15% chance of an invitation to appear on the Legend's show. Accepting costs 15 energy; charisma, humour, storytelling, energy and luck decide the result: great (+15 trust, +4 fame, +8% audience), fine (+6 trust, +1.5 fame, +3%) or rough (−4 trust). Declining has no cost, and the invitation never returns. A guest spot never counts as the victory.
+3. **Booked** and 4. **the interview** work as before. The Objective screen shows the four steps.
+
+## After victory: legacy mode
+The victory screen shows a **legacy score** (0–1000: peak audience, credibility, rank, achievements, legacy goals, speed) and offers **Keep playing**. In legacy mode:
+- the win is permanent; there is no deadline; anything that would end the career (bankruptcy, health, reputation, de-platforming) retires you as a winner instead of a loss;
+- 8 legacy goals: Number one, Two million listeners, Return visit (a second successful Legend interview, available after a 26-week cooldown), Media empire (own a network with 3 signed shows), Fifty million valuation, Trusted voice (credibility 85 + viewpoint diversity 60), Three hundred episodes, Clean record (two years after victory with no new crisis);
+- **Retire** ends the career at any time.
+Save version 7 adds `endgame.arc` and `postVictory`.

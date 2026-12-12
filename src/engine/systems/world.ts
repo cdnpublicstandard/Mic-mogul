@@ -1,3 +1,4 @@
+import { isArcDecision, resolveArcDecision } from './legacy'
 import { cashFlow } from './ledger'
 import { fileLawsuit, resolvePressDecision } from './press'
 import { resolveSocialDecision } from './social'
@@ -100,6 +101,12 @@ export function resolveDecision(state: GameState, decisionId: string, optionId: 
   if (d.templateId.startsWith('press:')) {
     state.decisions = state.decisions.filter((x) => x !== d)
     const text = resolvePressDecision(state, d.templateId, optionId, rng)
+    log(state, 'info', `${d.title}: ${text}`)
+    return text
+  }
+  if (isArcDecision(d.templateId)) {
+    state.decisions = state.decisions.filter((x) => x !== d)
+    const text = resolveArcDecision(state, optionId, rng)
     log(state, 'info', `${d.title}: ${text}`)
     return text
   }

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.8.0 — 2026-12-12
+- Phase 8: road to the Legend (noticed, optional guest spot on the Legend's show), legacy mode after victory with 8 legacy goals, retire, legacy score. Save version 7.
+
 ## 0.7.0 — 2026-12-12
 - Phase 7: custom guest packs (local JSON), licensed-data registry (empty), protected-person rules for the Legend and real people. Save version 6.
 
