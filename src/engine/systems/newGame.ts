@@ -10,6 +10,7 @@ import { BACKGROUND_BY_ID, BACKGROUNDS } from '../content/backgrounds'
 import { generateGuests } from '../content/guests'
 import { addPersonas } from '../content/personas'
 import { emptyMarket } from './market'
+import { emptyBlocs } from './blocs'
 import { generateCompetitors } from '../content/competitors'
 import { SEGMENT_TEMPLATES, vec } from '../content/segments'
 import { THEMES } from '../content/themes'
@@ -181,6 +182,9 @@ export function newGame(input: NewGameInput): GameState {
     usedEventIds: {},
     world: initWorld(input.seed),
     market: emptyMarket(),
+    blocs: emptyBlocs(),
+    influenceBank: 0,
+    campaigns: [],
     held: [],
   }
   for (const pack of input.contentPacks ?? []) state.contentPacks.push(addPackGuests(state.guests, pack, input.seed))

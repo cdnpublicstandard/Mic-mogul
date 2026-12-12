@@ -6,6 +6,7 @@ import { THEME_BY_ID } from '../content/themes'
 import { PLATFORMS } from '../content/categories'
 import { guestById, playerRank, politicalDistance } from './util'
 import { episodeHeat } from './topics'
+import { segmentBlocAppeal } from './blocs'
 
 /**
  * Audience engine. See docs/AUDIENCE_ENGINE.md.
@@ -32,7 +33,8 @@ export function segmentAppeal(state: GameState, seg: AudienceSegment, ep: Episod
   const guest = ep.guestId ? guestById(state, ep.guestId) : undefined
   const guestPull = guest ? (guest.fame / 100) * 0.12 * (seg.categoryAffinity[guestCategoryToCat(guest.category)] ?? 0.3) : 0
   const headline = ep.headlineStyle === 'sensational' ? 0.04 - seg.controversySensitivity * 0.06 : ep.headlineStyle === 'curious' ? 0.02 : 0
-  const appeal = clamp(interest * 0.32 + alignment * 0.18 + quality * 0.22 + value * 0.16 + contro * 0.35 + guestPull + headline - fatigue * 0.25 + 0.04, 0, 1)
+  const blocs = segmentBlocAppeal(state, seg) // 2.0: what this segment's groups think of your show
+  const appeal = clamp(interest * 0.32 + alignment * 0.18 + quality * 0.22 + value * 0.16 + contro * 0.35 + guestPull + headline + blocs - fatigue * 0.25 + 0.04, 0, 1)
   if (interest > 0.6) reasons.push('topic fit')
   if (alignment < 0.45) reasons.push('ideological mismatch')
   if (contro < -0.1) reasons.push('put off by controversy')
@@ -40,6 +42,8 @@ export function segmentAppeal(state: GameState, seg: AudienceSegment, ep: Episod
   if (fatigue > 0.4) reasons.push('topic fatigue')
   if (heat.phase === 'breaking' || heat.phase === 'hot') reasons.push('timely topic')
   if (heat.phase === 'saturated') reasons.push('heard it everywhere already')
+  if (blocs > 0.025) reasons.push('likes your show')
+  if (blocs < -0.025) reasons.push('distrusts your show')
   return { appeal, reasons }
 }
 

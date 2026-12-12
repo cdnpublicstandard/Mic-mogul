@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.0-alpha.4 — 2026-12-12 (2.0 Phase 4: audience blocs and influence)
+- **Audience blocs.** Seven fictional groups (Progressives, Conservatives, Libertarians, Populists, Centrists, Independent sceptics, Not into politics) each decide how they feel about your show from what you publish and how you treat guests. Partisan groups are exact mirror pairs; the others judge behaviour, never direction. Standing shifts how much each audience segment enjoys your show and how guests from each side answer invitations. New "Who likes your show" card on Reputation & politics, and on Home in Quick mode.
+- **Influence campaigns.** Bank influence each week and spend it on up to two campaigns: back a candidate in the fictional election, champion a cause, run a charity fundraiser, promote a product, or investigate a fictional company (which may end in a scoop). Every campaign meets resistance, repeats get weaker, and none is needed to win.
+- Save version 13.
+
 ## 2.0.0-alpha.3 — 2026-12-12 (2.0 Phase 3: booking market and rival shows)
 - **Booking market.** Guests weigh competing offers from bigger shows, rival shows sign guests to exclusives, guests on promo tours get overexposed, and guests and agents pitch themselves to you (📨 Pitches on the Dashboard and Guests screens). Cancellations give reasons, and late ones offer last-minute stand-ins.
 - **Rival shows as businesses.** Rivals of your size in your category become hostile over time, may call you out (🥊 fire back, offer a truce, or ignore it), or become allies who send listeners your way. Big rivals announce major releases on hot topics, and publishing on the same topic that week competes for attention. Rankings show rivals and allies.

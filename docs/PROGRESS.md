@@ -1,5 +1,15 @@
 # Progress
 
+## 2.0 Phase 4 checks (actually executed on 2026-12-12)
+| Check | Command | Result |
+|---|---|---|
+| Type check / build | `npm run build` | clean |
+| Unit tests | `npm test` | **139 / 139 passed** (10 new in `phase4.test.ts`, including: partisan blocs are exact mirror pairs, mirrored episodes give mirrored bloc readings, centrists/independents/apolitical judge behaviour only, bloc booking factor, campaign limits and costs, candidate campaigns only during an election, investigations, v12→v13 migration, determinism). First run found unequal shares for the libertarian/populist pair (0.08 vs 0.10); fixed to 0.09 each |
+| Browser tests | `npm run test:e2e` | **24 / 24 passed** |
+| Politics UI (scripted browser check) | `.scratch/politicsui.mjs`, desktop 1280 and phone 412, In-depth and Quick | blocs and campaigns cards on Reputation & politics; starting and stopping a campaign works; candidate campaign disabled with a reason outside elections; Quick Home shows the 5 non-neutral blocs; axe WCAG 2 AA 0 violations; no console errors |
+| Standard sim | `npm run simulate -- 80 1040 reports/sim.json` | **65.0% wins** (Phase 3: 58.8%), bankruptcy 0%; balanced 91.7, grinder 25, sensational 50, credible 90.9, networker 90.9, left 45.5, right 63.6. Upward drift noted in KNOWN_ISSUES; retune planned with the Phase 7 economy |
+| Political symmetry | `npm run lean-check -- 40 0` | left 15 vs right 14 wins; discordant pairs 6 vs 5. The slight left lean seen after Phases 2–3 is gone |
+
 ## 2.0 Phase 3 checks (actually executed on 2026-12-12)
 | Check | Command | Result |
 |---|---|---|

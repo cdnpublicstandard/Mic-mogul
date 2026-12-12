@@ -3,7 +3,7 @@
  * so the whole GameState is JSON-serializable for saves.
  */
 
-export const SAVE_VERSION = 12
+export const SAVE_VERSION = 13
 
 export type Difficulty = 'beginner' | 'normal' | 'professional' | 'expert' | 'legendary'
 export type GameMode = 'career' | 'alternate' | 'sandbox'
@@ -449,6 +449,25 @@ export interface Competitor {
   recentGuests: string[]
 }
 
+/** 2.0 Phase 4: influence campaigns (see systems/influence.ts). */
+export type CampaignKind = 'candidate' | 'cause' | 'charity' | 'product' | 'investigation'
+export interface Campaign {
+  id: string
+  kind: CampaignKind
+  /** candidate: guest id; cause: theme id; investigation: company name; others: a label. */
+  target: string
+  label: string
+  startWeek: number
+  weeks: number
+  progress: number // 0..100
+  status: 'active' | 'done' | 'stopped'
+  result?: string
+  /** Running total for charities (raised) and products (earned). */
+  amount?: number
+}
+
+export type BlocId = 'progressive' | 'conservative' | 'centrist' | 'libertarian' | 'populist' | 'independent' | 'apolitical'
+
 export type PitchReason = 'promo' | 'grateful' | 'rising' | 'comeback' | 'agent' | 'standIn'
 export interface Pitch {
   id: string
@@ -793,6 +812,10 @@ export interface GameState {
   held: InterviewSession[]
   /** 2.0 Phase 3: the booking market (pitches, rival exclusives, rival moves). */
   market: MarketState
+  /** 2.0 Phase 4: standing with each audience bloc (−100..100), banked influence, campaigns. */
+  blocs: Record<BlocId, number>
+  influenceBank: number
+  campaigns: Campaign[]
   researchBank: Record<string, number> // guestId -> research points
   usedEventIds: Record<string, number> // template id -> last week used (anti-repeat)
 }

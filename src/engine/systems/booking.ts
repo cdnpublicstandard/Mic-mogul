@@ -8,6 +8,7 @@ import { proposeTerms, sweetenerFactors, type InviteSweeteners } from './contrac
 import { guestHeat, readTopic } from './topics'
 import { earlySupport, isAvailable, unavailableReason } from './guestLife'
 import { marketFactors, offerStandIns } from './market'
+import { blocBookingFactor } from './blocs'
 
 /**
  * Guest booking engine. See docs/GUEST_SYSTEM.md.
@@ -87,6 +88,8 @@ export function bookingFactors(state: GameState, g: Guest, input: InvitationInpu
   if ((g.promoUntil ?? -1) >= state.week) f.push({ label: 'They have something to promote', impact: 9, visible: true })
   for (const sw of sweetenerFactors(state, g, input.sweeteners ?? {})) f.push({ ...sw, visible: true })
   f.push(...marketFactors(state, g))
+  const bf = blocBookingFactor(state, g)
+  if (bf) f.push(bf)
   // fee
   const want = expectedFee(state, g)
   if (want > 0) {

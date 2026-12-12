@@ -1,7 +1,8 @@
 import { claimById, claimHint, contradictionKnown } from '../systems/conversation'
 import { pitchWorthTaking } from '../systems/market'
+import { campaignTargets } from '../systems/influence'
 import { cohostEligible, maxStaff, MERCH_LEVELS, TOUR_MIN_LISTENERS } from '../systems/business'
-import type { StaffRole } from '../types'
+import type { CampaignKind, StaffRole } from '../types'
 import { settlementCost } from '../systems/press'
 import { callbackAvailable, hiddenStory } from '../systems/prep'
 import { compliantOptions, mustHold } from '../systems/contracts'
@@ -139,6 +140,18 @@ export function botWeek(state: GameState, strategy: Strategy, rng: Rng): void {
     if (pitchWorthTaking(state, p)) applyMut(state, { type: 'acceptPitch', pitchId: p.id })
   }
   if (state.market?.feud) applyMut(state, { type: 'feudResponse', response: strategy === 'sensational' ? 'fireBack' : strategy === 'networker' || strategy === 'credible' ? 'truce' : 'ignore' })
+  // influence campaigns: each strategy has its own use for influence
+  if ((state.campaigns ?? []).filter((c) => c.status === 'active').length === 0 && (state.influenceBank ?? 0) >= 20) {
+    const el = state.world.election
+    const pick = (kind: CampaignKind, target?: string) => { if (target) applyMut(state, { type: 'startCampaign', kind, target }) }
+    if ((strategy === 'leftLean' || strategy === 'rightLean') && el.candidates.length) {
+      const sign = strategy === 'leftLean' ? -1 : 1
+      pick('candidate', [...el.candidates].sort((a, b) => sign * (b.politics.economic - a.politics.economic))[0]?.guestId)
+    } else if (strategy === 'credible') pick('investigation', campaignTargets(state, 'investigation')[0]?.id)
+    else if (strategy === 'networker') pick('charity', campaignTargets(state, 'charity')[state.week % 6]?.id)
+    else if (strategy === 'grinder' || strategy === 'sensational') pick('product', campaignTargets(state, 'product')[state.week % 6]?.id)
+    else if (strategy === 'balanced') pick('cause', state.player.interests[0])
+  }
   // invitations
   const upcoming = upcomingBookings(state)
   if (upcoming.length < 3) {

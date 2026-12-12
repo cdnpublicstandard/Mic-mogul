@@ -7,6 +7,7 @@ import { credibility } from '../../engine/systems/util'
 import { viewpointDiversity } from '../../engine/systems/social'
 import type { GameState, PoliticalAxis } from '../../engine/types'
 import { REPUTATION_GROUPS, REPUTATION_TRAITS } from '../../engine/types'
+import { BlocsCard, CampaignsCard } from '../components/politics'
 
 export function politicalSummary(g: GameState): string {
   if (g.politicsSamples < 3) return 'Not yet defined'
@@ -99,6 +100,10 @@ export function ReputationScreen() {
           )}
           <p className="mt-3 text-xs text-muted">No position is rewarded or punished by itself. Identity changes who wants to book with you, which segments listen, and which sponsors fit.</p>
         </Card>
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <BlocsCard />
+        <CampaignsCard />
       </div>
     </div>
   )

@@ -8,7 +8,7 @@ import { weeklySocial } from './systems/social'
  * which clones, runs the deterministic systems, and returns { state, message }.
  * Batch simulations call the mutable `*Mut` functions directly for speed.
  */
-import type { GameState, Skill, TimeAllocation } from './types'
+import type { CampaignKind, GameState, Skill, TimeAllocation } from './types'
 import { HOURS_PER_EPISODE } from './config'
 import { audienceSummary, weeklyAudience } from './systems/audience'
 import { acceptCounter, inviteGuest, weeklyBookings, type InvitationInput } from './systems/booking'
@@ -20,6 +20,8 @@ import { evaluateLegendEpisode, requestLegendBooking, weeklyEndgame, type Legend
 import { discardRecording, episodesThisWeek, holdRecording, publishDraft, resumeHeld, canRecord, type PublishOptions } from './systems/episodes'
 import { mustHold, weeklyContracts } from './systems/contracts'
 import { weeklyGuestLife } from './systems/guestLife'
+import { weeklyBlocs } from './systems/blocs'
+import { startCampaign, stopCampaign, weeklyInfluence } from './systems/influence'
 import { acceptPitch, declinePitch, respondToFeud, weeklyMarket, type FeudResponse } from './systems/market'
 import { acceptSponsor, borrow, buyEquipment, declineSponsor, dropSponsor, findDayJob, generateSponsorOffers, quitDayJob, repay, sellEquipment, upgradeStudio, weeklyFinance } from './systems/finance'
 import { startInterview, startSolo, takeTurn, type InterviewAction } from './systems/interview'
@@ -62,6 +64,8 @@ export type Action =
   | { type: 'acceptPitch'; pitchId: string }
   | { type: 'declinePitch'; pitchId: string }
   | { type: 'feudResponse'; response: FeudResponse }
+  | { type: 'startCampaign'; kind: CampaignKind; target: string }
+  | { type: 'stopCampaign'; id: string }
   | { type: 'resumeHeld'; bookingId: string }
   | { type: 'buyEquipment'; id: string }
   | { type: 'sellEquipment'; id: string }
@@ -198,6 +202,8 @@ export function applyMut(state: GameState, action: Action): { message: string | 
     case 'acceptPitch': err(acceptPitch(state, action.pitchId)); break
     case 'declinePitch': declinePitch(state, action.pitchId); break
     case 'feudResponse': err(respondToFeud(state, action.response)); break
+    case 'startCampaign': err(startCampaign(state, action.kind, action.target)); break
+    case 'stopCampaign': err(stopCampaign(state, action.id)); break
     case 'resumeHeld': err(resumeHeld(state, action.bookingId)); break
     case 'buyEquipment': err(buyEquipment(state, action.id)); break
     case 'sellEquipment': err(sellEquipment(state, action.id)); break
@@ -283,6 +289,8 @@ function advanceWeekMut(state: GameState, rng: ReturnType<typeof rngOf>): string
   weeklyWorld(state, rng)
   weeklyGuestLife(state, rng)
   weeklyMarket(state, rng)
+  weeklyBlocs(state)
+  weeklyInfluence(state)
   weeklyHistory(state, rng)
   weeklyCrises(state, rng)
   weeklyPress(state, rng)
