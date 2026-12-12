@@ -99,13 +99,20 @@ export function SavesScreen() {
 }
 
 export function SettingsScreen() {
-  const { theme, setTheme, game, quit } = useGame()
+  const { theme, setTheme, game, quit, dispatch, toast } = useGame()
   const [confirmQuit, setConfirmQuit] = useState(false)
   const [sound, setSound] = useState(soundEnabled())
   const g = game!
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Settings</h1>
+      <Card title="Play style">
+        <div className="flex flex-wrap gap-2">
+          <Button variant={g.config.playStyle === 'quick' ? 'primary' : 'subtle'} aria-pressed={g.config.playStyle === 'quick'} onClick={() => { dispatch({ type: 'setPlayStyle', playStyle: 'quick' }); dispatch({ type: 'autopilot' }); toast('Quick mode: your team now handles the details.', 'good') }}>⚡ Quick</Button>
+          <Button variant={g.config.playStyle !== 'quick' ? 'primary' : 'subtle'} aria-pressed={g.config.playStyle !== 'quick'} onClick={() => { dispatch({ type: 'setPlayStyle', playStyle: 'indepth' }); toast('In-depth mode: every screen and decision is yours.', 'good') }}>🧠 In-depth</Button>
+        </div>
+        <p className="mt-2 text-xs text-muted">Quick keeps the core loop (book, record, grow) and lets your team run your schedule, money, sponsors, staff and crises each week. In-depth gives you every screen. Your career carries over either way.</p>
+      </Card>
       <Card title="Display">
         <div className="flex gap-2"><Button variant={theme === 'dark' ? 'primary' : 'subtle'} onClick={() => setTheme('dark')}>Dark</Button><Button variant={theme === 'light' ? 'primary' : 'subtle'} onClick={() => setTheme('light')}>Light</Button></div>
         <p className="mt-2 text-xs text-muted">Keyboard: Alt+N advances the week. Tab through controls; Esc closes dialogs.</p>
@@ -116,7 +123,7 @@ export function SettingsScreen() {
       </Card>
       <Card title="This career">
         <ul className="text-sm text-muted">
-          <li>Seed: {g.seed}</li><li>Difficulty: {g.config.difficulty}</li><li>Career limit: {g.config.careerLimitYears ? `${g.config.careerLimitYears} years` : 'none'}</li><li>Save version: {g.saveVersion}</li>
+          <li>Seed: {g.seed}</li><li>Play style: {g.config.playStyle === 'quick' ? 'Quick' : 'In-depth'}</li><li>Difficulty: {g.config.difficulty}</li><li>Career limit: {g.config.careerLimitYears ? `${g.config.careerLimitYears} years` : 'none'}</li><li>Save version: {g.saveVersion}</li>
           <li>Content packs: {g.contentPacks.length ? g.contentPacks.map((c) => `${c.name} by ${c.author} (${c.guests} guests)`).join('; ') : 'none'}</li>
         </ul>
       </Card>
@@ -141,7 +148,17 @@ export function HelpScreen() {
   return (
     <div className="max-w-3xl space-y-4">
       <h1 className="text-2xl font-bold">How to play</h1>
-      <Card>
+      {game!.config.playStyle === 'quick' && (
+        <Card title="⚡ Quick mode in four taps">
+          <ol className="grid gap-3 sm:grid-cols-4">
+            {([['👥', 'Book', 'Tap Invite on a guest card. Green means likely yes.', 'guests'], ['🎙️', 'Record', 'Pick questions, or let your producer finish it.', 'studio'], ['🚀', 'Publish', 'One tap. Good packaging is picked for you.', 'studio'], ['▶️', 'Next week', 'Your team handles money, sponsors and crises.', 'dashboard']] as const).map(([icon, title, text, to], i) => (
+              <li key={title}><button onClick={() => go(to)} className="h-full w-full rounded-xl border border-line bg-panel2 p-3 text-center hover:border-accent"><div className="text-4xl" aria-hidden>{icon}</div><div className="mt-1 font-semibold">{i + 1}. {title}</div><p className="mt-1 text-xs text-muted">{text}</p></button></li>
+            ))}
+          </ol>
+          <p className="mt-3 text-sm">🏆 Repeat until you are big enough to land {legend.name}. That last interview you host yourself.</p>
+        </Card>
+      )}
+      <Card title={game!.config.playStyle === 'quick' ? 'The full picture (In-depth mode)' : undefined}>
         <ol className="list-decimal space-y-2 pl-5 text-sm">
           <li><b>Plan your week.</b> In the <button className="underline" onClick={() => go('planner')}>weekly planner</button>, split your hours. Each episode needs {HOURS_PER_EPISODE} recording hours. Keep enough rest or you’ll burn out.</li>
           <li><b>Book guests.</b> In the <button className="underline" onClick={() => go('guests')}>guest directory</button>, start with people near your level: low-fame guests and anyone you already know. Each answer comes with the reasons behind it.</li>

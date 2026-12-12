@@ -179,3 +179,61 @@ export function Slider({ label, value, min, max, step = 1, onChange, suffix, hin
     </div>
   )
 }
+
+/** Big glanceable number with an icon and an optional trend. */
+export function Tile({ icon, label, value, delta, deltaText, tone, onClick, tip }: { icon: string; label: string; value: ReactNode; delta?: number; deltaText?: string; tone?: 'good' | 'bad' | 'warn'; onClick?: () => void; tip?: string }) {
+  const body = (
+    <>
+      <span aria-hidden className="text-2xl leading-none sm:text-3xl">{icon}</span>
+      <span className="min-w-0 text-left">
+        <span className="block text-[11px] uppercase tracking-wide text-muted">{label}</span>
+        <span className={cx('block truncate text-lg font-bold tabular-nums sm:text-xl', tone === 'good' && 'text-good', tone === 'bad' && 'text-bad', tone === 'warn' && 'text-warn')}>{value}</span>
+        {delta !== undefined && delta !== 0 && <span className={cx('block text-xs font-semibold tabular-nums', delta > 0 ? 'text-good' : 'text-bad')}>{delta > 0 ? '▲' : '▼'} {deltaText}</span>}
+      </span>
+    </>
+  )
+  const cls = 'flex items-center gap-3 rounded-xl border border-line bg-panel px-3 py-3'
+  return onClick
+    ? <button type="button" onClick={onClick} title={tip} className={cx(cls, 'hover:border-accent')}>{body}</button>
+    : <div title={tip} className={cls}>{body}</div>
+}
+
+/** Circular gauge. */
+export function Ring({ value, max = 100, size = 64, label, color, children, invert, hideLabel }: { value: number; max?: number; size?: number; label: string; color?: string; children?: ReactNode; invert?: boolean; hideLabel?: boolean }) {
+  const pct = Math.max(0, Math.min(1, value / max))
+  const good = invert ? pct < 0.4 : pct >= 0.6
+  const bad = invert ? pct >= 0.7 : pct < 0.3
+  const stroke = color ?? (good ? 'var(--good)' : bad ? 'var(--bad)' : 'var(--accent)')
+  const r = size / 2 - 5
+  const c = 2 * Math.PI * r
+  return (
+    <div className="flex flex-col items-center gap-1" role="meter" aria-label={label} aria-valuenow={Math.round(value)} aria-valuemin={0} aria-valuemax={max}>
+      <div className="relative" style={{ width: size, height: size }}>
+        <svg width={size} height={size} aria-hidden>
+          <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--panel2)" strokeWidth={7} />
+          <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={stroke} strokeWidth={7} strokeLinecap="round" strokeDasharray={`${c * pct} ${c}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
+        </svg>
+        <div className="absolute inset-0 flex items-center justify-center text-sm font-bold tabular-nums">{children ?? Math.round(value)}</div>
+      </div>
+      {!hideLabel && <div className="text-center text-[11px] leading-tight text-muted">{label}</div>}
+    </div>
+  )
+}
+
+/** 0–100 shown as five stars. */
+export function Stars({ value, label }: { value: number; label?: string }) {
+  const n = Math.max(0, Math.min(5, Math.round(value / 20)))
+  return <span aria-label={`${label ?? 'Rating'}: ${n} of 5`} title={`${label ?? 'Rating'}: ${Math.round(value)}`} className="tracking-tight text-warn">{'★'.repeat(n)}<span className="text-line">{'★'.repeat(5 - n)}</span></span>
+}
+
+/** Horizontal bar scaled against a maximum. */
+export function HBar({ label, value, max, tone, text }: { label: ReactNode; value: number; max: number; tone: 'good' | 'bad' | 'accent'; text: string }) {
+  const pct = max > 0 ? Math.max(2, Math.min(100, (value / max) * 100)) : 0
+  return (
+    <div className="grid grid-cols-[7rem_1fr_4.5rem] items-center gap-2 text-xs">
+      <span className="truncate text-muted">{label}</span>
+      <span className="h-2.5 rounded-full bg-panel2"><span className={cx('block h-2.5 rounded-full', tone === 'good' ? 'bg-good' : tone === 'bad' ? 'bg-bad' : 'bg-accent')} style={{ width: `${pct}%` }} /></span>
+      <span className="text-right tabular-nums">{text}</span>
+    </div>
+  )
+}

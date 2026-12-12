@@ -115,6 +115,12 @@ export function dayJobIncome(state: GameState): number {
 }
 
 // ------------------------------------------------------------- Sponsors
+/** Highest weekly pay a sponsor would offer for the current audience and sponsor reputation. */
+export function sponsorPayCap(state: GameState, s: { weeklyPay: number; minListeners: number }): number {
+  const scale = Math.sqrt(Math.max(1, state.audience.totalListeners / Math.max(1, s.minListeners)))
+  return s.weeklyPay * Math.min(scale, 8) * (0.8 + state.reputation.sponsors / 250) * 1.1
+}
+
 export function generateSponsorOffers(state: GameState, rng: Rng): void {
   state.sponsorOffers = state.sponsorOffers.filter((o) => o.expiresWeek >= state.week)
   if (state.sponsorOffers.length >= 4) return
@@ -227,7 +233,9 @@ export function weeklyFinance(state: GameState, episodesThisWeek: number, guestF
       state.sponsors = state.sponsors.filter((x) => x !== c)
       const s = SPONSOR_BY_ID[c.sponsorId]
       if (c.strikes < 2 && rng.chance(0.5 + state.reputation.sponsors / 200 - cancellationRisk(state) / 200)) {
-        state.sponsorOffers.push({ sponsorId: c.sponsorId, expiresWeek: state.week + 3, weeklyPay: Math.round(c.weeklyPay * 1.1) })
+        // renewals pay 10% more, but never beyond the best fresh offer for today's audience (no endless compounding)
+        const cap = s ? sponsorPayCap(state, s) : c.weeklyPay
+        state.sponsorOffers.push({ sponsorId: c.sponsorId, expiresWeek: state.week + 3, weeklyPay: Math.round(Math.min(c.weeklyPay * 1.1, Math.max(c.weeklyPay, cap))) })
         log(state, 'money', `${s?.name} wants to renew at a higher rate.`)
         addTrait(state, 'commercialReliability', 2)
       } else log(state, 'info', `${s?.name} contract ended.`)

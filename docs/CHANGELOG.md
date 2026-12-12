@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0 — 2026-12-12 (more visual, Quick mode)
+- **Play styles.** A new career starts by picking ⚡ Quick or 🧠 In-depth (switch any time in Settings). Quick has a one-minute setup (name, show, background, interests, challenge), five tabs (Home, Guests, Record, Episodes, The Legend), one-tap invites with topics and fee picked for you and a likely/maybe/long-shot badge from the visible factors, one-tap solo and hot-topic episodes, "Finish it for me" during interviews (not the Legend interview, which you always host), and one-tap publishing with recommended packaging. A deterministic autopilot (`systems/autopilot.ts`) runs the weekly plan, training, day job, memberships, crises, lawsuits, news tips, sponsors (at most four, low trust cost), staff, merch, gear, studio, debt and marketing, and the week recap lists what it did. Save version 9 (older saves load as In-depth).
+- **More visual, fewer words** in both styles: icon tiles with 4-week trends, ring gauges for wellbeing, the live interview read and the Legend goal, question cards with icons, reaction faces on answers, guest cards with portraits, fame stars and odds, episode cards with quality stars, a picture-based recap (deltas, episode covers, money bars, team actions, key events with "show everything"), icon backgrounds in setup, and a visual Legend road.
+- **Bug fix (economy):** sponsor renewals raised pay 10% every time without a ceiling, so long careers compounded into billions of dollars. Renewals are now capped at the best fresh offer for the current audience. Bot win rate over 4,410 careers is unchanged (49.3%).
+
 ## 1.1.1 — 2026-12-12 (bug sweep)
 - Number boxes (age, loan amount, guest fee) can be cleared and retyped; they only clamp when you leave the field.
 - New careers start with a weekly plan that fits the hour budget and keeps energy rising (the old default drained energy to zero within about five weeks for anyone with a day job, and was over the hour budget on most difficulties). The planner now shows energy per week. Bots keep the old starting plan so batch results are unchanged.

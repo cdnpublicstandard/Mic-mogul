@@ -3,10 +3,12 @@
  * so the whole GameState is JSON-serializable for saves.
  */
 
-export const SAVE_VERSION = 8
+export const SAVE_VERSION = 9
 
 export type Difficulty = 'beginner' | 'normal' | 'professional' | 'expert' | 'legendary'
 export type GameMode = 'career' | 'alternate' | 'sandbox'
+/** How much the player manages by hand. Quick hands the small stuff to an autopilot. */
+export type PlayStyle = 'indepth' | 'quick'
 
 /** Political/ideological axes. Each value is in [-1, 1]. See POLITICAL_ENGINE.md. */
 export const POLITICAL_AXES = [
@@ -557,6 +559,7 @@ export interface PostVictoryState {
 export interface GameConfig {
   difficulty: Difficulty
   mode: GameMode
+  playStyle: PlayStyle
   careerLimitYears: number | null
   realPersonContent: boolean // licensing flag; must stay false unless a license is on record
   weeklyHours: number

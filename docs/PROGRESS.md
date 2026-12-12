@@ -1,6 +1,20 @@
 # Progress
 
-_Last updated: 2026-12-12. Current phase: **Phase 11 complete (polish: fair backgrounds, private play link, first-week guide, art and sound, livelier interviews). Remaining gaps are in KNOWN_ISSUES.md.**_
+_Last updated: 2026-12-12. Current release: **1.2.0 (more visual screens, Quick and In-depth play styles, sponsor-renewal fix). Remaining gaps are in KNOWN_ISSUES.md.**_
+
+## 1.2.0 checks (actually executed on 2026-12-12)
+| Check | Command | Result |
+|---|---|---|
+| Type check / build | `npm run build` | clean |
+| Unit tests | `npm test` | **85 / 85 passed** (adds Quick-mode tests: migration, valid autopilot plan for every background, 3-year one-tap careers without exhaustion, determinism; guide skips planner/money steps) |
+| Browser tests | `npm run test:e2e` | **24 / 24 passed** (adds a Quick-mode play-through on desktop and Pixel 7; WCAG AA axe scans of all screens in both themes) |
+| Engine fingerprint | `.scratch` 3-career check | changed only because of the sponsor-renewal cap: `won:468486:106286 active:745303:7662402 active:1195164:12706702` |
+| Batch balance | 4,410 careers (sharded) | 49.3% wins (same as before); by difficulty 85.8 / 70.2 / 41.6 / 31.4 / 17.6; backgrounds 43.3–54.3%; left 39.0 vs right 40.6 |
+| Political symmetry | `npm run lean-check -- 40 0` | left 16 vs right 15 wins; discordant pairs 7 vs 6 |
+| Standard sim | `npm run simulate -- 80 1040 reports/sim.json` | 61.3% wins (80 careers, noisy; was 58.8%) |
+| Quick-mode strength | scripted one-tap player, 16 careers, normal | 14 / 16 won (median ~year 7); Quick is meant to be easier to play |
+| Manual browser run | 8 weeks desktop, 6 weeks phone, Quick mode | no errors, no NaN/undefined text, no sideways scrolling |
+
 
 ## Test results (actually executed on 2026-12-12, after Phase 11)
 | Check | Command | Result |

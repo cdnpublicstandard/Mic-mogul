@@ -33,6 +33,8 @@ export const MIGRATIONS: Record<number, Migration> = {
   6: (s) => ({ ...s, endgame: { ...(s.endgame as object), arc: emptyArc() }, postVictory: null }),
   // 7 -> 8: Phase 11 interview flavour fields are optional; nothing to fill in
   7: (s) => s,
+  // 8 -> 9: play style (In-depth or Quick); older careers are In-depth
+  8: (s) => ({ ...s, config: { ...(s.config as object), playStyle: 'indepth' } }),
 }
 
 export function migrate(raw: Record<string, unknown>): GameState {

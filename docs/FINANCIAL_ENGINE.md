@@ -6,3 +6,5 @@ Salaries, merch revenue and costs, live-show revenue and touring costs, network 
 
 ## Every cash movement is on the statement (Phase 6)
 Operating cash changes (events, crisis costs, legal fees and verdicts, equipment and studio purchases, business one-offs) go through `cashFlow` in `systems/ledger.ts` and land in the current week's statement row. Loans and repayments are financing and stay off the statement. A unit test checks that each week's statement matches the change in cash.
+
+Sponsor renewals (1.2.0): a renewing sponsor offers +10%, capped at the best fresh offer for the current audience and sponsor reputation (`sponsorPayCap`), so pay no longer compounds without limit.

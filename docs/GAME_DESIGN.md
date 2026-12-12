@@ -13,3 +13,7 @@
 **Screens:** Dashboard, Planner, Guests, Studio, Interview, Publish, Episodes, Audience, Reputation, Competitors, News, Finance, Sponsors, Equipment, Personal, Crises, Objective, Achievements, History, Saves, Settings, Help.
 
 See GAME_RULES.md for numbers and the engine docs for each system.
+
+## Play styles (1.2.0)
+- **In-depth**: every screen and decision is the player's.
+- **Quick**: five tabs (Home, Guests, Record, Episodes, The Legend). The player books, records and publishes with one tap each; `systems/autopilot.ts` runs the management chores each week with fixed, deterministic rules (no hidden information). The Legend interview is never auto-hosted. Switchable at any time; stored in `config.playStyle`.

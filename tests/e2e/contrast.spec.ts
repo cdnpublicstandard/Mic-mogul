@@ -8,6 +8,7 @@ async function start(page: Page) {
   await page.evaluate(() => localStorage.clear())
   await page.reload()
   await page.getByRole('button', { name: 'New career' }).click()
+  await page.getByRole('button', { name: /In-depth/ }).click()
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Next' }).click()
   await page.getByRole('button', { name: 'Launch the podcast' }).click()
   await expect(page.getByRole('heading', { name: 'How to play' })).toBeVisible()

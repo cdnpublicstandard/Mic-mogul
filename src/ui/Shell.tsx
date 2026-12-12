@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useState, type ComponentType } from 'react'
 import { ShowCover } from './art'
 import { useGame, type Screen } from '../store/game'
-import { Button, Modal, cx, fmt, money } from './components/kit'
+import { Button, HBar, Modal, cx, fmt, money } from './components/kit'
 import { Coach } from './components/Coach'
 import { dateLabel, playerRank, careerYear } from '../engine/systems/util'
 import { episodesThisWeek, recordingCapacity } from '../engine/systems/episodes'
@@ -31,7 +31,18 @@ const PersonalScreen = named(() => import('./screens/Personal'), 'PersonalScreen
 const CrisisScreen = named(() => import('./screens/Personal'), 'CrisisScreen')
 const ObjectiveScreen = named(() => import('./screens/Objective'), 'ObjectiveScreen')
 
-const NAV: { group: string; items: { id: Screen; label: string; icon: string }[] }[] = [
+type NavGroup = { group: string; items: { id: Screen; label: string; icon: string }[] }
+/** Quick mode keeps only the core loop: book, record, grow. */
+const QUICK_NAV: NavGroup[] = [
+  { group: 'Play', items: [
+    { id: 'dashboard', label: 'Home', icon: '🏠' }, { id: 'guests', label: 'Guests', icon: '👥' }, { id: 'studio', label: 'Record', icon: '🎙️' }, { id: 'episodes', label: 'Episodes', icon: '📼' }, { id: 'objective', label: 'The Legend', icon: '🏆' },
+  ] },
+  { group: 'Game', items: [
+    { id: 'achievements', label: 'Achievements', icon: '🏅' }, { id: 'saves', label: 'Saves', icon: '💾' }, { id: 'settings', label: 'Settings', icon: '⚙️' }, { id: 'help', label: 'How to play', icon: '❓' },
+  ] },
+]
+
+const NAV: NavGroup[] = [
   { group: 'Career', items: [
     { id: 'dashboard', label: 'Dashboard', icon: '📊' }, { id: 'planner', label: 'Weekly planner', icon: '🗓️' }, { id: 'objective', label: 'The Legend', icon: '🏆' },
   ] },
@@ -55,8 +66,9 @@ const NAV: { group: string; items: { id: Screen; label: string; icon: string }[]
 export function Shell() {
   const { game, screen, go, dispatch, toast } = useGame()
   const [navOpen, setNavOpen] = useState(false)
-  const [summary, setSummary] = useState<{ before: GameState; after: GameState } | null>(null)
+  const [summary, setSummary] = useState<WeekData | null>(null)
   const g = game!
+  const quick = g.config.playStyle === 'quick'
   const advance = () => {
     if (g.activeInterview) {
       const done = !!g.activeInterview.ended
@@ -65,21 +77,27 @@ export function Shell() {
       return
     }
     const before = g
+    const notes: string[] = []
+    if (quick) notes.push(...((dispatch({ type: 'autopilot' }).data as string[] | undefined) ?? []))
     const r = dispatch({ type: 'advanceWeek' })
     if (!r.ok || (r.message && !r.message.startsWith('Advanced'))) { toast(r.message ?? 'Could not advance.', 'bad'); return }
+    if (quick) notes.push(...((dispatch({ type: 'autopilot' }).data as string[] | undefined) ?? []))
     const after = useGame.getState().game!
-    setSummary({ before, after })
+    setSummary({ before, after, notes, quick })
   }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.altKey && (e.key === 'n' || e.key === 'N')) { e.preventDefault(); advance() }
     }
+    const onAdvance = () => advance()
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('mic-mogul:advance', onAdvance)
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('mic-mogul:advance', onAdvance) }
   })
   if (g.status !== 'active') return <EndScreen />
   const crises = g.crises.filter((c) => c.status === 'active').length + g.lawsuits.filter((l) => l.status === 'active').length
   const badges: Partial<Record<Screen, number>> = {
+    dashboard: quick ? g.decisions.length : 0,
     personal: g.decisions.length, crisis: crises, sponsors: g.sponsorOffers.length, company: g.business.networkOffer ? 1 : 0,
     studio: upcomingBookings(g).filter((b) => b.week <= g.week).length + (g.activeInterview ? 1 : 0),
   }
@@ -94,25 +112,26 @@ export function Shell() {
           <span aria-hidden><ShowCover podcast={g.podcast} size={34} /></span>
           <div className="leading-tight"><div className="text-sm font-bold">{g.podcast.name}</div><div className="text-[11px] text-muted">{dateLabel(g)} · Year {careerYear(g)}</div></div>
         </div>
-        <TopStat label="Cash" value={money(g.finance.cash)} tone={g.finance.cash < 0 ? 'bad' : undefined} />
-        <TopStat label="Listeners" value={fmt(g.audience.totalListeners)} />
-        <TopStat label="Rank" value={`#${fmt(playerRank(g))}`} />
-        <TopStat label="Energy" value={`${Math.round(g.player.energy)}`} tone={g.player.energy < 25 ? 'bad' : undefined} />
-        <TopStat label="Episodes this week" value={`${eps}/${cap}`} />
+        <TopStat icon="💵" label="Cash" value={money(g.finance.cash)} tone={g.finance.cash < 0 ? 'bad' : undefined} />
+        <TopStat icon="🎧" label="Listeners" value={fmt(g.audience.totalListeners)} />
+        <TopStat icon="📈" label="Rank" value={`#${fmt(playerRank(g))}`} />
+        <TopStat icon="⚡" label="Energy" value={`${Math.round(g.player.energy)}`} tone={g.player.energy < 25 ? 'bad' : undefined} bar={g.player.energy} />
+        <TopStat icon="🎙️" label="Episodes this week" value={`${eps}/${cap}`} />
+        {quick && <span className="hidden rounded-full border border-accent2/50 px-2 py-0.5 text-[11px] text-accent2 md:inline" title="Your team handles money, staff, sponsors, crises and your schedule. Change in Settings.">⚡ Quick mode</span>}
         <div className="ml-auto flex items-center gap-2">
           <Button variant="primary" onClick={advance} title="Advance to next week (Alt+N)">Next week ▶</Button>
         </div>
       </header>
       <div className="grid grid-cols-4 gap-1 border-b border-line bg-panel px-3 py-1 text-center sm:hidden" aria-label="Key numbers">
-        <MiniStat label="Cash" value={money(g.finance.cash)} bad={g.finance.cash < 0} />
-        <MiniStat label="Listeners" value={fmt(g.audience.totalListeners)} />
-        <MiniStat label="Energy" value={`${Math.round(g.player.energy)}`} bad={g.player.energy < 25} />
-        <MiniStat label="Episodes" value={`${eps}/${cap}`} />
+        <MiniStat label="💵 Cash" value={money(g.finance.cash)} bad={g.finance.cash < 0} />
+        <MiniStat label="🎧 Listeners" value={fmt(g.audience.totalListeners)} />
+        <MiniStat label="⚡ Energy" value={`${Math.round(g.player.energy)}`} bad={g.player.energy < 25} />
+        <MiniStat label="🎙️ Episodes" value={`${eps}/${cap}`} />
       </div>
       <div className="flex min-h-0 flex-1">
         {navOpen && <div aria-hidden className="fixed inset-0 z-30 bg-black/50 lg:hidden" onClick={() => setNavOpen(false)} />}
         <nav aria-label="Main" className={cx('w-56 shrink-0 overflow-y-auto border-r border-line bg-panel p-2', navOpen ? 'fixed inset-y-0 left-0 z-40 mt-[52px]' : 'hidden lg:block')}>
-          {NAV.map((grp) => (
+          {(quick ? QUICK_NAV : NAV).map((grp) => (
             <div key={grp.group} className="mb-3">
               <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted">{grp.group}</div>
               {grp.items.map((it) => (
@@ -139,8 +158,15 @@ function MiniStat({ label, value, bad }: { label: string; value: string; bad?: b
   return <div className="leading-tight"><div className="text-[10px] text-muted">{label}</div><div className={cx('text-xs font-semibold tabular-nums', bad && 'text-bad')}>{value}</div></div>
 }
 
-function TopStat({ label, value, tone }: { label: string; value: string; tone?: 'bad' }) {
-  return <div className="hidden leading-tight sm:block"><div className="text-[10px] uppercase text-muted">{label}</div><div className={cx('text-sm font-semibold tabular-nums', tone === 'bad' && 'text-bad')}>{value}</div></div>
+function TopStat({ icon, label, value, tone, bar }: { icon: string; label: string; value: string; tone?: 'bad'; bar?: number }) {
+  return (
+    <div className="hidden items-center gap-1.5 leading-tight sm:flex" title={label}>
+      <span aria-hidden className="text-lg">{icon}</span>
+      <div><div className="text-[10px] uppercase text-muted">{label}</div><div className={cx('text-sm font-semibold tabular-nums', tone === 'bad' && 'text-bad')}>{value}</div>
+        {bar !== undefined && <div className="mt-0.5 h-1 w-12 rounded-full bg-panel2"><div className={cx('h-1 rounded-full', bar < 25 ? 'bg-bad' : bar < 50 ? 'bg-warn' : 'bg-good')} style={{ width: `${Math.max(0, Math.min(100, bar))}%` }} /></div>}
+      </div>
+    </div>
+  )
 }
 
 function ScreenView({ screen }: { screen: Screen }) {
@@ -171,39 +197,77 @@ function ScreenView({ screen }: { screen: Screen }) {
   }
 }
 
-function WeekSummary({ data, onClose }: { data: { before: GameState; after: GameState } | null; onClose: () => void }) {
+type WeekData = { before: GameState; after: GameState; notes: string[]; quick: boolean }
+
+const LEDGER_LABEL: Record<string, string> = {
+  advertising: '📢 Ads', sponsorships: '🤝 Sponsors', memberships: '💳 Members', merch: '👕 Merch', dayJob: '💼 Day job', tour: '🎟️ Tour',
+  living: '🏠 Living', rent: '🏢 Studio rent', equipment: '🎚️ Gear upkeep', marketing: '📣 Marketing', salaries: '👥 Salaries', guestFees: '🎤 Guest fees',
+}
+const ledgerLabel = (k: string) => LEDGER_LABEL[k] ?? k.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase())
+
+function WeekSummary({ data, onClose }: { data: WeekData | null; onClose: () => void }) {
+  const [showAll, setShowAll] = useState(false)
   if (!data) return null
-  const { before, after } = data
-  const dl = after.audience.totalListeners - before.audience.totalListeners
-  const dc = after.finance.cash - before.finance.cash
-  const entries: LogEntry[] = after.log.filter((l) => l.week === before.week).slice(-14)
+  const { before, after, notes, quick } = data
+  // measure from the start of the week, so episodes published earlier this week count
+  const start = before.stats[before.stats.length - 1]
+  const dl = after.audience.totalListeners - (start?.listeners ?? before.audience.totalListeners)
+  const dc = after.finance.cash - (start?.cash ?? before.finance.cash)
+  const dr = playerRank(before) - playerRank(after)
+  const de = after.player.energy - before.player.energy
+  const all: LogEntry[] = after.log.filter((l) => l.week === before.week)
+  const key = all.filter((l) => l.kind === 'good' || l.kind === 'bad' || l.kind === 'milestone')
+  const entries = (showAll ? all : (key.length ? key : all)).slice(showAll ? -30 : -6)
   const ledger = after.finance.weeklyLedger[after.finance.weeklyLedger.length - 1]
+  const rows = ledger ? [...Object.entries(ledger.income).map(([k, v]) => ({ k, v, inc: true })), ...Object.entries(ledger.expenses).map(([k, v]) => ({ k, v, inc: false }))].filter((r) => r.v > 0).sort((a, b) => b.v - a.v) : []
+  const maxRow = Math.max(1, ...rows.map((r) => r.v))
+  const eps = after.episodes.filter((e) => e.week === before.week)
+  const moment = eps.filter((e) => e.highlight?.kind === 'quote').sort((a, b) => b.metrics.viral - a.metrics.viral)[0]
+  const who = moment?.guestId ? after.guests.find((x) => x.id === moment.guestId)?.name : null
+  const icon = (k: LogEntry['kind']) => k === 'good' ? '✅' : k === 'bad' ? '⚠️' : k === 'milestone' ? '🌟' : k === 'money' ? '💵' : '•'
   return (
     <Modal open onClose={onClose} title={`Week ${before.week % 52 + 1} recap`}>
-      <div className="mb-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
-        <div><div className="text-xs text-muted">Listeners</div><div className={dl >= 0 ? 'text-good' : 'text-bad'}>{dl >= 0 ? '+' : ''}{fmt(dl)}</div></div>
-        <div><div className="text-xs text-muted">Cash</div><div className={dc >= 0 ? 'text-good' : 'text-bad'}>{dc >= 0 ? '+' : '−'}{money(Math.abs(dc)).replace('−', '')}</div></div>
-        <div><div className="text-xs text-muted">Rank</div><div>#{fmt(playerRank(after))}</div></div>
-        <div><div className="text-xs text-muted">Stress</div><div>{Math.round(after.player.stress)}</div></div>
+      <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <Delta4 icon="🎧" label="Listeners" v={dl} text={fmt(Math.abs(dl))} sub={`now ${fmt(after.audience.totalListeners)}`} />
+        <Delta4 icon="💵" label="Cash" v={dc} text={money(Math.abs(dc))} sub={`now ${money(after.finance.cash)}`} />
+        <Delta4 icon="📈" label="Rank" v={dr} text={`${fmt(Math.abs(dr))} places`} sub={`now #${fmt(playerRank(after))}`} />
+        <Delta4 icon="⚡" label="Energy" v={Math.round(de)} text={`${Math.abs(Math.round(de))}`} sub={`now ${Math.round(after.player.energy)}`} />
       </div>
-      {ledger && (
-        <div className="mb-3 rounded-lg bg-panel2 p-2 text-xs">
-          <div className="mb-1 font-semibold">Why your cash changed</div>
-          {Object.entries(ledger.income).map(([k, v]) => <div key={k} className="flex justify-between"><span>{k}</span><span className="text-good">+{money(v)}</span></div>)}
-          {Object.entries(ledger.expenses).map(([k, v]) => <div key={k} className="flex justify-between"><span>{k}</span><span className="text-bad">−{money(v).replace('$', '$')}</span></div>)}
+      {eps.length > 0 && (
+        <div className="mb-3 flex flex-wrap gap-2" aria-label="Episodes published this week">
+          {eps.map((e) => <div key={e.id} className="flex items-center gap-2 rounded-lg bg-panel2 px-2 py-1 text-xs"><ShowCover podcast={after.podcast} size={28} episode={e.number} /><div><div className="max-w-[10rem] truncate font-semibold">{e.title}</div><div className="text-good">+{fmt(e.newListeners)} new</div></div></div>)}
         </div>
       )}
-      {(() => {
-        const m = after.episodes.filter((e) => e.week === before.week && e.highlight?.kind === 'quote').sort((a, b) => b.metrics.viral - a.metrics.viral)[0]
-        if (!m) return null
-        const who = m.guestId ? after.guests.find((x) => x.id === m.guestId)?.name : null
-        return <div className="mb-3 rounded-lg border-l-4 border-accent2 bg-panel2 p-2 text-sm"><div className="text-xs font-semibold text-accent2">Moment of the week</div><span className="italic">“{m.highlight!.text}”</span>{who && <span className="text-muted"> — {who}, episode {m.number}</span>}</div>
-      })()}
-      {before.episodes.length === after.episodes.length && after.episodes.filter((e) => e.week === before.week).length === 0 && dl < 0 && <p className="mb-2 text-xs text-warn">You published nothing this week, so casual listeners drifted away.</p>}
-      <ul className="max-h-64 space-y-1 overflow-auto text-sm">
-        {entries.map((l, i) => <li key={i} className={cx(l.kind === 'bad' && 'text-bad', l.kind === 'good' && 'text-good', l.kind === 'milestone' && 'text-accent')}>• {l.text}</li>)}
+      {moment && <div className="mb-3 rounded-lg border-l-4 border-accent2 bg-panel2 p-2 text-sm"><div className="text-xs font-semibold text-accent2">💬 Moment of the week</div><span className="italic">“{moment.highlight!.text}”</span>{who && <span className="text-muted"> — {who}</span>}</div>}
+      {eps.length === 0 && dl < 0 && <p className="mb-2 rounded-lg bg-panel2 p-2 text-xs text-warn">📭 You published nothing this week, so casual listeners drifted away.</p>}
+      {rows.length > 0 && (
+        <details className="mb-3 rounded-lg bg-panel2 p-2" open={!quick}>
+          <summary className="cursor-pointer text-xs font-semibold">Where the money went</summary>
+          <div className="mt-2 space-y-1">{rows.map((r) => <HBar key={(r.inc ? '+' : '-') + r.k} label={ledgerLabel(r.k)} value={r.v} max={maxRow} tone={r.inc ? 'good' : 'bad'} text={`${r.inc ? '+' : '−'}${money(r.v)}`} />)}</div>
+        </details>
+      )}
+      {quick && notes.length > 0 && (
+        <div className="mb-3">
+          <div className="mb-1 text-xs font-semibold text-muted">🤖 Your team handled</div>
+          <div className="flex flex-wrap gap-1">{Array.from(new Set(notes)).map((n) => <span key={n} className="rounded-full bg-panel2 px-2 py-0.5 text-xs">{n}</span>)}</div>
+        </div>
+      )}
+      <ul className="max-h-56 space-y-1 overflow-auto text-sm">
+        {entries.map((l, i) => <li key={i} className={cx('flex gap-1.5', l.kind === 'bad' && 'text-bad', l.kind === 'good' && 'text-good', l.kind === 'milestone' && 'text-accent')}><span aria-hidden>{icon(l.kind)}</span><span>{l.text}</span></li>)}
       </ul>
+      {all.length > entries.length && !showAll && <button className="mt-1 text-xs text-muted underline" onClick={() => setShowAll(true)}>Show everything that happened ({all.length})</button>}
       <div className="mt-4 flex justify-end"><Button variant="primary" onClick={onClose} autoFocus>Continue</Button></div>
     </Modal>
+  )
+}
+
+function Delta4({ icon, label, v, text, sub }: { icon: string; label: string; v: number; text: string; sub: string }) {
+  return (
+    <div className="rounded-xl bg-panel2 p-2 text-center">
+      <div aria-hidden className="text-2xl">{icon}</div>
+      <div className="text-[10px] uppercase text-muted">{label}</div>
+      <div className={cx('text-base font-bold tabular-nums', v > 0 ? 'text-good' : v < 0 ? 'text-bad' : '')}>{v > 0 ? '▲ ' : v < 0 ? '▼ ' : '± '}{text}</div>
+      <div className="text-[11px] text-muted tabular-nums">{sub}</div>
+    </div>
   )
 }

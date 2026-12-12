@@ -21,7 +21,8 @@ export function coachSteps(g: GameState, visited: readonly Screen[]): CoachStep[
   const guestEpisode = g.episodes.some((e) => e.guestId)
   const recording = !!g.activeInterview
   const weekPlayed = g.finance.weeklyLedger.length > 0
-  return [
+  const quick = g.config.playStyle === 'quick'
+  const steps: CoachStep[] = [
     {
       id: 'goal', title: 'Know the goal', screen: 'objective', action: `Open ${legend.name}`,
       body: `You win the career by recording and publishing a great interview with ${legend.name}. Everything you do builds the reach, reputation and contacts to get that booking.`,
@@ -68,6 +69,17 @@ export function coachSteps(g: GameState, visited: readonly Screen[]): CoachStep[
       done: guestEpisode,
     },
   ]
+  if (!quick) return steps
+  // Quick mode: the team plans hours and runs the money, and invites/publishing are one tap
+  const QUICK_TEXT: Record<string, string> = {
+    book: 'Tap Invite on a guest card. 🟢 means they will probably say yes. Guests come on a week or two later.',
+    solo: 'While you wait for your guest, tap “Solo episode” to record on your favourite topics.',
+    talk: 'Tap a question card. Watch the faces: 😀 means it landed. Short on time? “Finish it for me” lets your producer wrap up.',
+    publish: 'Tap “Publish episode”. Your team picks a good edit, headline and clips.',
+    week: 'Press “Next week ▶”. Your team handles your schedule, money and sponsors; the recap shows what changed.',
+    guest: 'When the booked week arrives your guest appears under Record. Ask about the topics they care about.',
+  }
+  return steps.filter((s) => s.id !== 'plan' && s.id !== 'money').map((s) => (QUICK_TEXT[s.id] ? { ...s, body: QUICK_TEXT[s.id] } : s))
 }
 
 /** Older or advanced saves skip the tour unless the player asks for it. */

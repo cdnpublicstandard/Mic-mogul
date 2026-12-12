@@ -109,7 +109,8 @@ export const useGame = create<Store>((set, get) => ({
   coachHidden: false,
   setCoachHidden: (coachHidden) => { set({ coachHidden }); writeCoach(get().game, get().coachVisited, coachHidden) },
   start: (input) => {
-    const g = newGame(input)
+    let g = newGame(input)
+    if (g.config.playStyle === 'quick') g = apply(g, { type: 'autopilot' }).state
     set({ game: g, menu: null, screen: 'help', coachVisited: [], coachHidden: false })
     const s = storage()
     if (s) saveSlot(s, AUTOSAVE, g, 'Autosave')

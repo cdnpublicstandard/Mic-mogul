@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { GuestFace, ShowCover } from '../art'
 import { useGame } from '../../store/game'
-import { Button, Card, Confirm, Empty, Field, Meter, Pill, cx, fmt, inputCls } from '../components/kit'
+import { Button, Card, Confirm, Empty, Field, Meter, Pill, Ring, Stars, cx, fmt, inputCls } from '../components/kit'
+import { QUICK_PUBLISH } from '../../engine/systems/autopilot'
 import { guestById, themeName } from '../../engine/systems/util'
 import { upcomingBookings, weekLabel } from '../../engine/systems/booking'
 import { canRecord, episodesThisWeek, recordingCapacity } from '../../engine/systems/episodes'
@@ -37,6 +38,62 @@ function PrepControls({ b }: { b: Booking }) {
   )
 }
 
+const Q_ICON: Record<string, string> = {
+  friendly: '🤝', personal: '💬', investigative: '🔍', challenging: '🎯', humorous: '😂', philosophical: '🤔', technical: '⚙️',
+  political: '🏛️', controversial: '🌶️', emotional: '❤️', adversarial: '⚔️', evidence: '📑', followup: '↪️', letTalk: '🤫', interrupt: '✋', changeTopic: '🔀', callback: '🔁', custom: '✍️',
+}
+const MOOD: Record<string, string> = { good: '😀', ok: '🙂', bad: '😬' }
+
+function QuickStudio() {
+  const { game, dispatch, go, toast } = useGame()
+  const g = game!
+  const due = upcomingBookings(g).filter((b) => b.week <= g.week)
+  const later = upcomingBookings(g).filter((b) => b.week > g.week)
+  const blocker = canRecord(g)
+  const hot = [...THEMES].sort((a, b) => (g.themes[b.id]?.popularity ?? 0) - (g.themes[a.id]?.popularity ?? 0))[0]
+  const mine = g.player.interests.slice(0, 2)
+  const start = (r: { ok: boolean; message: string | null }) => { if (r.ok) go('interview'); else toast(r.message ?? 'Cannot record', 'bad') }
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-bold">Record</h1>
+        <div className="flex gap-1" aria-label={`${episodesThisWeek(g)} of ${recordingCapacity(g)} episodes recorded this week`}>{Array.from({ length: recordingCapacity(g) }, (_, i) => <span key={i} className={cx('h-3 w-8 rounded-full', i < episodesThisWeek(g) ? 'bg-good' : 'bg-panel2')} />)}</div>
+      </div>
+      {blocker && <p role="status" className="rounded-lg border border-warn/40 bg-panel p-3 text-sm text-warn">⏸️ {blocker.replace(' in the weekly planner', '')}</p>}
+      {due.length > 0 && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {due.map((b) => { const guest = guestById(g, b.guestId)!; return (
+            <div key={b.id} className="flex flex-col items-center gap-2 rounded-xl border border-accent/50 bg-panel p-4 text-center">
+              <GuestFace g={g} guest={guest} size={88} />
+              <div className="text-lg font-bold">{b.isLegend ? '🏆 ' : ''}{guest.name}</div>
+              <div className="flex flex-wrap justify-center gap-1">{b.agreedThemes.map((t) => <span key={t} className="rounded-full bg-panel2 px-2 py-0.5 text-xs">{themeName(t)}</span>)}</div>
+              <Button variant="primary" disabled={!!blocker} onClick={() => start(dispatch({ type: 'startInterview', bookingId: b.id }))}>🎙️ Start recording</Button>
+            </div>
+          ) })}
+        </div>
+      )}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <button disabled={!!blocker || !mine.length} onClick={() => start(dispatch({ type: 'startSolo', themes: mine }))} className="flex items-center gap-3 rounded-xl border border-line bg-panel p-4 text-left hover:border-accent disabled:opacity-40">
+          <ShowCover podcast={g.podcast} size={56} />
+          <span><span className="block font-semibold">Solo episode</span><span className="block text-xs text-muted">On your favourite topics: {mine.map(themeName).join(', ')}</span></span>
+        </button>
+        {hot && <button disabled={!!blocker} onClick={() => start(dispatch({ type: 'startSolo', themes: [hot.id] }))} className="flex items-center gap-3 rounded-xl border border-line bg-panel p-4 text-left hover:border-accent disabled:opacity-40">
+          <span aria-hidden className="flex h-14 w-14 items-center justify-center rounded-xl bg-panel2 text-3xl">🔥</span>
+          <span><span className="block font-semibold">Hot-topic solo</span><span className="block text-xs text-muted">Everyone is talking about {hot.name}</span></span>
+        </button>}
+      </div>
+      {later.length > 0 && (
+        <Card title="Coming up">
+          <div className="flex flex-wrap gap-2">{later.map((b) => { const guest = guestById(g, b.guestId)!; return (
+            <div key={b.id} className="flex items-center gap-2 rounded-full bg-panel2 py-1 pl-1 pr-3 text-xs"><GuestFace g={g} guest={guest} size={28} /><span className="font-semibold">{guest.name.split(' ')[0]}</span><span className="text-muted">{weekLabel(g, b.week)}</span></div>
+          ) })}</div>
+        </Card>
+      )}
+      {due.length === 0 && later.length === 0 && <p className="text-sm text-muted">No guests booked. <button className="underline" onClick={() => go('guests')}>Invite someone</button>: guests come on a week or two later.</p>}
+    </div>
+  )
+}
+
 export function Studio() {
   const { game, dispatch, go, toast } = useGame()
   const g = game!
@@ -47,11 +104,12 @@ export function Studio() {
   if (g.activeInterview) {
     return (
       <Card title="Recording in progress">
-        <p className="mb-3 text-sm">You have a recording open.</p>
+        <p className="mb-3 text-sm">🔴 You have a recording open.</p>
         <Button variant="primary" onClick={() => go(g.activeInterview!.ended ? 'publish' : 'interview')}>{g.activeInterview.ended ? 'Edit & publish' : 'Return to the interview'}</Button>
       </Card>
     )
   }
+  if (g.config.playStyle === 'quick') return <QuickStudio />
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Record</h1>
@@ -103,7 +161,7 @@ export function Studio() {
 }
 
 export function InterviewScreen() {
-  const { game, dispatch, go } = useGame()
+  const { game, dispatch, go, toast } = useGame()
   const g = game!
   const s = g.activeInterview
   const [custom, setCustom] = useState('')
@@ -116,6 +174,8 @@ export function InterviewScreen() {
   const legend = legendDisplay(g.config.realPersonContent)
   const name = guest ? (s.isLegend ? legend.name : guest.name) : 'Solo'
   const preview = custom.trim() ? classifyQuestion(custom) : null
+  const quick = g.config.playStyle === 'quick'
+  const autoHost = () => { const r = dispatch({ type: 'autoHost' }); if (!r.ok && r.message) toast(r.message, 'info') }
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -129,11 +189,11 @@ export function InterviewScreen() {
             {s.turns.length === 0 && <p className="text-sm text-muted">{guest ? `${guest.name.split(' ')[0]} settles in. Topics: ${s.themes.map(themeName).join(', ')}.` : 'The red light is on.'}</p>}
             {s.turns.map((t, i) => (
               <div key={i} className="text-sm">
-                <div className="font-medium text-accent2">You{t.category !== 'followup' && t.category !== 'letTalk' && t.category !== 'interrupt' && t.category !== 'changeTopic' ? ` (${CATEGORY_LABELS[t.category as keyof typeof CATEGORY_LABELS] ?? t.category})` : ''}: <span className="font-normal text-ink">{t.question}</span></div>
-                <div className={cx('mt-0.5 text-ink/90', t.revelation && 'rounded border border-accent2/60 p-1.5')}>{t.revelation && <span className="mr-1 font-semibold text-accent2">Revelation.</span>}{t.answer}{t.clip && <span className="ml-1 rounded bg-accent2/20 px-1 text-[10px] text-accent2">clip moment</span>}</div>
+                <div className="font-medium text-accent2"><span aria-hidden>{Q_ICON[t.category] ?? '🎙️'} </span>You{t.category !== 'followup' && t.category !== 'letTalk' && t.category !== 'interrupt' && t.category !== 'changeTopic' ? ` (${CATEGORY_LABELS[t.category as keyof typeof CATEGORY_LABELS] ?? t.category})` : ''}: <span className="font-normal text-ink">{t.question}</span></div>
+                <div className={cx('mt-0.5 text-ink/90', t.revelation && 'rounded border border-accent2/60 p-1.5')}>{t.mood && <span aria-label={`Reaction: ${t.mood}`} className="mr-1">{MOOD[t.mood]}</span>}{t.revelation && <span className="mr-1 font-semibold text-accent2">Revelation.</span>}{t.answer}{t.clip && <span className="ml-1 rounded bg-accent2/20 px-1 text-[10px] text-accent2">clip moment</span>}</div>
                 {t.quote && <blockquote className="mt-1 rounded-lg border-l-4 border-accent2 bg-panel2 px-3 py-1.5"><span className="italic">“{t.quote}”</span> <span className="text-[11px] font-semibold text-accent2">Viral moment: this line will travel.</span></blockquote>}
                 {t.note && <div role="status" className={cx('mt-1 text-xs font-semibold', t.mood === 'bad' ? 'text-warn' : 'text-good')}>{t.note}</div>}
-                <div className="mt-0.5 flex flex-wrap gap-1 text-[11px]">{Object.entries(t.deltas).filter(([, v]) => v && Math.abs(v) >= 1).map(([k, v]) => <span key={k} className={(k === 'controversy' ? -1 : 1) * (v ?? 0) > 0 ? 'text-good' : 'text-bad'}>{k} {v! > 0 ? '+' : ''}{Math.round(v!)}</span>)}</div>
+                {!quick && <div className="mt-0.5 flex flex-wrap gap-1 text-[11px]">{Object.entries(t.deltas).filter(([, v]) => v && Math.abs(v) >= 1).map(([k, v]) => <span key={k} className={(k === 'controversy' ? -1 : 1) * (v ?? 0) > 0 ? 'text-good' : 'text-bad'}>{k} {v! > 0 ? '+' : ''}{Math.round(v!)}</span>)}</div>}
               </div>
             ))}
           </div>
@@ -141,23 +201,24 @@ export function InterviewScreen() {
             <div className="mt-4 space-y-3 border-t border-line pt-3">
               <div className="text-xs font-semibold text-muted">Suggested questions · current topic: {themeName(s.currentTheme)}</div>
               <div className="grid gap-2 sm:grid-cols-2">
-                {opts.map((o, i) => <button key={i} onClick={() => dispatch({ type: 'turn', action: { kind: 'question', category: o.category, text: o.text } })} className="rounded-lg border border-line bg-panel2 p-2 text-left text-sm hover:border-accent"><span className="block text-[10px] uppercase text-muted">{CATEGORY_LABELS[o.category]}</span>{o.text}</button>)}
+                {opts.map((o, i) => <button key={i} onClick={() => dispatch({ type: 'turn', action: { kind: 'question', category: o.category, text: o.text } })} className="flex gap-2 rounded-lg border border-line bg-panel2 p-2 text-left text-sm hover:border-accent"><span aria-hidden className="text-xl">{Q_ICON[o.category]}</span><span><span className="block text-[10px] uppercase text-muted">{CATEGORY_LABELS[o.category]}</span>{o.text}</span></button>)}
               </div>
-              <form onSubmit={(e) => { e.preventDefault(); if (custom.trim()) { dispatch({ type: 'turn', action: { kind: 'custom', text: custom } }); setCustom('') } }} className="flex gap-2">
+              {!quick && <form onSubmit={(e) => { e.preventDefault(); if (custom.trim()) { dispatch({ type: 'turn', action: { kind: 'custom', text: custom } }); setCustom('') } }} className="flex gap-2">
                 <input className={cx(inputCls, 'flex-1')} placeholder="Write your own question…" value={custom} maxLength={280} onChange={(e) => setCustom(e.target.value)} aria-label="Custom question" />
                 <Button type="submit" disabled={!custom.trim()}>Ask</Button>
-              </form>
-              {preview && <p className="text-[11px] text-muted">Reads as: {CATEGORY_LABELS[preview.category]} · phrasing quality {Math.round(preview.quality)}</p>}
+              </form>}
+              {!quick && preview && <p className="text-[11px] text-muted">Reads as: {CATEGORY_LABELS[preview.category]} · phrasing quality {Math.round(preview.quality)}</p>}
               <div className="flex flex-wrap gap-2">
-                <Button size="sm" onClick={() => dispatch({ type: 'turn', action: { kind: 'followup' } })} disabled={s.turns.length === 0}>Follow up</Button>
-                <Button size="sm" onClick={() => dispatch({ type: 'turn', action: { kind: 'callback' } })} disabled={!callbackAvailable(s)} title="Go back to an earlier strong answer. Once per interview.">Call back</Button>
-                <Button size="sm" onClick={() => dispatch({ type: 'turn', action: { kind: 'evidence' } })}>Request evidence</Button>
-                <Button size="sm" onClick={() => dispatch({ type: 'turn', action: { kind: 'letTalk' } })}>Let them talk</Button>
-                <Button size="sm" onClick={() => dispatch({ type: 'turn', action: { kind: 'interrupt' } })}>Interrupt</Button>
-                <select className={cx(inputCls, 'py-1 text-xs')} value="" onChange={(e) => e.target.value && dispatch({ type: 'turn', action: { kind: 'changeTopic', themeId: e.target.value } })} aria-label="Change topic">
+                <Button size="sm" onClick={() => dispatch({ type: 'turn', action: { kind: 'followup' } })} disabled={s.turns.length === 0}>↪️ Follow up</Button>
+                {!quick && <Button size="sm" onClick={() => dispatch({ type: 'turn', action: { kind: 'callback' } })} disabled={!callbackAvailable(s)} title="Go back to an earlier strong answer. Once per interview.">🔁 Call back</Button>}
+                {!quick && <Button size="sm" onClick={() => dispatch({ type: 'turn', action: { kind: 'evidence' } })}>📑 Request evidence</Button>}
+                <Button size="sm" onClick={() => dispatch({ type: 'turn', action: { kind: 'letTalk' } })}>🤫 Let them talk</Button>
+                {!quick && <Button size="sm" onClick={() => dispatch({ type: 'turn', action: { kind: 'interrupt' } })}>✋ Interrupt</Button>}
+                {quick && !s.isLegend && <Button size="sm" variant="primary" onClick={autoHost} title="Your producer steers the rest of the conversation sensibly.">🤖 Finish it for me</Button>}
+                {!quick && <select className={cx(inputCls, 'py-1 text-xs')} value="" onChange={(e) => e.target.value && dispatch({ type: 'turn', action: { kind: 'changeTopic', themeId: e.target.value } })} aria-label="Change topic">
                   <option value="">Change topic…</option>
                   {Array.from(new Set([...(guest?.interests ?? []), ...s.themes, ...g.player.interests])).filter((t) => t !== s.currentTheme).map((t) => <option key={t} value={t}>{themeName(t)}</option>)}
-                </select>
+                </select>}
                 <Button size="sm" variant="danger" onClick={() => setConfirmEnd(true)}>End early</Button>
               </div>
             </div>
@@ -169,6 +230,18 @@ export function InterviewScreen() {
           )}
         </Card>
         <div className="space-y-4">
+          {quick ? (
+            <Card title="Live read">
+              <div className="grid grid-cols-3 gap-2">
+                {guest && <Ring value={s.trust} label="😊 Comfort" />}
+                <Ring value={s.metrics.engagement} label="🎧 Engaging" />
+                <Ring value={s.metrics.quality} label="⭐ Quality" />
+                {guest && <Ring value={s.metrics.guestSatisfaction} label="🤝 Guest happy" />}
+                <Ring value={s.metrics.viral} label="🚀 Viral" color="var(--accent2)" />
+              </div>
+              {guest && <p className="mt-2 text-xs text-muted" role="status">{readTheRoom(g, s)}</p>}
+            </Card>
+          ) : <>
           <Card title="Live read">
             <div className="space-y-2">
               {guest && <Meter label={`${name.split(' ')[0]}’s comfort`} value={s.trust} />}
@@ -188,6 +261,7 @@ export function InterviewScreen() {
             <p className="mt-1 text-xs">Clip moments so far: {s.turns.filter((t) => t.clip).length}</p>
             <p className="mt-2 text-xs text-muted">Preparation boosts investigative, technical and evidence questions. Research hours in the weeks before an interview build it up.</p>
           </Card>
+          </>}
         </div>
       </div>
       <Confirm open={confirmEnd} onClose={() => setConfirmEnd(false)} title="End the interview early?" body={guest ? 'Ending early lowers episode quality and annoys your guest.' : 'Ending early lowers episode quality.'} confirmLabel="End now" danger onConfirm={() => dispatch({ type: 'turn', action: { kind: 'end' } })} />
@@ -206,6 +280,34 @@ export function PublishScreen() {
   const [clips, setClips] = useState(2)
   const [cut, setCut] = useState(false)
   const [confirmShelve, setConfirmShelve] = useState(false)
+  const quick = g.config.playStyle === 'quick'
+  const [custom, setCustomise] = useState(false)
+  const publish = (options: Parameters<typeof dispatch>[0] & { type: 'publish' }) => {
+    const r = dispatch(options)
+    if (!r.ok) { toast(r.message ?? 'Could not publish', 'bad'); return }
+    const ep = r.data as Episode
+    toast(`Published! +${fmt(ep.newListeners)} new listeners.`, 'good')
+    go(useGame.getState().game!.status === 'active' ? (quick ? 'dashboard' : 'episodes') : 'dashboard')
+  }
+  if (s && s.ended && quick && !custom) {
+    return (
+      <div className="mx-auto max-w-xl space-y-4 text-center">
+        <ShowCover podcast={g.podcast} size={120} episode={g.episodes.length + 1} className="mx-auto" />
+        <h1 className="text-2xl font-bold">{guest ? `${guest.name} is in the can!` : 'Recording done!'}</h1>
+        <div className="flex justify-center gap-4">
+          <Ring value={s.metrics.quality} label="⭐ Quality" size={72} />
+          {guest && <Ring value={s.metrics.guestSatisfaction} label="🤝 Guest happy" size={72} />}
+          <Ring value={s.metrics.viral} label="🚀 Viral" size={72} color="var(--accent2)" />
+        </div>
+        <p className="text-sm text-muted">{interviewOutcomeText(s)}</p>
+        <div className="flex flex-col items-center gap-2">
+          <Button variant="primary" onClick={() => publish({ type: 'publish', options: { ...QUICK_PUBLISH, title } })}>🚀 Publish episode</Button>
+          <div className="flex gap-2"><Button size="sm" variant="ghost" onClick={() => setCustomise(true)}>Customise packaging</Button><Button size="sm" variant="ghost" onClick={() => setConfirmShelve(true)}>Shelve it</Button></div>
+        </div>
+        <Confirm open={confirmShelve} onClose={() => setConfirmShelve(false)} title="Shelve this recording?" body={guest ? 'Your guest will be annoyed that their interview never aired.' : 'The recording will be discarded.'} confirmLabel="Shelve" danger onConfirm={() => { dispatch({ type: 'discardRecording' }); go('studio') }} />
+      </div>
+    )
+  }
   if (!s || !s.ended) return <Card><Empty>Nothing to publish yet. <Button size="sm" onClick={() => go('studio')}>Go to the studio</Button></Empty></Card>
   return (
     <div className="space-y-4">
@@ -236,13 +338,7 @@ export function PublishScreen() {
         </Card>
       </div>
       <div className="flex gap-2">
-        <Button variant="primary" onClick={() => {
-          const r = dispatch({ type: 'publish', options: { title, editLevel, headlineStyle: headline, clips, cutControversy: cut } })
-          if (!r.ok) { toast(r.message ?? 'Could not publish', 'bad'); return }
-          const ep = r.data as Episode
-          toast(`Published! +${fmt(ep.newListeners)} new listeners.`, 'good')
-          go(useGame.getState().game!.status === 'active' ? 'episodes' : 'dashboard')
-        }}>Publish episode</Button>
+        <Button variant="primary" onClick={() => publish({ type: 'publish', options: { title, editLevel, headlineStyle: headline, clips, cutControversy: cut } })}>🚀 Publish episode</Button>
         <Button variant="danger" onClick={() => setConfirmShelve(true)}>Shelve recording</Button>
       </div>
       <Confirm open={confirmShelve} onClose={() => setConfirmShelve(false)} title="Shelve this recording?" body={guest ? 'Your guest will be annoyed that their interview never aired.' : 'The recording will be discarded.'} confirmLabel="Shelve" danger onConfirm={() => { dispatch({ type: 'discardRecording' }); go('studio') }} />
@@ -264,13 +360,28 @@ export function Episodes() {
         <input className={inputCls} placeholder="Search titles" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search episodes" />
         <select className={inputCls} value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort episodes"><option value="recent">Most recent</option><option value="quality">Best quality</option><option value="growth">Most growth</option></select>
       </div>
-      {list.length === 0 ? <Empty>No episodes yet. Record one in the studio.</Empty> : (
+      {list.length === 0 ? <Empty>No episodes yet. Record one in the studio.</Empty> : g.config.playStyle === 'quick' ? (
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {list.slice(0, 60).map((e) => { const guest = e.guestId ? guestById(g, e.guestId) : null; return (
+            <div key={e.id} className="flex gap-3 rounded-xl border border-line bg-panel p-3">
+              {guest ? <GuestFace g={g} guest={guest} size={56} /> : <ShowCover podcast={g.podcast} size={56} episode={e.number} />}
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-semibold">{e.isLegend ? '🏆 ' : ''}#{e.number} {e.title}</div>
+                <div className="text-xs"><Stars value={e.metrics.quality} label="Quality" /></div>
+                <div className="text-xs"><span className="text-good">▲ {fmt(e.newListeners)}</span>{e.lostListeners > 0 && <span className="ml-2 text-bad">▼ {fmt(e.lostListeners)}</span>}</div>
+                {e.highlight?.kind === 'quote' && <div className="truncate text-[11px] italic text-accent2">“{e.highlight.text}”</div>}
+                {e.highlight?.kind === 'revelation' && <div className="text-[11px] text-accent2">💥 Revelation</div>}
+              </div>
+            </div>
+          ) })}
+        </div>
+      ) : (
         <Card>
           <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Scrollable table">
             <table className="w-full text-sm">
               <thead><tr className="text-left text-xs text-muted"><th>#</th><th>Title</th><th>Week</th><th className="text-right">Quality</th><th className="text-right">Guest sat.</th><th className="text-right">Controversy</th><th className="text-right">New</th><th className="text-right">Lost</th></tr></thead>
               <tbody>{list.slice(0, 200).map((e) => (
-                <tr key={e.id} className="border-t border-line"><td className="py-1">{e.number}</td><td>{e.isLegend ? '🏆 ' : ''}{e.title}{e.highlight && <div className="text-[11px] text-accent2">{e.highlight.kind === 'quote' ? `“${e.highlight.text}”` : e.highlight.kind === 'revelation' ? 'Revelation: a story never told before' : 'Clip moment'}</div>}</td><td>{e.week + 1}</td><td className="text-right">{Math.round(e.metrics.quality)}</td><td className="text-right">{e.guestId ? Math.round(e.metrics.guestSatisfaction) : '—'}</td><td className="text-right">{Math.round(e.metrics.controversy)}</td><td className="text-right text-good">+{fmt(e.newListeners)}</td><td className="text-right text-bad">−{fmt(e.lostListeners)}</td></tr>
+                <tr key={e.id} className="border-t border-line"><td className="py-1">{e.number}</td><td>{e.isLegend ? '🏆 ' : ''}{e.title}{e.highlight && <div className="text-[11px] text-accent2">{e.highlight.kind === 'quote' ? `“${e.highlight.text}”` : e.highlight.kind === 'revelation' ? 'Revelation: a story never told before' : 'Clip moment'}</div>}</td><td>{e.week + 1}</td><td className="whitespace-nowrap text-right"><Stars value={e.metrics.quality} label="Quality" /> {Math.round(e.metrics.quality)}</td><td className="text-right">{e.guestId ? Math.round(e.metrics.guestSatisfaction) : '—'}</td><td className="text-right">{Math.round(e.metrics.controversy)}</td><td className="text-right text-good">+{fmt(e.newListeners)}</td><td className="text-right text-bad">−{fmt(e.lostListeners)}</td></tr>
               ))}</tbody>
             </table>
           </div>

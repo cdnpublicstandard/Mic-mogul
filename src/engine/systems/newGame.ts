@@ -23,6 +23,7 @@ export interface NewGameInput {
   seed: number
   difficulty: Difficulty
   mode?: GameConfig['mode']
+  playStyle?: GameConfig['playStyle']
   careerLimitYears?: number | null
   player: Omit<Player, 'skills' | 'skillXp' | 'energy' | 'stress' | 'burnout' | 'health' | 'satisfaction' | 'relationshipStability' | 'motivation' | 'hasDayJob'>
   podcast: Omit<Podcast, 'launchedWeek' | 'formatChangedWeek'>
@@ -47,11 +48,13 @@ export function legacyTimePlan(dayJobHours: number): TimeAllocation {
  * rising by about 11 a week before publishing (one episode costs 8). Side work is dropped first,
  * then family time, and only then are day-job hours cut (never below 10).
  */
-export function defaultTimePlan(dayJobHours: number, weeklyHours = 70): TimeAllocation {
-  const p: TimeAllocation = { dayJob: dayJobHours, recording: HOURS_PER_EPISODE + 1, research: 3, networking: 2, marketing: 2, business: 1, training: 1, family: 4, health: 3, rest: 8 }
+export function defaultTimePlan(dayJobHours: number, weeklyHours = 70, episodes = 1): TimeAllocation {
+  // aim for energy to rise ~3/week after the 8 energy each published episode costs
+  const target = 3 + 8 * episodes
+  const p: TimeAllocation = { dayJob: dayJobHours, recording: HOURS_PER_EPISODE * episodes + 1, research: 3, networking: 2, marketing: 2, business: 1, training: 1, family: 4, health: 3, rest: 8 }
   const restNeeded = () => {
     const work = WORK_ACTIVITIES.reduce((s, a) => s + p[a], 0)
-    return Math.max(8, Math.ceil((11 - 12 - p.health * 0.6 + work * 0.55) / 1.2))
+    return Math.max(8, Math.ceil((target - 12 - p.health * 0.6 + work * 0.55) / 1.2))
   }
   const total = () => Object.values(p).reduce((s, v) => s + v, 0)
   const trims: (keyof TimeAllocation)[] = ['training', 'business', 'marketing', 'networking', 'research', 'family', 'family', 'health']
@@ -100,6 +103,7 @@ export function newGame(input: NewGameInput): GameState {
   const config: GameConfig = {
     difficulty: input.difficulty,
     mode: input.mode ?? 'career',
+    playStyle: input.playStyle ?? 'indepth',
     careerLimitYears: input.careerLimitYears === undefined ? 20 : input.careerLimitYears,
     realPersonContent: false,
     weeklyHours: diff.hours,

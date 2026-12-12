@@ -6,7 +6,7 @@ import { CATEGORIES, PLATFORMS, PODCAST_FORMATS } from '../../engine/content/cat
 import { THEMES } from '../../engine/content/themes'
 import { randomPlayerInput, type NewGameInput } from '../../engine/systems/newGame'
 import { hashSeed } from '../../engine/rng'
-import type { Difficulty, PoliticalAxis } from '../../engine/types'
+import type { Difficulty, PlayStyle, PoliticalAxis } from '../../engine/types'
 import { legendDisplay } from '../../engine/licensing'
 import { checkPack, type PackCheck } from '../../engine/content/packs'
 
@@ -87,11 +87,38 @@ const AXES_UI: { key: PoliticalAxis; left: string; right: string }[] = [
   { key: 'openness', left: 'Closed to opposing views', right: 'Seeks opposing views' },
 ]
 
+const BG_ICON: Record<string, string> = {
+  unemployed: '🛋️', student: '🎓', journalist: '📰', comedian: '🎤', athlete: '🏅', entrepreneur: '🚀', academic: '📚', tradesperson: '🔧', veteran: '🎖️', politician: '🏛️',
+  radio: '📻', creator: '📱', corporate: '💼', professional: '🧑‍💻', lawyer: '⚖️', doctor: '🩺', musician: '🎸', activist: '📢', scientist: '🔬', heir: '💎', teacher: '🍎',
+}
+
+function StyleChoice({ onPick }: { onPick: (s: PlayStyle) => void }) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <button onClick={() => onPick('quick')} className="rounded-2xl border-2 border-accent bg-panel p-5 text-left hover:bg-panel2">
+        <div aria-hidden className="mb-2 text-5xl">⚡</div>
+        <div className="text-xl font-bold">Quick</div>
+        <p className="mt-1 text-sm text-muted">Book guests, record, grow. Your team runs the money, schedule, sponsors and crises. One-tap invites and publishing. Set up in under a minute.</p>
+        <div className="mt-3 flex flex-wrap gap-1 text-xs"><Pill tone="good">5 screens</Pill><Pill tone="good">Auto-management</Pill><Pill tone="good">Great on phones</Pill></div>
+      </button>
+      <button onClick={() => onPick('indepth')} className="rounded-2xl border-2 border-line bg-panel p-5 text-left hover:border-accent">
+        <div aria-hidden className="mb-2 text-5xl">🧠</div>
+        <div className="text-xl font-bold">In-depth</div>
+        <p className="mt-1 text-sm text-muted">The full simulation. Plan every hour, prepare dossiers, write your own questions, run the finances, hire staff and handle every crisis yourself.</p>
+        <div className="mt-3 flex flex-wrap gap-1 text-xs"><Pill>18 screens</Pill><Pill>Full control</Pill><Pill>Detailed character</Pill></div>
+      </button>
+      <p className="text-xs text-muted sm:col-span-2">You can switch at any time in Settings.</p>
+    </div>
+  )
+}
+
 export function NewCareer() {
   const { setMenu, start } = useGame()
   const [seedText, setSeedText] = useState(String(Math.floor(Math.random() * 1e6)))
   const seed = useMemo(() => (/^\d+$/.test(seedText) ? Number(seedText) : hashSeed(seedText)), [seedText])
   const [step, setStep] = useState(0)
+  const [style, setStyle] = useState<PlayStyle | null>(null)
+  const [full, setFull] = useState(false)
   const [form, setForm] = useState(() => randomPlayerInput(seed))
   const [difficulty, setDifficulty] = useState<Difficulty>('normal')
   const [limit, setLimit] = useState<number | null>(20)
@@ -110,7 +137,7 @@ export function NewCareer() {
   const steps = ['Character', 'Personality & outlook', 'Podcast', 'Career settings']
   const valid = p.name.trim().length > 1 && pc.name.trim().length > 1 && p.interests.length > 0
   const begin = () => {
-    const input: NewGameInput = { seed, difficulty, careerLimitYears: limit, player: { ...p, name: p.name.trim().slice(0, 40) }, podcast: { ...pc, name: pc.name.trim().slice(0, 60) }, contentPacks: pack?.check.pack ? [pack.check.pack] : [] }
+    const input: NewGameInput = { seed, difficulty, playStyle: style ?? 'indepth', careerLimitYears: limit, player: { ...p, name: p.name.trim().slice(0, 40) }, podcast: { ...pc, name: pc.name.trim().slice(0, 60) }, contentPacks: pack?.check.pack ? [pack.check.pack] : [] }
     start(input)
   }
   return (
@@ -122,6 +149,42 @@ export function NewCareer() {
           <Button onClick={() => setMenu('main')}>Cancel</Button>
         </div>
       </div>
+      {style === null && <StyleChoice onPick={(st) => { setStyle(st); setFull(st === 'indepth') }} />}
+      {style === 'quick' && !full && (
+        <Card>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Your name"><input className={inputCls} value={p.name} maxLength={40} onChange={(e) => setP({ name: e.target.value })} /></Field>
+            <Field label="Show name"><input className={inputCls} value={pc.name} maxLength={60} onChange={(e) => setPc({ name: e.target.value })} /></Field>
+          </div>
+          <h3 className="mb-2 mt-4 text-sm font-semibold">Who were you before the mic?</h3>
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-7">
+            {BACKGROUNDS.map((b) => (
+              <button key={b.id} onClick={() => setP({ backgroundId: b.id })} aria-pressed={b.id === p.backgroundId} title={b.description}
+                className={cx('flex flex-col items-center gap-1 rounded-xl border p-2 text-center text-[11px]', b.id === p.backgroundId ? 'border-accent bg-panel2' : 'border-line hover:border-muted')}>
+                <span aria-hidden className="text-2xl">{BG_ICON[b.id] ?? '🎙️'}</span>{b.name}
+              </button>
+            ))}
+          </div>
+          {bg && <div className="mt-2 flex flex-wrap gap-1">{bg.advantages.slice(0, 2).map((a) => <Pill key={a} tone="good">+ {a}</Pill>)}{bg.disadvantages.slice(0, 1).map((a) => <Pill key={a} tone="bad">− {a}</Pill>)}</div>}
+          <h3 className="mb-2 mt-4 text-sm font-semibold">What do you love talking about? <span className="font-normal text-muted">(pick 1–5)</span></h3>
+          <p className="mb-2 text-xs" aria-live="polite">Picked: {p.interests.length ? p.interests.map((id) => THEMES.find((t) => t.id === id)?.name ?? id).join(' · ') : <span className="text-bad">none yet</span>}</p>
+          <div className="flex max-h-40 flex-wrap gap-1 overflow-auto">
+            {THEMES.map((t) => { const on = p.interests.includes(t.id); return <button key={t.id} aria-pressed={on} onClick={() => setP({ interests: on ? p.interests.filter((x) => x !== t.id) : [...p.interests, t.id].slice(-5) })} className={cx('rounded-full border px-2 py-0.5 text-xs', on ? 'border-accent bg-accent text-on-accent' : 'border-line text-muted hover:text-ink')}>{t.name}</button> })}
+          </div>
+          <h3 className="mb-2 mt-4 text-sm font-semibold">Challenge</h3>
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Challenge">
+            {([['beginner', '🙂 Relaxed'], ['normal', '😎 Normal'], ['professional', '🔥 Tough']] as [Difficulty, string][]).map(([d, l]) => (
+              <button key={d} role="radio" aria-checked={difficulty === d} onClick={() => setDifficulty(d)} className={cx('rounded-xl border px-4 py-2 text-sm', difficulty === d ? 'border-accent bg-panel2 font-semibold' : 'border-line text-muted')}>{l}</button>
+            ))}
+          </div>
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex gap-2"><Button onClick={() => setStyle(null)}>Back</Button><Button variant="ghost" onClick={() => setFull(true)}>Customise everything…</Button></div>
+            <Button variant="primary" disabled={!valid} onClick={begin}>🎙️ Launch the podcast</Button>
+          </div>
+          {!valid && <p className="mt-2 text-right text-xs text-bad">Give yourself and your show a name, and pick at least one interest.</p>}
+        </Card>
+      )}
+      {style !== null && full && <>
       <ol className="mb-4 flex flex-wrap gap-2" aria-label="Steps">
         {steps.map((s, i) => (
           <li key={s}><button onClick={() => setStep(i)} className={cx('rounded-full px-3 py-1 text-xs', i === step ? 'bg-accent text-on-accent' : 'bg-panel2 text-muted')} aria-current={i === step ? 'step' : undefined}>{i + 1}. {s}</button></li>
@@ -240,6 +303,9 @@ export function NewCareer() {
               </select>
             </Field>
             <Field label="World seed" hint="Same seed + same decisions = same career. Share seeds with friends."><input className={inputCls} value={seedText} maxLength={32} onChange={(e) => setSeedText(e.target.value)} /></Field>
+            <Field label="Play style" hint="Quick hands money, schedule, sponsors and crises to your team. Switch any time in Settings.">
+              <select className={inputCls} value={style ?? 'indepth'} onChange={(e) => setStyle(e.target.value as PlayStyle)}><option value="indepth">🧠 In-depth (full control)</option><option value="quick">⚡ Quick (core loop only)</option></select>
+            </Field>
             <Field label="Mode"><select className={inputCls} disabled value="career"><option value="career">Career (alternate-reality world)</option></select></Field>
           </div>
           <p className="mt-3 text-xs text-muted">Live-world and historical modes need licensed real-world data and are disabled in this build. See LICENSING.md.</p>
@@ -264,10 +330,11 @@ export function NewCareer() {
         </Card>
       )}
       <div className="mt-4 flex justify-between">
-        <Button disabled={step === 0} onClick={() => setStep(step - 1)}>Back</Button>
+        <Button onClick={() => (step === 0 ? (style === 'quick' ? setFull(false) : setStyle(null)) : setStep(step - 1))}>Back</Button>
         {step < steps.length - 1 ? <Button variant="primary" onClick={() => setStep(step + 1)}>Next</Button> : <Button variant="primary" disabled={!valid} onClick={begin}>Launch the podcast</Button>}
       </div>
       {!valid && step === steps.length - 1 && <p className="mt-2 text-right text-xs text-bad">Give yourself and your show a name, and pick at least one interest.</p>}
+      </>}
     </div>
   )
 }

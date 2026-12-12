@@ -1,5 +1,7 @@
 # Known issues
 
+- **Quick mode** is easier than In-depth: a scripted one-tap player won 14 of 16 normal careers. Its autopilot never takes network deals, co-hosts, cross-promotions or tours.
+- **Quick mode** on phones: the live-read rings sit below the question cards, so you scroll to see them.
 - **Balance:** bots almost never go bankrupt (0.0% in 10,000 careers); late-game cash grows into the tens of millions with little to spend it on.
 - **Balance:** strategy spread in 10,000 careers is 37–70% (networker best, sensational and the two lean-restricted bots lowest).
 - **Balance:** backgrounds win 44–54% for bots (210 careers each, about ±3.4 points of noise). The earlier 35–77% figure was a test-runner artefact, now fixed.

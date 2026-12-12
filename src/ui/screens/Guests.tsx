@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react'
 import { GuestFace } from '../art'
 import { useGame } from '../../store/game'
-import { Button, Card, Delta, Empty, Field, Modal, Pill, cx, fmt, inputCls, money, NumberInput } from '../components/kit'
+import { Button, Card, Delta, Empty, Field, Modal, Pill, Stars, cx, fmt, inputCls, money, NumberInput } from '../components/kit'
+import { inviteOdds, recommendedGuests } from '../../engine/systems/autopilot'
+import { play } from '../sfx'
 import { GUEST_ARCHETYPES } from '../../engine/content/guests'
 import { guestById, themeName } from '../../engine/systems/util'
 import { mutualConnections } from '../../engine/systems/booking'
@@ -19,9 +21,93 @@ function knownLevel(g: GameState, guest: Guest): number {
   return (g.researchBank[guest.id] ?? 0) + (r ? Math.max(0, r.trust) : 0) + guest.timesOnPlayerShow * 40
 }
 
+const ODDS: Record<ReturnType<typeof inviteOdds>, { label: string; cls: string }> = {
+  likely: { label: '🟢 Likely yes', cls: 'text-good' }, maybe: { label: '🟡 Maybe', cls: 'text-warn' }, longShot: { label: '🔴 Long shot', cls: 'text-bad' },
+}
+
+/** Visual guest card. In Quick mode the button invites with sensible defaults in one tap. */
+function GuestCard({ guest, quick, result, onInvite }: { guest: Guest; quick: boolean; result?: { ok: boolean; text: string }; onInvite: () => void }) {
+  const { game, selectGuest } = useGame()
+  const g = game!
+  const booked = g.bookings.some((b) => b.guestId === guest.id && b.status === 'scheduled')
+  const odds = ODDS[inviteOdds(g, guest)]
+  const r = g.relationships[guest.id]
+  return (
+    <div className="flex flex-col rounded-xl border border-line bg-panel p-3">
+      <div className="flex items-center gap-3">
+        <GuestFace g={g} guest={guest} size={52} />
+        <div className="min-w-0">
+          <div className="truncate font-semibold">{guest.name}{guest.isLegendCircle && <span title={`Knows ${legendDisplay(g.config.realPersonContent).name}`}> 🏆</span>}</div>
+          <div className="truncate text-xs text-muted">{guest.title}</div>
+          <div className="text-xs"><Stars value={guest.fame} label="Fame" />{r && r.trust > 10 ? <span className="ml-1 text-good" title="You get on well">🤝</span> : null}</div>
+        </div>
+      </div>
+      <div className="mt-2 flex flex-wrap gap-1">{guest.interests.slice(0, 2).map((t) => <span key={t} className={cx('rounded-full px-2 py-0.5 text-[11px]', g.player.interests.includes(t) ? 'bg-accent/20 text-ink' : 'bg-panel2 text-muted')}>{themeName(t)}</span>)}</div>
+      <div className="mt-auto flex items-center justify-between gap-2 pt-2">
+        {booked ? <Pill tone="good">✓ Booked</Pill> : <span className={cx('text-xs font-semibold', odds.cls)}>{odds.label}</span>}
+        {!booked && (quick
+          ? <Button size="sm" variant="primary" disabled={!!result} onClick={onInvite}>Invite</Button>
+          : <Button size="sm" onClick={() => selectGuest(guest.id)}>View</Button>)}
+      </div>
+      {result && <p role="status" className={cx('mt-1 text-xs', result.ok ? 'text-good' : 'text-muted')}>{result.text}</p>}
+    </div>
+  )
+}
+
+function useQuickInvite() {
+  const { dispatch } = useGame()
+  const [results, setResults] = useState<Record<string, { ok: boolean; text: string }>>({})
+  const invite = (guestId: string) => {
+    const r = dispatch({ type: 'quickInvite', guestId })
+    const text = r.message ?? (r.ok ? 'Booked!' : 'No luck this time.')
+    setResults((x) => ({ ...x, [guestId]: { ok: r.ok, text } }))
+    if (r.ok) play('cash')
+  }
+  return { results, invite }
+}
+
 export function Guests() {
+  const { game } = useGame()
+  return game!.config.playStyle === 'quick' ? <QuickGuests /> : <DetailedGuests />
+}
+
+function QuickGuests() {
+  const { game } = useGame()
+  const g = game!
+  const { results, invite } = useQuickInvite()
+  const { selectedGuestId } = useGame()
+  const [q, setQ] = useState(() => (selectedGuestId ? guestById(g, selectedGuestId)?.name ?? '' : ''))
+  const [page, setPage] = useState(0)
+  const recommended = useMemo(() => recommendedGuests(g, 6), [g.week]) // eslint-disable-line react-hooks/exhaustive-deps
+  const needle = q.trim().toLowerCase()
+  const found = needle ? g.guests.filter((x) => x.id !== g.endgame.legendGuestId && (x.name.toLowerCase().includes(needle) || x.title.toLowerCase().includes(needle) || x.interests.some((t) => themeName(t).toLowerCase().includes(needle)))).sort((a, b) => a.fame - b.fame) : []
+  const per = 12
+  return (
+    <div className="space-y-4">
+      <h1 className="text-2xl font-bold">Guests</h1>
+      <p className="text-sm text-muted">Tap <b>Invite</b>: topics and fee are picked for you. 🏆 marks people who know {legendDisplay(g.config.realPersonContent).name}; befriending them opens doors.</p>
+      <Card title="⭐ Good fits right now">
+        {recommended.length === 0 ? <Empty>You have asked everyone within reach recently. Grow your audience, or try again in a few weeks.</Empty> : (
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{recommended.map((x) => <GuestCard key={x.id} guest={x} quick result={results[x.id]} onInvite={() => invite(x.id)} />)}</div>
+        )}
+      </Card>
+      <Card title="🔎 Find someone">
+        <input className={cx(inputCls, 'mb-3 w-full')} placeholder="Name, job or topic" value={q} onChange={(e) => { setQ(e.target.value); setPage(0) }} aria-label="Search guests" />
+        {needle && (found.length === 0 ? <Empty>Nobody matches.</Empty> : (
+          <>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{found.slice(page * per, page * per + per).map((x) => <GuestCard key={x.id} guest={x} quick result={results[x.id]} onInvite={() => invite(x.id)} />)}</div>
+            {found.length > per && <div className="mt-3 flex items-center justify-between text-sm"><Button size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</Button><span className="text-muted">{page + 1} / {Math.ceil(found.length / per)}</span><Button size="sm" disabled={(page + 1) * per >= found.length} onClick={() => setPage(page + 1)}>Next</Button></div>}
+          </>
+        ))}
+      </Card>
+    </div>
+  )
+}
+
+function DetailedGuests() {
   const { game, selectedGuestId, selectGuest } = useGame()
   const g = game!
+  const recommended = useMemo(() => recommendedGuests(g, 4), [g.week]) // eslint-disable-line react-hooks/exhaustive-deps
   const [q, setQ] = useState('')
   const [cat, setCat] = useState('')
   const [sort, setSort] = useState<'fame' | 'name' | 'relationship' | 'expertise'>('fame')
@@ -53,6 +139,12 @@ export function Guests() {
           <label className="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" checked={onlyKnown} onChange={(e) => setOnlyKnown(e.target.checked)} /> People I know</label>
         </div>
       </Card>
+      {recommended.length > 0 && (
+        <div>
+          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">⭐ Good fits right now</h2>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{recommended.map((x) => <GuestCard key={x.id} guest={x} quick={false} onInvite={() => selectGuest(x.id)} />)}</div>
+        </div>
+      )}
       <p className="text-xs text-muted">{legend.name} is not in the directory: approach them through the objective screen once you have earned it.</p>
       <div className="grid gap-4 xl:grid-cols-[1fr_420px]">
         <Card title={`${list.length} results`}>

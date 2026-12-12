@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useGame } from '../../store/game'
-import { Button, Card, Confirm, Field, Meter, Pill, cx, inputCls } from '../components/kit'
-import { legendAccess, type LegendTerms } from '../../engine/systems/endgame'
+import { Button, Card, Confirm, Field, Meter, Pill, Ring, cx, inputCls } from '../components/kit'
+import { legendAccess, legendProgressPct, type LegendTerms } from '../../engine/systems/endgame'
 import { legendDisplay } from '../../engine/licensing'
 import { guestById, themeName } from '../../engine/systems/util'
 import { weekLabel } from '../../engine/systems/booking'
@@ -18,6 +18,9 @@ export function ObjectiveScreen() {
   const circle = g.guests.filter((x) => x.isLegendCircle)
   const [confirmRetire, setConfirmRetire] = useState(false)
   const pv = g.postVictory
+  const quick = g.config.playStyle === 'quick'
+  const COMP_ICON: Record<string, string> = { reach: '🎧', interviewing: '🎙️', reputation: '⭐', credibility: '🎓', circle: '🕸️', relevance: '🌟', satisfaction: '🤝', conduct: '🧭', legend: '🏆' }
+  const weakest = [...acc.components].sort((a, b) => a.value * a.weight - b.value * b.weight || a.value - b.value).slice(0, 3)
   const arc = g.endgame.arc
   const spot = { great: 'went really well', fine: 'went fine', rough: 'was rough', declined: 'declined' } as const
   const arcSteps: [string, boolean, string][] = [
@@ -28,7 +31,10 @@ export function ObjectiveScreen() {
   ]
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold">The objective: interview {legend.name}</h1>
+      <div className="flex flex-wrap items-center gap-4">
+        <Ring value={legendProgressPct(g)} size={84} label="Progress toward the interview" hideLabel color="var(--accent)">{legendProgressPct(g)}%</Ring>
+        <div><h1 className="text-2xl font-bold">🏆 Interview {legend.name}</h1><p className="text-sm text-muted">{acc.eligible ? 'You can send your request now!' : 'Grow these to earn the booking.'}</p></div>
+      </div>
       <p className="rounded-lg border border-line bg-panel p-3 text-xs text-muted">{legend.disclaimer}</p>
       {pv && (
         <Card title="Legacy mode">
@@ -39,12 +45,18 @@ export function ObjectiveScreen() {
         </Card>
       )}
       {!pv && <Card title="The road to the Legend">
-        <ol className="grid gap-2 sm:grid-cols-4">{arcSteps.map(([label, done, text], i) => <li key={label} className={cx('rounded-lg border p-2 text-xs', done ? 'border-good' : 'border-line')}><div className={cx('text-sm font-semibold', done ? 'text-good' : 'text-ink')}>{done ? '✓' : i + 1}. {label}</div><p className="mt-1 text-muted">{text}</p></li>)}</ol>
+        <ol className="grid gap-2 sm:grid-cols-4">{arcSteps.map(([label, done, text], i) => <li key={label} className={cx('rounded-lg border p-2 text-xs', done ? 'border-good bg-good/10' : 'border-line')}><div className="text-2xl" aria-hidden>{['👀', '🎟️', '📅', '🎙️'][i]}</div><div className={cx('text-sm font-semibold', done ? 'text-good' : 'text-ink')}>{done ? '✓' : i + 1}. {label}</div>{!quick && <p className="mt-1 text-muted">{text}</p>}</li>)}</ol>
       </Card>}
       <Card>
         <p className="text-sm">The only way to win: <b>secure, record, complete and publish</b> a successful interview with {legend.name} on <i>your</i> show. Appearing on {legend.show}, topping the charts or getting rich don’t count, though they can help.</p>
       </Card>
-      <div className="grid gap-4 lg:grid-cols-2">
+      {quick && !pv && (
+        <Card title="What to work on">
+          <div className="grid grid-cols-3 gap-2">{weakest.map((c) => <Ring key={c.key} value={c.value} label={`${COMP_ICON[c.key] ?? ''} ${c.label.replace(/ \(.*\)/, '')}`} />)}</div>
+          <p className="mt-3 text-xs text-muted">Tip: great interviews with 🏆 guests (people {legend.name} trusts) can earn a referral, the fastest way in.</p>
+        </Card>
+      )}
+      {!quick && <div className="grid gap-4 lg:grid-cols-2">
         <Card title={`Access score: ${acc.score}`}>
           <div className="space-y-2">{acc.components.map((c) => <Meter key={c.key} label={`${c.label} (weight ${Math.round(c.weight * 100)}%)`} value={c.value} />)}</div>
         </Card>
@@ -54,7 +66,7 @@ export function ObjectiveScreen() {
           {g.endgame.lastResponse && <p className="mt-3 rounded bg-panel2 p-2 text-sm">Last response: {g.endgame.lastResponse}</p>}
           {g.endgame.failedInterviews > 0 && <p className="mt-2 text-sm text-warn">Previous interviews that didn’t land: {g.endgame.failedInterviews}. Recovery is possible.</p>}
         </Card>
-      </div>
+      </div>}
       <Card title="The inner circle (people the Legend trusts)">
         <p className="mb-2 text-sm text-muted">Great interviews with these people may earn a referral. Referrals so far: {g.endgame.referralsFromCircle.map((id) => guestById(g, id)?.name).join(', ') || 'none'}.</p>
         <div className="flex flex-wrap gap-2">{circle.map((c) => {
@@ -69,7 +81,18 @@ export function ObjectiveScreen() {
           {booking.week <= g.week && <Button className="mt-2" variant="primary" onClick={() => go('studio')}>Go to the studio</Button>}
         </Card>
       ) : (
-        <Card title="Make your request">
+        quick ? (
+          <Card title="Make your request">
+            {g.endgame.lastResponse && <p className="mb-2 rounded bg-panel2 p-2 text-sm">Last response: {g.endgame.lastResponse}</p>}
+            <p className="mb-3 text-sm text-muted">Your producer drafts respectful terms: you travel to their studio, a long-form conversation on topics they love, no edits.</p>
+            <div className="flex flex-wrap items-center gap-3">
+              <Button variant="primary" disabled={!acc.eligible} onClick={() => { const r = dispatch({ type: 'legendRequest', terms: { location: 'theirStudio', length: 'three', topics: lg.interests.slice(0, 3), editorial: 'noEdits' } }); toast(r.message ?? '', r.ok ? 'good' : 'bad') }}>📨 Send the request</Button>
+              {!acc.eligible && <Pill>Not yet eligible</Pill>}
+              {g.week < g.endgame.cooldownUntil && <Pill tone="warn">Cooldown until {weekLabel(g, g.endgame.cooldownUntil)}</Pill>}
+            </div>
+            <p className="mt-2 text-xs text-muted">The big interview is the one you host yourself.</p>
+          </Card>
+        ) : <Card title="Make your request">
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Location"><select className={inputCls} value={terms.location} onChange={(e) => setTerms({ ...terms, location: e.target.value as LegendTerms['location'] })}><option value="theirStudio">I’ll come to their studio</option><option value="yourStudio">Ask them to come to mine</option></select></Field>
             <Field label="Length"><select className={inputCls} value={terms.length} onChange={(e) => setTerms({ ...terms, length: e.target.value as LegendTerms['length'] })}><option value="three">Long-form (three hours)</option><option value="one">One hour</option></select></Field>

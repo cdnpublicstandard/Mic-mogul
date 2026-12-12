@@ -13,6 +13,12 @@ describe('first-week guide', () => {
     expect(coachDefaultHidden(g)).toBe(false)
   })
 
+  it('Quick mode skips the planner and money steps', () => {
+    const b = randomPlayerInput(6)
+    const g = newGame({ seed: 6, difficulty: 'normal', playStyle: 'quick', player: b.player, podcast: b.podcast })
+    expect(pending(g)).toEqual(['goal', 'book', 'solo', 'talk', 'publish', 'week', 'guest'])
+  })
+
   it('ticks steps off from real play, not just clicks', () => {
     const g = fresh()
     const visited = ['objective', 'planner', 'finance'] as const

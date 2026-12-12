@@ -24,6 +24,7 @@ import { setPlan, setTrainingFocus, weeklyPersonal } from './systems/personal'
 import { resolveDecision, resolveTip, weeklyDecisions, weeklyWorld } from './systems/world'
 import { careerYear, credibility, fameFromListeners, guestById, log, overallReputation, playerRank, rngOf, saveRng } from './systems/util'
 import { clamp } from './rng'
+import { autoHost, quickInviteInput, runAutopilot } from './systems/autopilot'
 import { ECONOMY } from './content/economy'
 import { POLITICAL_AXES, type BookingResult } from './types'
 
@@ -74,6 +75,13 @@ export type Action =
   | { type: 'toggleMemberships' }
   | { type: 'togglePlatform'; platform: string }
   | { type: 'advanceWeek' }
+  | { type: 'setPlayStyle'; playStyle: GameState['config']['playStyle'] }
+  /** Quick mode: the team handles this week's management chores. */
+  | { type: 'autopilot' }
+  /** Quick mode: let the autopilot host the rest of the open recording. */
+  | { type: 'autoHost' }
+  /** Quick mode: invite with default topics and fee; accept a counter-offer you can afford. */
+  | { type: 'quickInvite'; guestId: string }
 
 export interface ApplyResult {
   state: GameState
@@ -92,6 +100,14 @@ export function apply(prev: GameState, action: Action): ApplyResult {
 export function applyMut(state: GameState, action: Action): { message: string | null; ok: boolean; data?: unknown } {
   if (action.type === 'continueAfterVictory') { const m = continueAfterVictory(state); return { message: m ?? 'Back to work.', ok: !m } }
   if (state.status !== 'active' && action.type !== 'publish') return { message: 'This career has ended.', ok: false }
+  // composite actions run other actions (each with its own rng load/save), so they sit outside the switch
+  if (action.type === 'autopilot') { const notes = runAutopilot(state); return { message: notes.length ? notes.join(' · ') : null, ok: true, data: notes } }
+  if (action.type === 'autoHost') {
+    if (!state.activeInterview || state.activeInterview.ended) return { message: 'No live recording to host.', ok: false }
+    if (state.activeInterview.isLegend) return { message: 'This is the big one: you host it yourself.', ok: false }
+    autoHost(state)
+    return { message: null, ok: true }
+  }
   const rng = rngOf(state)
   let message: string | null = null
   let ok = true
@@ -211,6 +227,22 @@ export function applyMut(state: GameState, action: Action): { message: string | 
       break
     }
     case 'advanceWeek': message = advanceWeekMut(state, rng); break
+    case 'setPlayStyle': state.config.playStyle = action.playStyle === 'quick' ? 'quick' : 'indepth'; break
+    case 'quickInvite': {
+      if (state.flags.forcedRestWeeks) { err('You are on forced rest this week.'); break }
+      const g = guestById(state, action.guestId)
+      if (!g) { err('Unknown guest.'); break }
+      const input = quickInviteInput(state, g)
+      const res = inviteGuest(state, input, rng)
+      data = res
+      message = res.message
+      ok = res.outcome === 'accepted'
+      if (res.outcome === 'counter' && (res.counterFee ?? 0) <= Math.max(0, state.finance.cash - 1_000)) {
+        const e = acceptCounter(state, input, res)
+        if (!e) { ok = true; message = `${g.name} is in!` + (res.counterFee ? ` (fee $${res.counterFee.toLocaleString()})` : ' (on their favourite topics)'); data = { ...res, outcome: 'accepted' } }
+      }
+      break
+    }
   }
   saveRng(state, rng)
   return { message, ok, data }
