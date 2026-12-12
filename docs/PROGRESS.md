@@ -12,15 +12,21 @@ _Last updated: 2026-12-12. Current phase: **Phase 10 complete (10,000-career bal
 | Batch balance | `scripts/sim-shards.sh 10000 250 …` + `merge-sims.ts` | **10,000 bot careers** (40 shards × 250, 4 in parallel, ~30 min), results below |
 | Political symmetry | `npx tsx scripts/lean-check.ts 40 <offset>` ×5 | 200 paired careers (same seed, only lean differs): left 89 wins, right 81; discordant pairs 35 vs 34 |
 
-### 10,000-career batch after Phase 10 tuning (final)
+### Background balance pass (Phase 11, step 1)
+- **Correction:** the "35% to 77%" background spread reported after Phase 10 was mostly a test artefact. The batch runner gave career *i* background `i % 21` and strategy `i % 7`; because 21 is a multiple of 7, every background was always played by one single strategy (athlete was always the strongest bot, "networker"). The runner now assigns backgrounds in blocks of 35 careers, so each background meets every strategy and difficulty equally.
+- With the fixed runner (4,410 careers, 210 per background) the real spread was 37.6% (lawyer) to 57.1% (musician).
+- Retuned: lawyer (day job 45→38 h, +interviewing, 5 contacts), politician (no public/press penalty, +industry and public rep, +interviewing, 8 contacts, milder history), tradesperson (day job 40→35 h, 4 contacts, small people skills), doctor (day job 48→45 h), corporate (4 contacts), musician (smaller audio/storytelling bonus, 4 contacts), veteran (smaller leadership/crisis bonus, 3 contacts).
+- Result (same 4,410 seeds; unchanged backgrounds reuse their deterministic results, changed ones were re-run): **every background now wins 44–54%** (politician/teacher 44.3% … unemployed/journalist 54.3%). With 210 careers each, the standard error per background is about 3.4 points, so the remaining spread is within noise. Overall 49.3% wins; difficulty 86.3 / 69.3 / 41.7 / 30.8 / 18.6%; leftLean 38.9% vs rightLean 40.2%; bankruptcy 0.0%.
+
+### 10,000-career batch after Phase 10 tuning
 - Victory 48.6%, deadline 44.3%, bankruptcy 0.0%, crisis recovery 99.8%, Legend booked in 48.9%, median win in week 374 (~7 years), median peak ~555k.
 - By difficulty (n≈2,000 each): beginner 85.9% · normal 68.8% · professional 44.5% · expert 27.3% · legendary 16.6%.
 - By strategy (n≈1,430 each): networker 70.0%, balanced 55.6%, grinder 50.5%, credible 50.2%, leftLean 38.8%, sensational 38.7%, rightLean 36.8%. Left vs right differ by 2.0 points (standard error ~1.8); in the untuned baseline right led by 0.4. No systematic lean bias.
-- By background: 35% (heir) to 77% (athlete). Backgrounds whose starting contacts overlap the Legend's circle (athlete, creator, scientist) and those with no day job (unemployed) do best. See KNOWN_ISSUES.
+- By background: 35% (heir) to 77% (athlete). **Superseded:** this spread came from the runner pairing each background with one strategy; see the Phase 11 background pass above.
 - Tuning between the baseline and final run: access offsets normal 0→+1, professional +7→+6, expert +10→+8, legendary +11→+9; athlete start fame 12→8, cash $30k→$20k, contacts 6→4; creator marketing 25→18, contacts 4→3; heir milder reputation penalties plus business/marketing skill; corporate, professional, teacher and journalist small skill boosts; journalist day job 35→30 h; entrepreneur contacts include tech. A 4,200-career check run in between gave 47.9%.
 
 ### 10,000-career baseline before tuning
-- Victory 44.5%, bankruptcy 0.1%. Difficulty 85.2 / 72.7 / 39.0 / 17.4 / 8.3%. leftLean 33.6% vs rightLean 34.0%. Backgrounds 33% to 70%.
+- Victory 44.5%, bankruptcy 0.1%. Difficulty 85.2 / 72.7 / 39.0 / 17.4 / 8.3%. leftLean 33.6% vs rightLean 34.0%. Backgrounds 33% to 70% (same runner artefact).
 
 ### Batch simulation after Phase 8 (80 careers, 308 s)
 - Victory 45%, deadline 51.3%, bankruptcy 0%, crisis recovery 99.6%, Legend booked in 45% of careers, median peak ~530k.
