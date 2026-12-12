@@ -39,3 +39,18 @@ Weights stay between 0.5 and 1.8 and never depend on politics. Real, licensed an
 
 Paying above the asking fee helps only a little (at most about +6 before weighting), so the highest bid does not win on its own. The Legend has no fee factor at all: access depends on reach, interviewing, reputation, credibility, the Legend's circle, fame, guest satisfaction, conduct and rapport, never cash.
 
+
+## Bidding wars (2.0 Phase 8)
+Code: `systems/bidding.ts`; UI `ui/components/bidding.tsx` (Dashboard and Guests).
+
+When you invite a well-known fictional guest (fame 45+) who is interested (score ≥ 0) and a bigger rival is courting them that fortnight, the invitation opens a **bidding war** instead of an instant answer. Real and licensed people, the Legend and the Legend's circle never enter one.
+
+- **Offers.** Yours is your fee, topics, date and concessions (travel, edit approval, exclusive). A rival's is a fee, plus maybe an exclusive, travel and promotion across its network, set by its strategy and cash.
+- **How the guest decides.** The same factors and the same personal weights as an ordinary invitation (`guestDecision.ts`). For a rival, that means its audience, its standing with guests (from its quality), how well its politics fit the guest (symmetric), its studio, its host's private contacts with the guest (hidden), the guest's own subject, the fee and its extras. Fees use one shared curve: below the ask hurts a lot, above it adds at most +6. The best score at the deadline wins, if it clears the usual bar of 8. Otherwise the guest turns everyone down. Each side has a small fixed random element per war.
+- **During the war (1–2 weeks).** A rival that is behind may raise twice (fee +20–45%, maybe an exclusive, travel or promotion) if it can afford it. It withdraws if it is hopelessly behind or out of money. If you are behind, the guest's team asks for a better fee (money-minded guests) or better terms. You can raise your fee, offer travel or edit approval, or withdraw. Fees on the table are held back from available cash.
+- **What you learn (intel 0–3)** comes from networking, negotiation, a booker, the booking agency and analytics:
+  - 0: only that "another podcast" is in.
+  - 1: which show it is, and its extras.
+  - 2: whether you are currently ahead.
+  - 3: their approximate fee.
+- **Outcomes.** If you win, the guest is booked with your terms and remembers you chose them. If you lose, the rival records them (and may sign them exclusively for 8 weeks), and its rivalry with you grows.

@@ -11,6 +11,7 @@ import { politicalSummary } from './Analytics'
 import { legendDisplay } from '../../engine/licensing'
 import { SPONSOR_BY_ID } from '../../engine/content/economy'
 import { FeudCard, PitchesCard } from '../components/market'
+import { BiddingCard, PoachCard } from '../components/bidding'
 import { BlocsCard } from '../components/politics'
 import { TopStoryCard } from '../components/newsroom'
 
@@ -85,6 +86,8 @@ export function Dashboard() {
         </Card>
       </div>
       <FeudCard />
+      <PoachCard />
+      <BiddingCard />
       <PitchesCard />
       <TopStoryCard />
       {quick && <BlocsCard compact />}

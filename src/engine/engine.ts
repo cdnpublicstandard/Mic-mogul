@@ -11,7 +11,7 @@ import { weeklySocial } from './systems/social'
 import type { CampaignKind, GameState, Skill, TimeAllocation, WorldMode } from './types'
 import { HOURS_PER_EPISODE } from './config'
 import { audienceSummary, weeklyAudience } from './systems/audience'
-import { acceptCounter, inviteGuest, weeklyBookings, type InvitationInput } from './systems/booking'
+import { acceptCounter, inviteGuest, weeklyBids, weeklyBookings, type InvitationInput } from './systems/booking'
 import { weeklyCompetitors } from './systems/competitors'
 import { discloseHistory, respondToCrisis, weeklyCrises, weeklyHistory, type CrisisResponseId } from './systems/crisis'
 import { checkAchievements } from './systems/achievements'
@@ -25,7 +25,9 @@ import { startCampaign, stopCampaign, weeklyInfluence } from './systems/influenc
 import { EMERGENCY_COST, EMERGENCY_ENERGY, assignResearcher, canEmergency, commissionResearch, followStory, importStories, issueCorrection, loadSnapshot, setFocus, storyById, weeklyNewsroom } from './systems/newsroom'
 import { acceptPitch, declinePitch, respondToFeud, weeklyMarket, type FeudResponse } from './systems/market'
 import { acceptSponsor, borrow, buyEquipment, declineSponsor, dropSponsor, findDayJob, generateSponsorOffers, quitDayJob, repairGear, repay, sellEquipment, upgradeStudio, weeklyFinance } from './systems/finance'
-import { moveProperty, toggleSublet, togglePerk } from './systems/assets'
+import { availableCash, moveProperty, toggleSublet, togglePerk } from './systems/assets'
+import { improveBid, withdrawBid } from './systems/bidding'
+import { respondToPoach, weeklyRivalBusiness } from './systems/rivalry'
 import { startInterview, startSolo, takeTurn, type InterviewAction } from './systems/interview'
 import { setPlan, setTrainingFocus, weeklyPersonal } from './systems/personal'
 import { resolveDecision, resolveTip, weeklyDecisions, weeklyWorld } from './systems/world'
@@ -88,6 +90,9 @@ export type Action =
   | { type: 'moveProperty'; id: string; tenure: 'home' | 'rent' | 'lease' | 'own' }
   | { type: 'toggleSublet' }
   | { type: 'togglePerk'; id: string }
+  | { type: 'improveBid'; bidId: string; fee?: number; travel?: boolean; editApproval?: boolean }
+  | { type: 'withdrawBid'; bidId: string }
+  | { type: 'poachResponse'; match: boolean }
   | { type: 'borrow'; amount: number }
   | { type: 'repay'; amount: number }
   | { type: 'acceptSponsor'; sponsorId: string }
@@ -153,7 +158,7 @@ export function applyMut(state: GameState, action: Action): { message: string | 
       const res = inviteGuest(state, action.input, rng)
       data = res
       message = res.message
-      ok = res.outcome === 'accepted' || res.outcome === 'counter'
+      ok = res.outcome === 'accepted' || res.outcome === 'counter' || res.outcome === 'contested'
       break
     }
     case 'acceptCounter': {
@@ -252,6 +257,9 @@ export function applyMut(state: GameState, action: Action): { message: string | 
     case 'moveProperty': err(moveProperty(state, action.id, action.tenure)); break
     case 'toggleSublet': err(toggleSublet(state)); break
     case 'togglePerk': err(togglePerk(state, action.id)); break
+    case 'improveBid': { err(improveBid(state, action.bidId, { fee: action.fee, travel: action.travel, editApproval: action.editApproval }, availableCash(state))); break }
+    case 'withdrawBid': err(withdrawBid(state, action.bidId)); break
+    case 'poachResponse': err(respondToPoach(state, action.match)); break
     case 'sellEquipment': err(sellEquipment(state, action.id)); break
     case 'upgradeStudio': err(upgradeStudio(state)); break
     case 'borrow': err(borrow(state, action.amount)); if (ok) state.flags.hadDebt = true; break
@@ -335,6 +343,8 @@ function advanceWeekMut(state: GameState, rng: ReturnType<typeof rngOf>): string
   weeklyWorld(state, rng)
   weeklyGuestLife(state, rng)
   weeklyMarket(state, rng)
+  weeklyBids(state, rng)
+  weeklyRivalBusiness(state, rng)
   weeklyBlocs(state)
   weeklyInfluence(state)
   weeklyHistory(state, rng)

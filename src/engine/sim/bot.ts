@@ -23,7 +23,7 @@ import { suggestedGuests, upcomingBookings } from '../systems/booking'
 import { suggestedQuestions } from '../systems/interview'
 import { legendAccess } from '../systems/endgame'
 import { lastLedgerTotals, upgradeStudioCost } from '../systems/finance'
-import { nextStudioListing, repairCost } from '../systems/assets'
+import { availableCash, nextStudioListing, repairCost } from '../systems/assets'
 import { PERK_BY_ID } from '../content/perks'
 
 const BOT_PERKS: Partial<Record<string, string[]>> = { networker: ['agent', 'transport'], credible: ['research', 'legal'], sensational: ['social', 'pr'], grinder: ['catering'], balanced: ['analytics'] }
@@ -226,6 +226,20 @@ export function botWeek(state: GameState, strategy: Strategy, rng: Rng): void {
   const ns = nextStudioListing(state)
   if (ns && state.finance.cash > upgradeStudioCost(state) * 3 && state.audience.totalListeners >= ns.minListeners && r.profit > ns.rent * 8) applyMut(state, { type: 'upgradeStudio' })
   for (const id of state.equipment) if ((state.gear[id]?.condition ?? 100) < 50 && repairCost(state, id) < state.finance.cash * 0.1) applyMut(state, { type: 'repairGear', id })
+  // bidding wars: answer what the guest's team asks for, if it is affordable
+  for (const w of state.bids) {
+    if (w.status !== 'open' || !w.player || !w.request) continue
+    const gw = state.guests.find((x) => x.id === w.guestId)
+    if (!gw) continue
+    if (w.request === 'fee') {
+      const fee = Math.round(Math.max(w.player.fee * 1.3, gw.appearanceCost))
+      if (fee - w.player.fee < availableCash(state) * 0.25) applyMut(state, { type: 'improveBid', bidId: w.id, fee })
+    } else applyMut(state, { type: 'improveBid', bidId: w.id, travel: true })
+  }
+  if (state.poach) {
+    const e = state.business.staff.find((x) => x.id === state.poach!.employeeId)
+    applyMut(state, { type: 'poachResponse', match: !!e && r.profit / 4 > (state.poach.salary - e.salary) * 6 })
+  }
   // services: each strategy signs up for what suits it once the profit can carry the fee, and drops them when money is tight
   const wanted = ['insurance', ...(BOT_PERKS[strategy] ?? [])]
   for (const id of wanted) {

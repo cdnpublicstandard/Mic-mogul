@@ -1,5 +1,16 @@
 # Progress
 
+## 2.0 Phase 8 checks (actually executed on 2026-12-12)
+| Check | Command | Result |
+|---|---|---|
+| Type check / lint / build | `npm run typecheck`, `npm run lint`, `npm run build` | clean; lint 0 errors |
+| Unit tests | `npm test` | **208 / 208 passed** (14 new in `phase8.test.ts`: only fame-45+ fictional guests contested, never real/licensed/Legend/circle; 10× the fee adds at most 6; a rival offering 20× the fee loses to a better fit; a 20k-listener show beats a 3M rival with strong ties, and a 4M rival beats a tiny show; rival offers use the guest's weights and the same bar; winning books the guest, losing gives the rival the appearance; offers are held from available cash, can be raised but not lowered, withdrawing frees them; intel level controls what you learn; rival politics labelled by distance only (mirror-tested); an invitation can open a war; poaching: matching raises pay, ignoring loses the employee; rivals track revenue/costs/sponsors/studio; v15→v16 migration; determinism) |
+| Browser tests | `npm run test:e2e` | **28 / 28 passed** |
+| UI (scripted) | `.scratch/p8ui.mjs` with a prepared save, desktop 1280 and phone 412 | Dashboard shows the poach card and an open bidding war; raising the fee and offering travel log correctly; matching the poach clears it; Guests shows the war; Rankings shows 6 rows of rival intelligence; after 3 weeks the war resolved (the rival won in this save); axe 0 violations; no console errors or failed requests |
+| Bot contest check | `.scratch/bidcount.ts` (4 careers, 520 weeks) | 51 wars opened; bots won most, lost 7; rivals withdrew in most others |
+| Standard sim | `npm run simulate -- 80 1040 reports/sim.json` | **52.5% wins** (Phase 7: 57.5%), bankruptcy 1.3%; balanced 83.3, grinder 33.3, sensational 33.3, credible 54.5, networker 100, left 27.3, right 36.4; beginner 90.5, normal 52.9, professional 35.7, expert 35.7, legendary 28.6 |
+| Political symmetry | `npm run lean-check -- 40 0` | left 17 vs right 15 wins; discordant pairs 7 vs 5 |
+
 ## 2.0 Phase 7 checks (actually executed on 2026-12-12)
 | Check | Command | Result |
 |---|---|---|

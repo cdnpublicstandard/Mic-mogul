@@ -46,6 +46,9 @@ export function weeklyCompetitors(state: GameState, rng: Rng): void {
     const weeklyRevenue = c.listeners * 0.02
     const weeklyCost = c.staff * 900 + 300
     c.cash = Math.round(c.cash + weeklyRevenue - weeklyCost)
+    c.revenue = Math.round(weeklyRevenue)
+    c.costs = weeklyCost
+    c.lossWeeks = weeklyRevenue < weeklyCost ? (c.lossWeeks ?? 0) + 1 : 0
     switch (c.strategy) {
       case 'bigGuests': if (rng.chance(0.25)) bookGuest(state, c, rng, 50); break
       case 'quality': if (rng.chance(0.03) && c.cash > 20_000) { c.quality = clamp(c.quality + 2, 0, 99); c.cash -= 10_000 } break

@@ -176,6 +176,8 @@ export function newGame(input: NewGameInput): GameState {
     gear: Object.fromEntries(STARTER_EQUIPMENT.map((id) => [id, { bought: 0, condition: 80, used: true }])),
     property: { id: 'bedroom', tenure: 'home', since: 0, deposit: 0, fitted: ['bedroom'] },
     perks: [],
+    bids: [],
+    poach: null,
     studioLevel: 1,
     productionQuality: 0,
     timePlan: defaultTimePlan(bg.dayJobHours, diff.hours),

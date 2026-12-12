@@ -6,6 +6,7 @@ import { EQUIPMENT, EQUIPMENT_BY_ID, STUDIO_LEVELS } from '../content/economy'
 import { DEFAULT_LISTING, DEPOSIT_WEEKS, DOWN_PAYMENT, LEASE_BREAK_WEEKS, LEASE_DISCOUNT, LEASE_WEEKS, MORTGAGE_RATE, MORTGAGE_YEARS, PROPERTY_BY_ID, SELL_COST, SUBLET_SHARE, type PropertyListing } from '../content/property'
 import { PERK_BY_ID } from '../content/perks'
 import { DIFFICULTY } from '../config'
+import { bidReserved } from './bidding'
 
 /**
  * 2.0 Phase 7: equipment condition and attributes, the property market, perks, and
@@ -246,7 +247,7 @@ export interface Commitment { label: string; amount: number; when: string; reser
 
 /** Money already promised: guest fees for booked recordings and this week's unpaid recordings. */
 export function reservedCash(state: GameState): number {
-  return state.bookings.filter((b) => b.status === 'scheduled').reduce((s, b) => s + b.feePaid, 0) + ((state.flags.weekGuestFees as number) ?? 0)
+  return state.bookings.filter((b) => b.status === 'scheduled').reduce((s, b) => s + b.feePaid, 0) + ((state.flags.weekGuestFees as number) ?? 0) + bidReserved(state)
 }
 
 /** Cash you can spend without breaking a promise. */
@@ -258,6 +259,7 @@ export function availableCash(state: GameState): number {
 export function commitments(state: GameState): Commitment[] {
   const out: Commitment[] = []
   for (const b of state.bookings) if (b.status === 'scheduled' && b.feePaid > 0) out.push({ label: `Guest fee (${state.guests.find((g) => g.id === b.guestId)?.name ?? 'guest'})`, amount: b.feePaid, when: `week ${b.week % 52 + 1}`, reserved: true })
+  for (const w of state.bids ?? []) if (w.status === 'open' && w.player && w.player.fee > 0) out.push({ label: `Offer on the table (${state.guests.find((g) => g.id === w.guestId)?.name ?? 'guest'})`, amount: w.player.fee, when: 'until they decide', reserved: true })
   const wk = (state.flags.weekGuestFees as number) ?? 0
   if (wk) out.push({ label: 'Guest fees for this week’s recordings', amount: wk, when: 'this week', reserved: true })
   const diff = DIFFICULTY[state.config.difficulty]

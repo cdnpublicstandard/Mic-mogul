@@ -1,3 +1,4 @@
+import { RivalIntelCard } from '../components/bidding'
 import { VisualArt } from '../components/VisualArt'
 import { podcastMark } from '../visualAssets'
 import { useMemo, useState } from 'react'
@@ -85,11 +86,12 @@ export function Competitors() {
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Rankings</h1>
-      <p className="rounded-lg border border-accent2/40 bg-panel p-3 text-xs text-muted"><Pill tone="info">Simulated data</Pill> All shows and numbers here are fictional gameplay values in an alternate-reality world. No real-world rankings are shown, and nothing you do affects real charts. Licensed real-world data integration is a Phase 7 item (see DATA_SOURCES.md).</p>
+      <p className="rounded-lg border border-accent2/40 bg-panel p-3 text-xs text-muted"><Pill tone="info">Simulated data</Pill> All shows and numbers here are fictional gameplay values in an alternate-reality world. No real-world rankings are shown, and nothing you do affects real charts. Licensed real-world chart data is not used (see DATA_SOURCES.md).</p>
       <div className="flex flex-wrap gap-2">
         <input className={inputCls} placeholder="Search shows or hosts" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search shows" />
         <select className={inputCls} value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Filter by category"><option value="">All categories</option>{CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
       </div>
+      <RivalIntelCard />
       <div className="grid gap-4 xl:grid-cols-[1fr_340px]">
         <Card title={`Top shows (${rows.length})`}>
           {!playerRow && <p className="mb-2 text-xs text-muted">Your show is outside this filter.</p>}
@@ -115,7 +117,8 @@ export function Competitors() {
               <div>Production quality: {comp.quality}</div>
               <div>Attitude to your show: {(comp.rivalry ?? 0) > 40 ? 'bitter rival' : (comp.rivalry ?? 0) > 15 ? 'competitive' : (comp.rivalry ?? 0) < -30 ? 'ally (sends listeners your way)' : 'neutral'}</div>
               {comp.hostGuestId && <div className="text-muted">Started by a former guest.</div>}
-              <div>Staff: {comp.staff}</div>
+              <div>Staff: {comp.staff}{comp.sponsors !== undefined ? ` · sponsors: ${comp.sponsors}` : ''}</div>
+              {(comp.lossWeeks ?? 0) >= 8 && <div className="text-warn">Losing money for {comp.lossWeeks} weeks.</div>}
               <div>Strategy: {({ bigGuests: 'Chases big-name guests', quality: 'Invests in quality', controversy: 'Courts controversy', niche: 'Serves a niche', volume: 'High volume', network: 'Builds a network' } as Record<string, string>)[comp.strategy]}</div>
               <div>Recent guests: {comp.recentGuests.length ? comp.recentGuests.map((id) => g.guests.find((x) => x.id === id)?.name).filter(Boolean).join(', ') : '—'}</div>
               <Pill tone="info">Simulated profile</Pill>

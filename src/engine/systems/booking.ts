@@ -11,6 +11,9 @@ import { marketFactors, offerStandIns } from './market'
 import { blocBookingFactor } from './blocs'
 import { decisionWeights, weighFactors } from './guestDecision'
 import { availableCash, listing, studioAttributes } from './assets'
+import { canContest, openBidWar, weeklyBidding, termsForOffer, type BiddingHooks } from './bidding'
+import { competingOffer } from './market'
+import type { BidOffer } from '../types'
 
 /**
  * Guest booking engine. See docs/GUEST_SYSTEM.md.
@@ -176,6 +179,15 @@ export function inviteGuest(state: GameState, input: InvitationInput, rng: Rng):
   state.flags[`invites-${state.week}`] = ((state.flags[`invites-${state.week}`] as number) ?? 0) + 1
 
   let result: BookingResult
+  // 2.0 Phase 8: a rival is courting them too, and they are interested: a bidding war
+  const rival = score >= 0 && canContest(state, g) ? competingOffer(state, g) : null
+  if (rival && rival.cash > 0) {
+    const s = input.sweeteners ?? {}
+    const offer: BidOffer = { fee: input.fee, themes: input.themes, weeksOut: clamp(input.weeksOut ?? 2, 1, 8), editApproval: !!s.editApproval, travel: !!s.travel, exclusive: !!s.exclusive }
+    const war = openBidWar(state, g, offer, rival, expectedFee(state, g))
+    const n = war.deadline - state.week
+    return { outcome: 'contested', score, factors, message: `Another podcast is also negotiating with ${g.name}. Their team will decide ${n <= 1 ? 'at the end of this week' : `in ${n} weeks`}. You can improve your offer on the Guests screen.` }
+  }
   if (score >= 8) {
     const week = state.week + clamp(input.weeksOut ?? rng.int(1, 3), 1, 8)
     const b: Booking = { id: newId(state, 'b'), guestId: g.id, week, feePaid: input.fee, agreedThemes: input.themes, conditions: [], status: 'scheduled', isLegend: false, terms: proposeTerms(state, g, input.themes, week, input.sweeteners) }
@@ -272,4 +284,19 @@ export function suggestedGuests(state: GameState, n = 8): Guest[] {
     .sort((a, b) => b.s - a.s)
     .slice(0, n)
     .map((x) => x.g)
+}
+
+/** 2.0 Phase 8: how bidding wars score your offer and book a win. */
+export const BIDDING_HOOKS: BiddingHooks = {
+  factors: (s, g, o) => bookingFactors(s, g, { guestId: g.id, themes: o.themes, fee: o.fee, weeksOut: o.weeksOut, sweeteners: { travel: o.travel, editApproval: o.editApproval, exclusive: o.exclusive } }),
+  want: (s, g) => expectedFee(s, g),
+  book: (s, g, o) => {
+    const week = s.week + clamp(o.weeksOut, 1, 8)
+    s.bookings.push({ id: newId(s, 'b'), guestId: g.id, week, feePaid: o.fee, agreedThemes: o.themes, conditions: ['Won a bidding war'], status: 'scheduled', isLegend: false, terms: termsForOffer(s, g, o, week) })
+    log(s, 'good', `${g.name} will record ${weekLabel(s, week)}.`)
+  },
+}
+
+export function weeklyBids(state: GameState, rng: Rng): void {
+  weeklyBidding(state, rng, BIDDING_HOOKS)
 }

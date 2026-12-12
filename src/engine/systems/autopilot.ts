@@ -16,7 +16,7 @@ import { EQUIPMENT, SPONSOR_BY_ID } from '../content/economy'
 import { defaultTimePlan } from './newGame'
 import { validatePlan } from './personal'
 import { lastLedgerTotals, upgradeStudioCost } from './finance'
-import { nextStudioListing, repairCost } from './assets'
+import { availableCash, nextStudioListing, repairCost } from './assets'
 import { bookingFactors, suggestedGuests } from './booking'
 import { settlementCost } from './press'
 import { recordingCapacity } from './episodes'
@@ -136,6 +136,20 @@ export function runAutopilot(state: GameState): string[] {
   }
   const ns = nextStudioListing(state)
   if (ns && state.finance.cash > upgradeStudioCost(state) * 3 && state.audience.totalListeners >= ns.minListeners && r4.profit > ns.rent * 8) did(applyMut(state, { type: 'upgradeStudio' }), 'Moved into a bigger studio')
+  // bidding wars: answer what the guest's team asks for, if it is affordable
+  for (const w of state.bids) {
+    if (w.status !== 'open' || !w.player || !w.request) continue
+    const gw = state.guests.find((x) => x.id === w.guestId)
+    if (!gw) continue
+    if (w.request === 'fee') {
+      const fee = Math.round(Math.max(w.player.fee * 1.3, gw.appearanceCost))
+      if (fee - w.player.fee < availableCash(state) * 0.25) did(applyMut(state, { type: 'improveBid', bidId: w.id, fee }), `Raised the offer for ${gw.name}`)
+    } else did(applyMut(state, { type: 'improveBid', bidId: w.id, travel: true }), `Offered to travel to ${gw.name}`)
+  }
+  if (state.poach) {
+    const e = state.business.staff.find((x) => x.id === state.poach!.employeeId)
+    applyMut(state, { type: 'poachResponse', match: !!e && r4.profit / 4 > (state.poach.salary - e.salary) * 6 })
+  }
   for (const id of state.equipment) if ((state.gear[id]?.condition ?? 100) < 50 && repairCost(state, id) < state.finance.cash * 0.1) did(applyMut(state, { type: 'repairGear', id }), 'Serviced worn gear')
   if (state.finance.debt > 0 && state.finance.cash > 5_000) did(applyMut(state, { type: 'repay', amount: state.finance.cash - 3_000 }), 'Paid down debt')
   state.finance.marketingBudget = clamp(Math.round((Math.max(0, r4.profit) / 4) * 0.15), 0, 50_000)

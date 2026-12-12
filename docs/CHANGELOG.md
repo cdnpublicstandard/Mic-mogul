@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0-alpha.9 — 2026-12-12 (2.0 Phase 8: bidding wars and rival intelligence)
+- **Bidding wars.** When a bigger show wants the same well-known guest, you compete for them over a week or two. Rivals raise their offers, add exclusives, travel or promotion, and sometimes give up. The guest's team asks for a better fee or better terms. You can raise, sweeten or withdraw. The guest decides on what *they* care about, so the biggest cheque doesn't automatically win and a smaller show can come out ahead.
+- **Know your rivals.** A rival intelligence table on Rankings shows the shows closest to you: audience, revenue, cash, staff, studio, sponsors and approach. Better contacts give sharper estimates.
+- **Rivals act like businesses.** They struggle, find investors, buy each other and try to hire your staff away (match the offer or let them go).
+- Save version 16.
+
 ## 2.0.0-alpha.8 — 2026-12-12 (2.0 Phase 7: money, gear, property and perks)
 - **Start with what your situation allows.** Starting cash now depends on difficulty ($15,000 Beginner down to $500 Legendary) and your background.
 - **Gear wears out.** Buy new, buy used for 60%, or lease by the week. Everything wears; service it before it breaks. Only your best item of each kind counts fully, so stacking gear doesn't help. Each item says what it improves, and your studio shows ten attribute bars.

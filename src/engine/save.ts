@@ -63,6 +63,8 @@ export const MIGRATIONS: Record<number, Migration> = {
     const property: PropertyState = { id, tenure: level <= 2 ? 'home' : 'rent', since: (s.week as number) ?? 0, deposit: 0, fitted: [id] }
     return { ...s, gear, property, perks: [] }
   },
+  // 15 -> 16: bidding wars and staff poaching start empty
+  15: (s) => ({ ...s, bids: [], poach: null }),
 }
 
 export function migrate(raw: Record<string, unknown>): GameState {
