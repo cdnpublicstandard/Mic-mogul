@@ -6,6 +6,8 @@ import { cohostTurnBonus } from './business'
 import { NEUTRAL, PERSONA, Q_GROUP, QUOTES, REACTIONS, SLUMP, STREAK } from '../content/reactions'
 import { hashSeed } from '../rng'
 import { applyPrepAtStart, callbackAvailable, checkRevelation, isClipMoment, prepModifiers } from './prep'
+import { addStance, emptyStance, stanceOfTurn } from './framing'
+import { applyTermsAtStart, breach, locationQualityPenalty } from './contracts'
 
 /**
  * Interview engine (deterministic + procedural dialogue). See docs/INTERVIEW_ENGINE.md.
@@ -24,6 +26,14 @@ export type InterviewAction =
   | { kind: 'interrupt' }
   | { kind: 'callback' }
   | { kind: 'end' }
+  /** 2.0: agree with the guest on air. */
+  | { kind: 'endorse' }
+  /** 2.0: actively promote the guest's cause or project. */
+  | { kind: 'promote' }
+  /** 2.0: give the agreed mention of their project, without endorsing it. */
+  | { kind: 'plug' }
+  /** 2.0: keep going past the agreed length (needs the guest's goodwill, or it is a breach). */
+  | { kind: 'overtime' }
 
 export const CATEGORY_LABELS: Record<QuestionCategory, string> = {
   friendly: 'Friendly', personal: 'Personal', investigative: 'Investigative', challenging: 'Challenging', humorous: 'Humorous',
@@ -91,8 +101,10 @@ export function startInterview(state: GameState, bookingId: string): InterviewSe
     turns: [],
     ended: null,
     isLegend: b.isLegend,
+    stance: emptyStance(),
   }
   applyPrepAtStart(s, b)
+  applyTermsAtStart(state, s, b, g)
   state.activeInterview = s
   return s
 }
@@ -115,6 +127,7 @@ export function startSolo(state: GameState, themes: string[]): InterviewSession 
     turns: [],
     ended: null,
     isLegend: false,
+    stance: emptyStance(),
   }
   state.activeInterview = s
   return s
@@ -156,7 +169,7 @@ export function classifyQuestion(text: string): { category: QuestionCategory; qu
 
 interface Profile { sat: number; eng: number; cred: number; ent: number; info: number; viral: number; contro: number; trust: number }
 
-function categoryEffect(state: GameState, s: InterviewSession, g: Guest | undefined, cat: QuestionCategory | 'followup' | 'evidence' | 'letTalk' | 'interrupt' | 'changeTopic'): Profile {
+function categoryEffect(state: GameState, s: InterviewSession, g: Guest | undefined, cat: InterviewTurn['category']): Profile {
   const sk = state.player.skills
   const p: Profile = { sat: 0, eng: 0, cred: 0, ent: 0, info: 0, viral: 0, contro: 0, trust: 0 }
   const prep = s.prep / 100
@@ -192,6 +205,9 @@ function categoryEffect(state: GameState, s: InterviewSession, g: Guest | undefi
     case 'letTalk': p.info = 3 + expertise * 3; p.eng = charisma * 8 - 3; p.ent = charisma * 5 - 1; p.sat = 6; p.trust = 6; break
     case 'interrupt': p.sat = -6; p.trust = -6; p.eng = (g?.interviewAbility ?? 50) < 45 ? 4 : -2; p.ent = 2; p.contro = 1; break
     case 'changeTopic': p.eng = -1; p.sat = 1; p.info = 1; break
+    case 'endorse': p.sat = 7; p.trust = 5; p.eng = 1; p.cred = -1.5; break
+    case 'promote': p.sat = 9; p.trust = 4; p.eng = -1; p.cred = -3; p.info = 1; p.viral = (g?.fame ?? 0) / 50; break
+    case 'plug': p.sat = 5; p.trust = 2; p.eng = -1.5; p.ent = -1; break
   }
   return p
 }
@@ -206,10 +222,26 @@ export function takeTurn(state: GameState, action: InterviewAction, rng: Rng): I
     finalizeMetrics(state, s)
     return null
   }
+  if (action.kind === 'overtime') {
+    if (s.overtimeUsed || !g || s.round < s.maxRounds - 1) return null
+    s.overtimeUsed = true
+    s.maxRounds += 2
+    // a happy guest agrees to stay on; otherwise you are keeping them past the agreed time
+    if (s.terms?.maxRounds && s.metrics.guestSatisfaction < 72) {
+      ;(s.breaches ??= []).push({ kind: 'length', week: state.week, text: 'Kept them past the agreed length.' })
+      breach(state, g.id, 'length', 'kept them past the agreed interview length.', rng, s.bookingId)
+      s.trust = clamp(s.trust - 8, 0, 100)
+      s.metrics.guestSatisfaction = clamp(s.metrics.guestSatisfaction - 8, 0, 100)
+    }
+    return null
+  }
   let category: InterviewTurn['category']
   let question = ''
   let qualityBonus = 0
-  if (action.kind === 'question') { category = action.category; question = action.text }
+  if (action.kind === 'endorse') { category = 'endorse'; question = '“Honestly, I think you’re right about this.”' }
+  else if (action.kind === 'promote') { category = 'promote'; question = '“Everyone listening should get behind this. Tell them how.”' }
+  else if (action.kind === 'plug') { category = 'plug'; question = '“Before I forget, tell people about your new project.”'; s.plugged = true }
+  else if (action.kind === 'question') { category = action.category; question = action.text }
   else if (action.kind === 'custom') {
     const c = classifyQuestion(action.text)
     category = c.category
@@ -217,6 +249,12 @@ export function takeTurn(state: GameState, action: InterviewAction, rng: Rng): I
     qualityBonus = (c.quality - 50) / 10
   } else if (action.kind === 'changeTopic') {
     category = 'changeTopic'
+    if (g && s.terms?.bannedThemes.includes(action.themeId)) {
+      ;(s.breaches ??= []).push({ kind: 'topic', week: state.week, text: `Raised ${themeName(action.themeId).toLowerCase()}, which was off-limits.` })
+      breach(state, g.id, 'topic', `raised ${themeName(action.themeId).toLowerCase()}, which they had ruled out.`, rng, s.bookingId)
+      s.trust = clamp(s.trust - 18, 0, 100)
+      s.metrics.guestSatisfaction = clamp(s.metrics.guestSatisfaction - 15, 0, 100)
+    }
     s.currentTheme = action.themeId
     if (!s.themes.includes(action.themeId)) s.themes.push(action.themeId)
     question = `Let’s switch gears and talk about ${themeName(action.themeId).toLowerCase()}.`
@@ -231,7 +269,9 @@ export function takeTurn(state: GameState, action: InterviewAction, rng: Rng): I
   else if (action.kind === 'letTalk') { category = 'letTalk'; question = '(You sit back and let them run with it.)' }
   else { category = 'interrupt'; question = '(You cut in.) Sorry — let me stop you there.' }
 
-  const p = categoryEffect(state, s, g, category as never)
+  if (action.kind === 'promote') s.plugged = true
+  addStance((s.stance ??= emptyStance()), stanceOfTurn(category, g, state.player.outlook))
+  const p = categoryEffect(state, s, g, category)
   const co = cohostTurnBonus(state)
   p.ent += co; p.eng += co * 0.6
   const pm = prepModifiers(s, category)
@@ -289,6 +329,12 @@ export function takeTurn(state: GameState, action: InterviewAction, rng: Rng): I
   return turn
 }
 
+/** Marks the booking as recorded this week (publish-date terms count from here). */
+export function markRecorded(state: GameState, s: InterviewSession): void {
+  const b = state.bookings.find((x) => x.id === s.bookingId)
+  if (b && b.recordedWeek === undefined) b.recordedWeek = state.week
+}
+
 const isProtectedGuest = (g: Guest) => g.isReal || g.id === 'legend'
 
 /** Flavour text for a guest's answer. Text only: never changes numbers. */
@@ -316,7 +362,11 @@ export function finalizeMetrics(state: GameState, s: InterviewSession): void {
   const prod = state.productionQuality
   const completion = s.ended === 'completed' ? 1 : s.ended === 'walkout' ? 0.55 : 0.7
   const guestFactor = s.guestId ? m.guestSatisfaction * 0.15 : 8
-  m.quality = clamp(Math.round((m.engagement * 0.25 + m.information * 0.2 + m.entertainment * 0.17 + m.credibility * 0.13 + guestFactor + prod * 0.1) * completion), 0, 100)
+  m.quality = clamp(Math.round((m.engagement * 0.25 + m.information * 0.2 + m.entertainment * 0.17 + m.credibility * 0.13 + guestFactor + prod * 0.1) * completion) - locationQualityPenalty(s), 0, 100)
+  if (s.guestId) {
+    const b = state.bookings.find((x) => x.id === s.bookingId)
+    if (b && b.recordedWeek === undefined) b.recordedWeek = state.week
+  }
 }
 
 export function interviewOutcomeText(s: InterviewSession): string {

@@ -13,6 +13,28 @@ import { legendDisplay } from '../../engine/licensing'
 import { FINAL_SUCCESS } from '../../engine/systems/endgame'
 import { callbackAvailable, MAX_PACKS, PREP_PACKS, readTheRoom, type PrepFocus } from '../../engine/systems/prep'
 import type { Booking } from '../../engine/types'
+import { FramingRead, TermsList, TopicBadge, topicIcon } from '../components/v2'
+import { compliantOptions, mustHold, publishBreaches } from '../../engine/systems/contracts'
+import { trendingTopics } from '../../engine/systems/topics'
+
+/** Finished recordings waiting for their release date. */
+function HeldRecordings() {
+  const { game, dispatch, go, toast } = useGame()
+  const g = game!
+  if (!g.held?.length) return null
+  return (
+    <Card title="Held recordings">
+      <ul className="space-y-2">
+        {g.held.map((h) => { const guest = guestById(g, h.guestId); const wait = mustHold(g, h); return (
+          <li key={h.bookingId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-panel2 p-2 text-sm">
+            <span>{guest?.name ?? 'Recording'} · quality {Math.round(h.metrics.quality)}{wait ? ` · release ${weekLabel(g, h.terms!.embargoUntil!)}` : ' · ready to release'}</span>
+            <Button size="sm" variant={wait ? 'ghost' : 'primary'} disabled={!!g.activeInterview} onClick={() => { const r = dispatch({ type: 'resumeHeld', bookingId: h.bookingId }); if (r.ok) go('publish'); else toast(r.message ?? '', 'bad') }}>{wait ? 'Release early…' : 'Publish now'}</Button>
+          </li>
+        ) })}
+      </ul>
+    </Card>
+  )
+}
 
 function PrepControls({ b }: { b: Booking }) {
   const { game, dispatch, toast } = useGame()
@@ -50,7 +72,8 @@ function QuickStudio() {
   const due = upcomingBookings(g).filter((b) => b.week <= g.week)
   const later = upcomingBookings(g).filter((b) => b.week > g.week)
   const blocker = canRecord(g)
-  const hot = [...THEMES].sort((a, b) => (g.themes[b.id]?.popularity ?? 0) - (g.themes[a.id]?.popularity ?? 0))[0]
+  const hotId = trendingTopics(g, 1)[0]?.id
+  const hot = THEMES.find((t) => t.id === hotId)
   const mine = g.player.interests.slice(0, 2)
   const start = (r: { ok: boolean; message: string | null }) => { if (r.ok) go('interview'); else toast(r.message ?? 'Cannot record', 'bad') }
   return (
@@ -66,7 +89,8 @@ function QuickStudio() {
             <div key={b.id} className="flex flex-col items-center gap-2 rounded-xl border border-accent/50 bg-panel p-4 text-center">
               <GuestFace g={g} guest={guest} size={88} />
               <div className="text-lg font-bold">{b.isLegend ? '🏆 ' : ''}{guest.name}</div>
-              <div className="flex flex-wrap justify-center gap-1">{b.agreedThemes.map((t) => <span key={t} className="rounded-full bg-panel2 px-2 py-0.5 text-xs">{themeName(t)}</span>)}</div>
+              <div className="flex flex-wrap justify-center gap-1">{b.agreedThemes.map((t) => <span key={t} className="rounded-full bg-panel2 px-2 py-0.5 text-xs">{themeName(t)}<TopicBadge g={g} themeId={t} /></span>)}</div>
+              <TermsList terms={b.terms} week={g.week} compact />
               <Button variant="primary" disabled={!!blocker} onClick={() => start(dispatch({ type: 'startInterview', bookingId: b.id }))}>🎙️ Start recording</Button>
             </div>
           ) })}
@@ -78,8 +102,8 @@ function QuickStudio() {
           <span><span className="block font-semibold">Solo episode</span><span className="block text-xs text-muted">On your favourite topics: {mine.map(themeName).join(', ')}</span></span>
         </button>
         {hot && <button disabled={!!blocker} onClick={() => start(dispatch({ type: 'startSolo', themes: [hot.id] }))} className="flex items-center gap-3 rounded-xl border border-line bg-panel p-4 text-left hover:border-accent disabled:opacity-40">
-          <span aria-hidden className="flex h-14 w-14 items-center justify-center rounded-xl bg-panel2 text-3xl">🔥</span>
-          <span><span className="block font-semibold">Hot-topic solo</span><span className="block text-xs text-muted">Everyone is talking about {hot.name}</span></span>
+          <span aria-hidden className="flex h-14 w-14 items-center justify-center rounded-xl bg-panel2 text-3xl">{topicIcon(g, hot.id) || '🔥'}</span>
+          <span><span className="block font-semibold">Hot-topic solo</span><span className="block text-xs text-muted">Everyone is talking about {hot.name}<TopicBadge g={g} themeId={hot.id} /></span></span>
         </button>}
       </div>
       {later.length > 0 && (
@@ -89,6 +113,7 @@ function QuickStudio() {
           ) })}</div>
         </Card>
       )}
+      <HeldRecordings />
       {due.length === 0 && later.length === 0 && <p className="text-sm text-muted">No guests booked. <button className="underline" onClick={() => go('guests')}>Invite someone</button>: guests come on a week or two later.</p>}
     </div>
   )
@@ -125,7 +150,8 @@ export function Studio() {
                 <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-panel2 p-3">
                   <div>
                     <div className="font-semibold">{b.isLegend ? '🏆 ' : ''}{guest.name} <span className="text-sm font-normal text-muted">· {guest.title}</span></div>
-                    <div className="text-xs text-muted">Topics: {b.agreedThemes.map(themeName).join(', ')} · Research prep {prep}/100{b.conditions.length ? ` · Conditions: ${b.conditions.join(', ')}` : ''}</div>
+                    <div className="text-xs text-muted">Topics: {b.agreedThemes.map((t) => <span key={t}>{themeName(t)}<TopicBadge g={g} themeId={t} /> </span>)} · Research prep {prep}/100</div>
+                    <div className="mt-1"><TermsList terms={b.terms} week={g.week} compact /></div>
                   </div>
                   <Button variant="primary" disabled={!!blocker} onClick={() => { const r = dispatch({ type: 'startInterview', bookingId: b.id }); if (r.ok) go('interview'); else toast(r.message ?? 'Cannot start', 'bad') }}>Start interview</Button>
                   <PrepControls b={b} />
@@ -141,17 +167,19 @@ export function Studio() {
             {later.map((b) => { const guest = guestById(g, b.guestId)!; return (
               <li key={b.id} className="rounded-lg bg-panel2 p-3">
                 <div className="font-semibold">{b.isLegend ? '🏆 ' : ''}{guest.name} <span className="text-sm font-normal text-muted">· {weekLabel(g, b.week)}</span></div>
+                <div className="mt-1"><TermsList terms={b.terms} week={g.week} compact /></div>
                 <PrepControls b={b} />
               </li>
             ) })}
           </ul>
         </Card>
       )}
+      <HeldRecordings />
       <Card title="Solo episode">
-        <p className="mb-2 text-sm text-muted">No guest needed. Pick up to three themes; your skills and research drive the result.</p>
+        <p className="mb-2 text-sm text-muted">No guest needed. Pick up to three themes; your skills and research drive the result. 🚨 breaking stories travel furthest; 🥱 oversaturated ones get lost in the noise.</p>
         <div className="mb-3 flex max-h-40 flex-wrap gap-1 overflow-auto">
           {THEMES.map((t) => { const on = soloThemes.includes(t.id); const pop = g.themes[t.id]?.popularity ?? 0; return (
-            <button key={t.id} aria-pressed={on} onClick={() => setSoloThemes(on ? soloThemes.filter((x) => x !== t.id) : [...soloThemes, t.id].slice(-3))} className={cx('rounded-full border px-2 py-0.5 text-xs', on ? 'border-accent bg-accent text-on-accent' : 'border-line text-muted hover:text-ink')} title={`Popularity ${Math.round(pop)}`}>{t.name}{pop > 70 ? ' 🔥' : ''}</button>
+            <button key={t.id} aria-pressed={on} onClick={() => setSoloThemes(on ? soloThemes.filter((x) => x !== t.id) : [...soloThemes, t.id].slice(-3))} className={cx('rounded-full border px-2 py-0.5 text-xs', on ? 'border-accent bg-accent text-on-accent' : 'border-line text-muted hover:text-ink')} title={`Popularity ${Math.round(pop)}`}>{t.name}{topicIcon(g, t.id) ? ` ${topicIcon(g, t.id)}` : ''}</button>
           ) })}
         </div>
         <Button variant="primary" disabled={!!blocker || soloThemes.length === 0} onClick={() => { const r = dispatch({ type: 'startSolo', themes: soloThemes }); if (r.ok) go('interview'); else toast(r.message ?? '', 'bad') }}>Record solo episode</Button>
@@ -214,10 +242,14 @@ export function InterviewScreen() {
                 {!quick && <Button size="sm" onClick={() => dispatch({ type: 'turn', action: { kind: 'evidence' } })}>📑 Request evidence</Button>}
                 <Button size="sm" onClick={() => dispatch({ type: 'turn', action: { kind: 'letTalk' } })}>🤫 Let them talk</Button>
                 {!quick && <Button size="sm" onClick={() => dispatch({ type: 'turn', action: { kind: 'interrupt' } })}>✋ Interrupt</Button>}
+                {guest && <Button size="sm" onClick={() => dispatch({ type: 'turn', action: { kind: 'endorse' } })} title="Agree with them on air. Guests love it; you will be seen as sharing their views.">👍 Agree</Button>}
+                {guest && !quick && <Button size="sm" onClick={() => dispatch({ type: 'turn', action: { kind: 'promote' } })} title="Actively promote their cause or project. Strong political signal; you look less independent.">📣 Promote</Button>}
+                {guest && s.terms?.plug && !s.plugged && <Button size="sm" variant="primary" onClick={() => dispatch({ type: 'turn', action: { kind: 'plug' } })} title="Part of your agreement. Mentioning it is not the same as endorsing it.">📌 Mention {s.terms.plug}</Button>}
+                {guest && !s.overtimeUsed && s.round >= s.maxRounds - 1 && <Button size="sm" onClick={() => dispatch({ type: 'turn', action: { kind: 'overtime' } })} title={s.terms?.maxRounds ? 'Ask to keep going. A happy guest agrees; otherwise it breaks the agreed length.' : 'Keep going a little longer.'}>⏱️ Keep going</Button>}
                 {quick && !s.isLegend && <Button size="sm" variant="primary" onClick={autoHost} title="Your producer steers the rest of the conversation sensibly.">🤖 Finish it for me</Button>}
                 {!quick && <select className={cx(inputCls, 'py-1 text-xs')} value="" onChange={(e) => e.target.value && dispatch({ type: 'turn', action: { kind: 'changeTopic', themeId: e.target.value } })} aria-label="Change topic">
                   <option value="">Change topic…</option>
-                  {Array.from(new Set([...(guest?.interests ?? []), ...s.themes, ...g.player.interests])).filter((t) => t !== s.currentTheme).map((t) => <option key={t} value={t}>{themeName(t)}</option>)}
+                  {Array.from(new Set([...(guest?.interests ?? []), ...s.themes, ...g.player.interests])).filter((t) => t !== s.currentTheme).map((t) => <option key={t} value={t}>{themeName(t)}{s.terms?.bannedThemes.includes(t) ? ' (off-limits: breaks your agreement)' : ''}</option>)}
                 </select>}
                 <Button size="sm" variant="danger" onClick={() => setConfirmEnd(true)}>End early</Button>
               </div>
@@ -240,8 +272,15 @@ export function InterviewScreen() {
                 <Ring value={s.metrics.viral} label="🚀 Viral" color="var(--accent2)" />
               </div>
               {guest && <p className="mt-2 text-xs text-muted" role="status">{readTheRoom(g, s)}</p>}
+              {guest && <div className="mt-2"><FramingRead stance={s.stance} /></div>}
+              {guest && s.terms && <div className="mt-2"><TermsList terms={s.terms} week={g.week} compact /></div>}
             </Card>
           ) : <>
+          {guest && <Card title="Your agreement">
+            <TermsList terms={s.terms} week={g.week} />
+            {(s.breaches?.length ?? 0) > 0 && <p className="mt-1 text-xs text-bad">Broken so far: {s.breaches!.map((b) => b.text).join(' ')}</p>}
+            <div className="mt-2 border-t border-line pt-2"><FramingRead stance={s.stance} /></div>
+          </Card>}
           <Card title="Live read">
             <div className="space-y-2">
               {guest && <Meter label={`${name.split(' ')[0]}’s comfort`} value={s.trust} />}
@@ -301,7 +340,10 @@ export function PublishScreen() {
         </div>
         <p className="text-sm text-muted">{interviewOutcomeText(s)}</p>
         <div className="flex flex-col items-center gap-2">
-          <Button variant="primary" onClick={() => publish({ type: 'publish', options: { ...QUICK_PUBLISH, title } })}>🚀 Publish episode</Button>
+          {mustHold(g, s)
+            ? <Button variant="primary" onClick={() => { const r = dispatch({ type: 'holdRecording' }); if (r.ok) { toast(`Held until ${weekLabel(g, s.terms!.embargoUntil!)}, as agreed.`, 'info'); go('studio') } else toast(r.message ?? '', 'bad') }}>⏳ Hold until {weekLabel(g, s.terms!.embargoUntil!)}</Button>
+            : <Button variant="primary" onClick={() => publish({ type: 'publish', options: { ...compliantOptions(s, QUICK_PUBLISH), title } })}>🚀 Publish episode</Button>}
+          {guest && <div className="max-w-sm text-left"><FramingRead stance={s.stance} /></div>}
           <div className="flex gap-2"><Button size="sm" variant="ghost" onClick={() => setCustomise(true)}>Customise packaging</Button><Button size="sm" variant="ghost" onClick={() => setConfirmShelve(true)}>Shelve it</Button></div>
         </div>
         <Confirm open={confirmShelve} onClose={() => setConfirmShelve(false)} title="Shelve this recording?" body={guest ? 'Your guest will be annoyed that their interview never aired.' : 'The recording will be discarded.'} confirmLabel="Shelve" danger onConfirm={() => { dispatch({ type: 'discardRecording' }); go('studio') }} />
@@ -326,6 +368,11 @@ export function PublishScreen() {
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={cut} onChange={(e) => setCut(e.target.checked)} /> Cut the most controversial moments</label>
           </div>
         </Card>
+        {guest && <Card title="Agreement and framing">
+          <TermsList terms={s.terms} week={g.week} />
+          {publishBreaches(g, s, { editLevel, cutControversy: cut, headlineStyle: headline }).map((b) => <p key={b.text} role="alert" className="mt-1 text-xs font-semibold text-bad">⚠️ Publishing like this breaks your agreement: {b.text}</p>)}
+          <div className="mt-2 border-t border-line pt-2"><FramingRead stance={s.stance} /></div>
+        </Card>}
         <Card title="Recording quality">
           <div className="space-y-2">
             {guest && <Meter label="Guest satisfaction" value={s.metrics.guestSatisfaction} />}
@@ -339,6 +386,7 @@ export function PublishScreen() {
       </div>
       <div className="flex gap-2">
         <Button variant="primary" onClick={() => publish({ type: 'publish', options: { title, editLevel, headlineStyle: headline, clips, cutControversy: cut } })}>🚀 Publish episode</Button>
+        {guest && <Button onClick={() => { const r = dispatch({ type: 'holdRecording' }); if (r.ok) go('studio'); else toast(r.message ?? '', 'bad') }} title="Keep it to publish in a later week (up to 8 weeks).">⏳ Hold for later</Button>}
         <Button variant="danger" onClick={() => setConfirmShelve(true)}>Shelve recording</Button>
       </div>
       <Confirm open={confirmShelve} onClose={() => setConfirmShelve(false)} title="Shelve this recording?" body={guest ? 'Your guest will be annoyed that their interview never aired.' : 'The recording will be discarded.'} confirmLabel="Shelve" danger onConfirm={() => { dispatch({ type: 'discardRecording' }); go('studio') }} />

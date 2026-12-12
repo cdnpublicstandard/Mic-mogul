@@ -8,6 +8,9 @@ import { HOURS_PER_EPISODE } from '../config'
 import { THEME_BY_ID } from '../content/themes'
 import { applyEpisode } from './audience'
 import { addRep, addTrait, guestById, log, newId, remember, themeName, zeroVec } from './util'
+import { episodeHeat } from './topics'
+import { applyFramingConsequences, framedSlant, framingOf } from './framing'
+import { breach, publishBreaches } from './contracts'
 
 export interface PublishOptions {
   title: string
@@ -28,11 +31,13 @@ export function recordingCapacity(state: GameState): number {
 export function canRecord(state: GameState): string | null {
   if (state.flags.suspended) return 'Publishing is suspended while you handle a crisis.'
   if (state.activeInterview && !state.activeInterview.ended) return 'Finish the current recording first.'
-  if (episodesThisWeek(state) >= recordingCapacity(state)) return `No recording time left this week. Allocate at least ${HOURS_PER_EPISODE} recording hours per episode in the weekly planner.`
+  const heldNow = (state.held ?? []).filter((h) => state.bookings.find((b) => b.id === h.bookingId)?.recordedWeek === state.week).length
+  if (episodesThisWeek(state) + heldNow >= recordingCapacity(state)) return `No recording time left this week. Allocate at least ${HOURS_PER_EPISODE} recording hours per episode in the weekly planner.`
   if (state.player.energy < 10) return 'You are too exhausted to record. Rest this week.'
   return null
 }
 
+/** Pre-2.0 slant (guest identity only). Kept for reference in tests; publishing uses framedSlant. */
 export function episodeSlant(state: GameState, guestId: string | null, themes: string[]): PoliticalVector {
   const v = zeroVec()
   const g = guestId ? guestById(state, guestId) : undefined
@@ -48,13 +53,21 @@ export function publishDraft(state: GameState, opts: PublishOptions, rng: Rng): 
   const s = state.activeInterview
   if (!s || !s.ended) return 'Nothing to publish.'
   const g = s.guestId ? guestById(state, s.guestId) : undefined
+  // contract checks happen before anything is released
+  const breaches = g ? publishBreaches(state, s, opts) : []
+  for (const b of breaches) breach(state, g!.id, b.kind, b.text, rng, s.bookingId)
+  const exclusive = !!s.terms?.exclusiveUntil
   const m = { ...s.metrics }
+  if (exclusive) m.viral = clamp(m.viral + 8, 0, 100)
   // Editing: tight edits raise quality; cutting controversial moments trades virality for safety
   if (opts.editLevel === 'tight') { m.quality = clamp(m.quality + 6, 0, 100); m.engagement = clamp(m.engagement + 4, 0, 100) }
   if (opts.editLevel === 'raw') { m.quality = clamp(m.quality - 4, 0, 100); m.credibility = clamp(m.credibility + 2, 0, 100) }
   if (opts.cutControversy) { m.controversy = Math.round(m.controversy * 0.45); m.viral = Math.round(m.viral * 0.7); addTrait(state, 'transparency', -0.5) }
   if (opts.headlineStyle === 'sensational') { m.viral = clamp(m.viral + 10, 0, 100); m.credibility = clamp(m.credibility - 6, 0, 100) }
   if (opts.headlineStyle === 'curious') m.viral = clamp(m.viral + 4, 0, 100)
+  // timing: a breaking story travels; a saturated one gets lost in the noise
+  const heat = episodeHeat(state, s.themes)
+  m.viral = clamp(m.viral + (heat.reach - 1) * 18, 0, 100)
   const clips = clamp(Math.round(opts.clips), 0, 6)
   const editor = staffSkill(state, 'editor')
   if (clips > 0 && !editor) state.player.energy = clamp(state.player.energy - clips * 1.5, 0, 100)
@@ -74,12 +87,15 @@ export function publishDraft(state: GameState, opts: PublishOptions, rng: Rng): 
     newListeners: 0,
     lostListeners: 0,
     revenue: 0,
-    slant: episodeSlant(state, g?.id ?? null, s.themes),
+    slant: framedSlant(g, state.player.outlook, s.themes, s.stance),
+    framing: g ? framingOf(s.stance) : 'neutral',
+    breaches: breaches.length + (s.breaches?.length ?? 0),
     isLegend: s.isLegend,
     summary: '',
     clipMoments: s.turns.filter((t) => t.clip).length,
     revelation: s.turns.some((t) => t.revelation),
     highlight: episodeHighlight(s.turns),
+    topicPhase: heat.phase,
   }
   const before = state.audience.totalListeners
   const { gained, lost } = applyEpisode(state, ep, rng)
@@ -101,6 +117,7 @@ export function publishDraft(state: GameState, opts: PublishOptions, rng: Rng): 
   }
 
   // Reputation & traits
+  applyFramingConsequences(state, ep.framing ?? 'neutral', g, m.guestSatisfaction)
   const q = m.quality
   addTrait(state, 'interviewQuality', (q - 50) / 20)
   addTrait(state, 'entertainment', (m.entertainment - 50) / 25)
@@ -148,6 +165,30 @@ export function publishDraft(state: GameState, opts: PublishOptions, rng: Rng): 
   void before
   state.activeInterview = null
   return ep
+}
+
+export const MAX_HELD = 3
+
+/** Hold a finished recording to publish in a later week (e.g. an embargo). */
+export function holdRecording(state: GameState): string | null {
+  const s = state.activeInterview
+  if (!s || !s.ended) return 'Nothing to hold.'
+  if (!s.guestId) return 'Solo episodes cannot be held; publish or discard.'
+  if ((state.held ??= []).length >= MAX_HELD) return `You can hold at most ${MAX_HELD} recordings.`
+  state.held.push(s)
+  state.activeInterview = null
+  log(state, 'info', 'Recording held for later release.')
+  return null
+}
+
+/** Bring a held recording back so it can be published. */
+export function resumeHeld(state: GameState, bookingId: string): string | null {
+  if (state.activeInterview) return 'Finish the current recording first.'
+  const i = (state.held ?? []).findIndex((x) => x.bookingId === bookingId)
+  if (i < 0) return 'Held recording not found.'
+  state.activeInterview = state.held[i]
+  state.held.splice(i, 1)
+  return null
 }
 
 export function discardRecording(state: GameState): void {

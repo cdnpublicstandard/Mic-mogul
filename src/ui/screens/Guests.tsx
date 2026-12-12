@@ -6,7 +6,9 @@ import { inviteOdds, recommendedGuests } from '../../engine/systems/autopilot'
 import { play } from '../sfx'
 import { GUEST_ARCHETYPES } from '../../engine/content/guests'
 import { guestById, themeName } from '../../engine/systems/util'
-import { mutualConnections } from '../../engine/systems/booking'
+import { expectedFee, mutualConnections } from '../../engine/systems/booking'
+import { travelCost } from '../../engine/systems/contracts'
+import { TermsList, TopicBadge } from '../components/v2'
 import { TIE_WINDOW, tiesOf } from '../../engine/systems/social'
 import type { BookingResult, Guest, GameState } from '../../engine/types'
 import { legendDisplay } from '../../engine/licensing'
@@ -244,9 +246,11 @@ function InviteModal({ guest, onClose }: { guest: Guest; onClose: () => void }) 
   const [themes, setThemes] = useState<string[]>(guest.interests.slice(0, 1))
   const [fee, setFee] = useState(guest.appearanceCost)
   const [weeksOut, setWeeksOut] = useState(2)
+  const [sweet, setSweet] = useState<{ editApproval?: boolean; travel?: boolean; exclusive?: boolean }>({})
   const [result, setResult] = useState<BookingResult | null>(null)
   const pool = Array.from(new Set([...guest.interests, ...g.player.interests]))
-  const input = { guestId: guest.id, themes, fee, weeksOut }
+  const input = { guestId: guest.id, themes, fee, weeksOut, sweeteners: sweet }
+  const want = expectedFee(g, guest)
   const send = () => {
     const r = dispatch({ type: 'invite', input })
     setResult((r.data as BookingResult) ?? null)
@@ -258,9 +262,15 @@ function InviteModal({ guest, onClose }: { guest: Guest; onClose: () => void }) 
         <div className="space-y-3">
           <div>
             <div className="mb-1 text-xs text-muted">Proposed topics (up to 3)</div>
-            <div className="flex flex-wrap gap-1">{pool.map((t) => { const on = themes.includes(t); return <button key={t} aria-pressed={on} onClick={() => setThemes(on ? themes.filter((x) => x !== t) : [...themes, t].slice(-3))} className={cx('rounded-full border px-2 py-0.5 text-xs', on ? 'border-accent bg-accent text-on-accent' : 'border-line text-muted')}>{themeName(t)}</button> })}</div>
+            <div className="flex flex-wrap gap-1">{pool.map((t) => { const on = themes.includes(t); return <button key={t} aria-pressed={on} onClick={() => setThemes(on ? themes.filter((x) => x !== t) : [...themes, t].slice(-3))} className={cx('rounded-full border px-2 py-0.5 text-xs', on ? 'border-accent bg-accent text-on-accent' : 'border-line text-muted')}>{themeName(t)}<TopicBadge g={g} themeId={t} /></button> })}</div>
           </div>
-          <Field label="Appearance fee / honorarium ($)" hint={guest.appearanceCost ? `Their usual fee is ${money(guest.appearanceCost)}.` : 'Most guests appear for free.'}><NumberInput min={0} max={1_000_000} value={fee} onValue={setFee} /></Field>
+          <fieldset className="space-y-1 text-sm">
+            <legend className="mb-1 text-xs text-muted">Offer something (optional)</legend>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={!!sweet.editApproval} onChange={(e) => setSweet({ ...sweet, editApproval: e.target.checked })} /> Edit approval <span className="text-xs text-muted">(no sensational headline)</span></label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={!!sweet.travel} onChange={(e) => setSweet({ ...sweet, travel: e.target.checked })} /> Come to them <span className="text-xs text-muted">(you pay about {money(travelCost(guest))} travel)</span></label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={!!sweet.exclusive} onChange={(e) => setSweet({ ...sweet, exclusive: e.target.checked })} /> Ask for an exclusive <span className="text-xs text-muted">(harder yes; they skip rival shows; more buzz)</span></label>
+          </fieldset>
+          <Field label="Appearance fee / honorarium ($)" hint={want ? `They expect about ${money(want)} right now${want > guest.appearanceCost ? ' (more than usual: their field is in the news)' : ''}.` : 'Most guests appear for free.'}><NumberInput min={0} max={1_000_000} value={fee} onValue={setFee} /></Field>
           <Field label="Preferred recording week"><select className={inputCls} value={weeksOut} onChange={(e) => setWeeksOut(Number(e.target.value))}>{[1, 2, 3, 4, 6, 8].map((w) => <option key={w} value={w}>In {w} week{w > 1 ? 's' : ''}</option>)}</select></Field>
           {fee > g.finance.cash && <p className="text-sm text-bad">You can’t currently afford that fee.</p>}
           <p className="text-xs text-muted">Repeatedly inviting the same person, or blasting invitations to everyone, hurts your chances.</p>
@@ -276,6 +286,7 @@ function InviteModal({ guest, onClose }: { guest: Guest; onClose: () => void }) 
               {result.factors.some((f) => !f.visible) && <li className="text-xs text-muted">…plus factors you can’t see (their private preferences and schedule).</li>}
             </ul>
           </div>
+          {result.outcome === 'accepted' && (() => { const b = [...g.bookings].reverse().find((x) => x.guestId === guest.id && x.status === 'scheduled'); return b ? <div className="rounded-lg border border-line p-2"><div className="mb-1 text-xs font-semibold text-muted">Their terms</div><TermsList terms={b.terms} week={g.week} /></div> : null })()}
           {result.referralGuestId && <p className="text-sm">Referral: <span className="font-semibold">{guestById(g, result.referralGuestId)?.name}</span></p>}
           <div className="flex justify-end gap-2">
             {result.outcome === 'counter' && <Button variant="primary" disabled={(result.counterFee ?? 0) > g.finance.cash} onClick={() => { const r = dispatch({ type: 'acceptCounter', input, result }); toast(r.message ?? '', r.ok ? 'good' : 'bad'); onClose() }}>Accept their terms{result.counterFee ? ` (${money(result.counterFee)})` : ''}</Button>}

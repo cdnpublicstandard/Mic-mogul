@@ -1,4 +1,5 @@
 import { emptyArc } from './systems/legacy'
+import { initWorld } from './systems/livingWorld'
 import { emptyBusiness } from './systems/business'
 import { generateTies } from './systems/social'
 import type { Guest } from './types'
@@ -35,6 +36,8 @@ export const MIGRATIONS: Record<number, Migration> = {
   7: (s) => s,
   // 8 -> 9: play style (In-depth or Quick); older careers are In-depth
   8: (s) => ({ ...s, config: { ...(s.config as object), playStyle: 'indepth' } }),
+  // 9 -> 10: 2.0 living world, held recordings. Bookings made before 2.0 keep no terms.
+  9: (s) => ({ ...s, world: initWorld(s.seed as number), held: [] }),
 }
 
 export function migrate(raw: Record<string, unknown>): GameState {

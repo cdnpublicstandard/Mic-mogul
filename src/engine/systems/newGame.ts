@@ -1,4 +1,5 @@
 import { emptyArc } from './legacy'
+import { initWorld } from './livingWorld'
 import { type ContentPack, addPackGuests } from '../content/packs'
 import { emptyBusiness } from './business'
 import { generateTies } from './social'
@@ -176,6 +177,8 @@ export function newGame(input: NewGameInput): GameState {
     flags: { trainingFocus: 'interviewing', adRateMult: 1, adRateUntil: 0, platformBoost: '', platformBoostUntil: 0, forcedRestWeeks: 0 },
     researchBank: {},
     usedEventIds: {},
+    world: initWorld(input.seed),
+    held: [],
   }
   for (const pack of input.contentPacks ?? []) state.contentPacks.push(addPackGuests(state.guests, pack, input.seed))
   state.ties = generateTies(state.guests, input.seed)

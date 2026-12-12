@@ -2,6 +2,7 @@ import { cohostEligible, maxStaff, MERCH_LEVELS, TOUR_MIN_LISTENERS } from '../s
 import type { StaffRole } from '../types'
 import { settlementCost } from '../systems/press'
 import { callbackAvailable, hiddenStory } from '../systems/prep'
+import { compliantOptions, mustHold } from '../systems/contracts'
 /**
  * Automated players used for balancing and tests. Bots only use information a human
  * player can see (public profiles, meters, explanations); they never read hidden prefs.
@@ -151,6 +152,12 @@ export function botWeek(state: GameState, strategy: Strategy, rng: Rng): void {
     }
   }
 
+  // release held recordings once their embargo has passed
+  for (const h of [...(state.held ?? [])]) {
+    if (mustHold(state, h) || state.activeInterview) continue
+    applyMut(state, { type: 'resumeHeld', bookingId: h.bookingId })
+    applyMut(state, { type: 'publish', options: compliantOptions(state.activeInterview, { title: '', editLevel: 'light', headlineStyle: 'curious', clips: 2, cutControversy: false }) })
+  }
   // record & publish up to capacity
   let guard = 0
   while (episodesThisWeek(state) < Math.min(recordingCapacity(state), 2) && state.player.energy > 15 && guard++ < 3) {
@@ -171,7 +178,8 @@ export function botWeek(state: GameState, strategy: Strategy, rng: Rng): void {
       if (!res.ok) break
     }
     conductInterview(state, strategy, rng)
-    applyMut(state, { type: 'publish', options: { title: '', editLevel: strategy === 'grinder' ? 'light' : 'tight', headlineStyle: strategy === 'sensational' ? 'sensational' : 'curious', clips: strategy === 'grinder' || strategy === 'sensational' ? 4 : 2, cutControversy: strategy === 'credible' } })
+    if (mustHold(state, state.activeInterview) && applyMut(state, { type: 'holdRecording' }).ok) continue
+    applyMut(state, { type: 'publish', options: compliantOptions(state.activeInterview, { title: '', editLevel: strategy === 'grinder' ? 'light' : 'tight', headlineStyle: strategy === 'sensational' ? 'sensational' : 'curious', clips: strategy === 'grinder' || strategy === 'sensational' ? 4 : 2, cutControversy: strategy === 'credible' }) })
   }
 
   // equipment & studio
@@ -206,10 +214,12 @@ export function conductInterview(state: GameState, strategy: Strategy, rng: Rng)
     const lastGood = last && (last.deltas.engagement ?? 0) + (last.deltas.guestSatisfaction ?? 0) > 6
     const lastBad = last && (last.deltas.guestSatisfaction ?? 0) < -3
     if (callbackAvailable(s) && s.round >= s.maxRounds - 2 && strategy !== 'idle') { applyMut(state, { type: 'turn', action: { kind: 'callback' } }); continue }
+    // honour the agreed mention of their project
+    if (s.terms?.plug && !s.plugged && s.round >= 1) { applyMut(state, { type: 'turn', action: { kind: 'plug' } }); continue }
     // aim for the hidden story when the dossier revealed it and trust is high
     const b = state.bookings.find((x) => x.id === s.bookingId)
     const story = b?.storyHint ? hiddenStory(state, s.guestId) : null
-    if (story && !s.revealed && s.trust >= story.minTrust) {
+    if (story && !s.revealed && s.trust >= story.minTrust && !s.terms?.bannedThemes.includes(story.themeId)) {
       if (s.currentTheme !== story.themeId) { applyMut(state, { type: 'turn', action: { kind: 'changeTopic', themeId: story.themeId } }); continue }
       applyMut(state, { type: 'turn', action: { kind: 'question', category: story.category, text: 'Tell me about that time.' } }); continue
     }

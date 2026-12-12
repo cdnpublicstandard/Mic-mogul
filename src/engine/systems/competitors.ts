@@ -4,6 +4,9 @@ import { DIFFICULTY } from '../config'
 import { CATEGORIES } from '../content/categories'
 import { generateCompetitors } from '../content/competitors'
 import { isProtected, log, newId } from './util'
+import { underExclusive } from './contracts'
+import { THEMES } from '../content/themes'
+import { readTopic } from './topics'
 
 /** Upper bound for a non-Legend competitor's simulated audience. */
 export const COMPETITOR_CAP = 9_000_000
@@ -16,6 +19,13 @@ export const COMPETITOR_CAP = 9_000_000
 export function weeklyCompetitors(state: GameState, rng: Rng): void {
   const diff = DIFFICULTY[state.config.difficulty]
   const L = state.audience.totalListeners
+  // 2.0: which categories have a hot story right now (rivals ride the wave)
+  const catHeat: Record<string, number> = {}
+  for (const t of THEMES) {
+    const r = readTopic(state, t.id)
+    const h = r.phase === 'breaking' ? 1 : r.phase === 'hot' ? 0.5 : 0
+    if (h > (catHeat[t.categoryId] ?? 0)) catHeat[t.categoryId] = h
+  }
   for (const c of state.competitors) {
     if (c.status !== 'active') {
       if (c.status === 'hiatus' && rng.chance(0.08)) { c.status = 'active'; news(state, `${c.name} returns from hiatus.`) }
@@ -27,7 +37,7 @@ export function weeklyCompetitors(state: GameState, rng: Rng): void {
       continue
     }
     // trend mean-reverts; quality pulls trend up
-    c.trend = clamp(c.trend * 0.85 + rng.normal() * 0.0025 + (c.quality - 60) / 40000, -0.02, 0.02)
+    c.trend = clamp(c.trend * 0.85 + rng.normal() * 0.0025 + (c.quality - 60) / 40000 + (catHeat[c.categoryId] ?? 0) * 0.0006, -0.02, 0.02)
     // logistic growth toward a bounded share of the simulated market (no runaway shows)
     const cap = COMPETITOR_CAP * (0.4 + c.quality / 166)
     const growth = c.trend > 0 ? c.trend * diff.competitorGrowth * (1 - c.listeners / cap) : c.trend
@@ -89,7 +99,7 @@ export function weeklyCompetitors(state: GameState, rng: Rng): void {
 function bookGuest(state: GameState, c: Competitor, rng: Rng, minFame: number): void {
   const busy = new Set<string>()
   for (const b of state.bookings) if (b.status === 'scheduled') busy.add(b.guestId)
-  const pool = state.guests.filter((g) => g.fame >= minFame - 20 && !isProtected(g) && !busy.has(g.id))
+  const pool = state.guests.filter((g) => g.fame >= minFame - 20 && !isProtected(g) && !busy.has(g.id) && !underExclusive(state, g.id) && g.persona?.status !== 'retired')
   if (!pool.length) return
   const g = rng.pick(pool)
   g.lastAppearanceWeek = state.week

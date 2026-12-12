@@ -1,5 +1,14 @@
 # Progress
 
+## 2.0 Phase 1 checks (actually executed on 2026-12-12)
+| Check | Command | Result |
+|---|---|---|
+| Baseline before 2.0 | build, `npm test`, `npx playwright test` | clean, 85/85, 24/24 (see AUDIT_2.0.md) |
+| Type check / build | `npm run build` | clean |
+| Unit tests | `npm test` | **103 / 103 passed** (18 new in `phase1.test.ts`: breaking vs saturated topics (>1.4× listeners), cold vs steady, guest demand and fees, framing signs and symmetry, endorse vs challenge on publish, every contract term and breach, held recordings, exclusives, living world over 330 weeks, coverage-dependent storyline ending, symmetric election candidates, v9→v10 migration, determinism) |
+| Browser tests | `npx playwright test` | **24 / 24 passed** (first run found one new axe issue on the economy bar; fixed) |
+| Small batch | `scripts/simulate.ts 56` | 51.8% wins (56 careers; v1.2.0 runs were 49–61% at this size), bankruptcy 0% |
+
 _Last updated: 2026-12-12. Current release: **1.2.0 (more visual screens, Quick and In-depth play styles, sponsor-renewal fix). Remaining gaps are in KNOWN_ISSUES.md.**_
 
 ## 1.2.0 checks (actually executed on 2026-12-12)

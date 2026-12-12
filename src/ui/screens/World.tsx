@@ -4,7 +4,70 @@ import { Button, Card, Empty, Field, Pill, cx, fmt, inputCls } from '../componen
 import { rankings } from '../../engine/systems/competitors'
 import { CATEGORIES, CATEGORY_BY_ID } from '../../engine/content/categories'
 import { THEMES } from '../../engine/content/themes'
-import { categoryName } from '../../engine/systems/util'
+import { categoryName, themeName } from '../../engine/systems/util'
+import { readTopic, PHASE_LABEL } from '../../engine/systems/topics'
+import { liveStorylines, storyStageText } from '../../engine/systems/livingWorld'
+import { PHASE_ICON, TopicBadge } from '../components/v2'
+import { framingOf, FRAMING_LABEL } from '../../engine/systems/framing'
+import type { GameState } from '../../engine/types'
+
+const ECON: Record<string, { icon: string; text: string }> = {
+  boom: { icon: '📈', text: 'Booming: sponsors spend freely, ad rates are high.' },
+  steady: { icon: '➖', text: 'Steady: normal sponsor appetite.' },
+  slowdown: { icon: '📉', text: 'Slowing: sponsors are more careful.' },
+  recession: { icon: '🧯', text: 'Recession: fewer and smaller sponsor deals.' },
+}
+
+/** The living world: economy, election, and the stories in motion. */
+function WorldPulse({ g }: { g: GameState }) {
+  const w = g.world
+  const el = w.election
+  const stories = liveStorylines(g)
+  const weeksTo = el.week - g.week
+  return (
+    <div className="grid gap-4 lg:grid-cols-3">
+      <Card title={`${ECON[w.economy.phase].icon} Economy`}>
+        <p className="text-sm">{ECON[w.economy.phase].text}</p>
+        <div className="mt-2 h-2 rounded bg-panel2" role="img" aria-label={`Economy index ${Math.round(w.economy.index * 100)}`}><div className={cx('h-2 rounded', w.economy.index >= 0 ? 'bg-good' : 'bg-bad')} style={{ width: `${Math.round((w.economy.index + 1) * 50)}%` }} /></div>
+        <p className="mt-1 text-[11px] text-muted">Ad market {Math.round(((g.flags.adMarket as number) ?? 1) * 100)}% of normal. Simulated.</p>
+      </Card>
+      <Card title="🗳️ Election">
+        {el.stage === 'quiet' || !el.candidates.length ? (
+          <p className="text-sm text-muted">Next national election in about {Math.max(0, Math.round(weeksTo / 4.3))} months.{el.lastWinner ? ` Last winner: ${el.lastWinner}.` : ''}</p>
+        ) : (
+          <div className="space-y-1 text-sm">
+            <p className="text-xs text-muted">{el.stage === 'aftermath' ? `Result: ${el.lastWinner} won.` : `${weeksTo <= 0 ? 'Election week' : `${weeksTo} weeks to election day`} · ${el.stage}`}</p>
+            {[...el.candidates].sort((a, b) => b.support - a.support).map((c) => {
+              const mine = g.episodes.filter((e) => e.guestId === c.guestId && e.week >= el.week - 40)
+              return (
+                <div key={c.guestId}>
+                  <div className="flex justify-between"><span>{c.name}</span><span className="tabular-nums">{Math.round(c.support)}%</span></div>
+                  <div className="h-1.5 rounded bg-panel2"><div className="h-1.5 rounded bg-accent" style={{ width: `${Math.min(100, c.support)}%` }} /></div>
+                  {mine.length > 0 && <div className="text-[11px] text-muted">On your show: {mine.map((e) => FRAMING_LABEL[e.framing ?? framingOf(undefined)].toLowerCase()).join(', ')}</div>}
+                </div>
+              )
+            })}
+            <p className="pt-1 text-[11px] text-muted">Fictional candidates. Interviewing one raises their profile; how you frame it matters more the bigger your audience.</p>
+          </div>
+        )}
+      </Card>
+      <Card title="📰 Stories in motion">
+        {stories.length === 0 ? <Empty>Quiet week. Stories start from the economy, the season or out of nowhere.</Empty> : (
+          <ul className="space-y-2 text-sm">
+            {stories.map((st) => (
+              <li key={st.id}>
+                <div className="font-semibold">{st.title}</div>
+                <div className="text-xs text-muted">{storyStageText(g, st)}</div>
+                <div className="mt-0.5 flex flex-wrap gap-1">{st.themes.map((t) => <span key={t} className="rounded-full bg-panel2 px-2 py-0.5 text-[11px]">{themeName(t)}<TopicBadge g={g} themeId={t} /></span>)}</div>
+                {st.playerCoverage > 0 && <div className="text-[11px] text-good">You have covered this ({st.playerCoverage.toFixed(1)}). Sustained coverage can change how it ends.</div>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </div>
+  )
+}
 
 export function Competitors() {
   const { game } = useGame()
@@ -64,7 +127,7 @@ export function NewsScreen() {
   const g = game!
   const [filter, setFilter] = useState<'all' | 'world' | 'competitor' | 'industry' | 'tip'>('all')
   const tip = g.flags.pendingTip ? JSON.parse(g.flags.pendingTip as string) as { themeId: string } : null
-  const trending = THEMES.map((t) => ({ t, s: g.themes[t.id] })).sort((a, b) => b.s.popularity - a.s.popularity)
+  const trending = THEMES.map((t) => ({ t, s: g.themes[t.id], r: readTopic(g, t.id) })).sort((a, b) => b.r.reach - a.r.reach)
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">News & trends</h1>
@@ -78,12 +141,14 @@ export function NewsScreen() {
           </div>
         </Card>
       )}
+      <WorldPulse g={g} />
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title="Trending topics" actions={<span className="text-xs text-muted">popularity · saturation</span>}>
+        <Card title="Trending topics" actions={<span className="text-xs text-muted">interest · how crowded</span>}>
+          <p className="mb-2 text-xs text-muted">🚨 Breaking: rising and few shows have it, so it travels furthest. 🔥 Hot: lots of interest. 🥱 Oversaturated: everyone has covered it. 🧊 Cold: few care.</p>
           <ul className="max-h-[60vh] space-y-1 overflow-auto text-sm" tabIndex={0} aria-label="Trending topics list">
-            {trending.slice(0, 40).map(({ t, s }) => (
+            {trending.slice(0, 40).map(({ t, s, r }) => (
               <li key={t.id} className="flex items-center gap-2">
-                <span className="w-40 shrink-0 truncate">{t.name}</span>
+                <span className="w-40 shrink-0 truncate" title={PHASE_LABEL[r.phase]}><span aria-hidden>{PHASE_ICON[r.phase] || '·'} </span>{t.name}</span>
                 <div className="h-2 flex-1 rounded bg-panel2"><div className="h-2 rounded bg-accent" style={{ width: `${s.popularity}%` }} /></div>
                 <span className="w-16 text-right text-xs text-muted">{Math.round(s.popularity)} · {Math.round(s.saturation)}</span>
                 {t.politicalSensitivity > 0.7 && <span title="Politically sensitive">⚠️</span>}

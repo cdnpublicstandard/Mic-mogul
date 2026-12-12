@@ -1,3 +1,4 @@
+import { THEME_BY_ID } from '../content/themes'
 import { cashFlow, ledgerRow } from './ledger'
 import { businessLedger, networkValuation, staffSkill } from './business'
 import { clamp, type Rng } from '../rng'
@@ -129,12 +130,17 @@ export function generateSponsorOffers(state: GameState, rng: Rng): void {
   const active = new Set(state.sponsors.map((s) => SPONSOR_BY_ID[s.sponsorId]?.exclusivityCategory))
   const eligible = SPONSORS.filter((s) => s.minListeners <= L && !state.sponsors.some((c) => c.sponsorId === s.id) && !state.sponsorOffers.some((o) => o.sponsorId === s.id) && !active.has(s.exclusivityCategory))
   if (eligible.length === 0) return
-  const p = 0.15 + state.player.skills.businessManagement / 400 + state.timePlan.business * 0.02 + state.reputation.sponsors / 400
+  // 2.0: sponsors follow the economy and the topics you have been covering
+  const econ = state.world?.economy.index ?? 0
+  const recent = state.episodes.slice(-4)
+  const topical = recent.length ? recent.reduce((a, e) => a + (e.topicPhase === 'breaking' ? 1.25 : e.topicPhase === 'hot' ? 1.12 : e.topicPhase === 'saturated' ? 0.92 : e.topicPhase === 'cold' ? 0.9 : 1), 0) / recent.length : 1
+  const hotCats = new Set(recent.filter((e) => e.topicPhase === 'breaking' || e.topicPhase === 'hot').flatMap((e) => e.themes.map((t) => THEME_BY_ID[t]?.categoryId ?? '')))
+  const p = (0.15 + state.player.skills.businessManagement / 400 + state.timePlan.business * 0.02 + state.reputation.sponsors / 400) * (1 + econ * 0.35) * topical
   if (!rng.chance(p)) return
-  const s = rng.weighted(eligible, (x) => (x.categories.length === 0 || x.categories.includes(state.podcast.categoryId) ? 3 : 1) * (1 - x.brandSafety * risk / 100))
+  const s = rng.weighted(eligible, (x) => (x.categories.length === 0 || x.categories.includes(state.podcast.categoryId) ? 3 : 1) * (x.categories.some((c) => hotCats.has(c)) ? 1.8 : 1) * (1 - x.brandSafety * risk / 100))
   // pay scales with audience beyond the minimum (sublinear)
   const scale = Math.sqrt(Math.max(1, L / Math.max(1, s.minListeners)))
-  const weeklyPay = Math.round(s.weeklyPay * Math.min(scale, 8) * (0.8 + state.reputation.sponsors / 250) * (0.9 + rng.next() * 0.2))
+  const weeklyPay = Math.round(s.weeklyPay * Math.min(scale, 8) * (0.8 + state.reputation.sponsors / 250) * (0.9 + rng.next() * 0.2) * (1 + econ * 0.15) * (0.85 + topical * 0.15))
   state.sponsorOffers.push({ sponsorId: s.id, expiresWeek: state.week + 3, weeklyPay })
   log(state, 'money', `Sponsorship offer from ${s.name}: $${weeklyPay.toLocaleString()}/week.`)
 }

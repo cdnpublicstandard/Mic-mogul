@@ -4,6 +4,8 @@ import { clamp, type Rng } from '../rng'
 import type { Booking, BookingFactor, BookingResult, GameState, Guest } from '../types'
 import { DIFFICULTY } from '../config'
 import { addRep, cancellationRisk, credibility, guestById, log, newId, politicalDistance, recentAvg, rel, remember, themeName } from './util'
+import { proposeTerms, sweetenerFactors, type InviteSweeteners } from './contracts'
+import { guestHeat, readTopic } from './topics'
 
 /**
  * Guest booking engine. See docs/GUEST_SYSTEM.md.
@@ -16,6 +18,14 @@ export interface InvitationInput {
   themes: string[]
   fee: number
   weeksOut?: number
+  /** 2.0: concessions offered to the guest. */
+  sweeteners?: InviteSweeteners
+}
+
+/** What a guest expects to be paid right now: more when their field is in the news. */
+export function expectedFee(state: GameState, g: Guest): number {
+  if (!g.appearanceCost) return 0
+  return Math.round(g.appearanceCost * (1 + Math.max(0, guestHeat(state, g.interests)) * 0.4) / 50) * 50
 }
 
 export function mutualConnections(state: GameState, g: Guest): Guest[] {
@@ -62,10 +72,19 @@ export function bookingFactors(state: GameState, g: Guest, input: InvitationInpu
   else if (input.themes.length) f.push({ label: 'Proposed topics aren’t their focus', impact: -6, visible: true })
   const sensitive = input.themes.filter((t) => g.sensitiveTopics.includes(t))
   if (sensitive.length) f.push({ label: `Wary of discussing ${sensitive.map(themeName).join(', ')}`, impact: -22, visible: true })
+  // 2.0: topic heat. Guests in a hot field are busier; a timely topic they care about pulls them in.
+  const heat = guestHeat(state, g.interests)
+  if (heat > 0.2) f.push({ label: 'In demand: their field is in the news', impact: -Math.round(heat * 10), visible: true })
+  else if (heat < -0.25) f.push({ label: 'Their field is quiet; they welcome the exposure', impact: Math.round(-heat * 6), visible: true })
+  const timely = input.themes.filter((t) => g.interests.includes(t) && ['breaking', 'hot'].includes(readTopic(state, t).phase))
+  if (timely.length) f.push({ label: `Wants to talk about ${themeName(timely[0])} while it is in the news`, impact: 6 + Math.round(Math.max(0, heat) * 8), visible: true })
+  if ((g.promoUntil ?? -1) >= state.week) f.push({ label: 'They have something to promote', impact: 9, visible: true })
+  for (const sw of sweetenerFactors(state, g, input.sweeteners ?? {})) f.push({ ...sw, visible: true })
   // fee
-  if (g.appearanceCost > 0) {
-    const fee = input.fee >= g.appearanceCost ? 10 : -(1 - input.fee / g.appearanceCost) * 35
-    f.push({ label: input.fee >= g.appearanceCost ? 'Appearance fee meets expectations' : 'Appearance fee below their expectations', impact: Math.round(fee), visible: true })
+  const want = expectedFee(state, g)
+  if (want > 0) {
+    const fee = input.fee >= want ? 10 : -(1 - input.fee / want) * 35
+    f.push({ label: input.fee >= want ? 'Appearance fee meets expectations' : 'Appearance fee below their expectations', impact: Math.round(fee), visible: true })
   } else if (input.fee > 0) {
     f.push({ label: 'Offered an honorarium', impact: Math.round(Math.min(8, Math.sqrt(input.fee) / 4)), visible: true })
   }
@@ -123,14 +142,15 @@ export function inviteGuest(state: GameState, input: InvitationInput, rng: Rng):
   let result: BookingResult
   if (score >= 8) {
     const week = state.week + clamp(input.weeksOut ?? rng.int(1, 3), 1, 8)
-    const b: Booking = { id: newId(state, 'b'), guestId: g.id, week, feePaid: input.fee, agreedThemes: input.themes, conditions: [], status: 'scheduled', isLegend: false }
+    const b: Booking = { id: newId(state, 'b'), guestId: g.id, week, feePaid: input.fee, agreedThemes: input.themes, conditions: [], status: 'scheduled', isLegend: false, terms: proposeTerms(state, g, input.themes, week, input.sweeteners) }
     state.bookings.push(b)
     remember(state, g.id, 'Agreed to come on the show.', 3)
     log(state, 'good', `${g.name} accepted your invitation (${weekLabel(state, week)}).`)
     result = { outcome: 'accepted', score, factors, message: `${g.name} is in! Recording scheduled for ${weekLabel(state, week)}.` }
   } else if (score >= 0) {
-    if (g.appearanceCost > input.fee) {
-      result = { outcome: 'counter', score, factors, counterFee: g.appearanceCost, message: `${g.name}’s team would do it for $${g.appearanceCost.toLocaleString()}.` }
+    const want = expectedFee(state, g)
+    if (want > input.fee) {
+      result = { outcome: 'counter', score, factors, counterFee: want, message: `${g.name}’s team would do it for $${want.toLocaleString()}.` }
     } else {
       const counterThemes = g.interests.slice(0, 2)
       result = { outcome: 'counter', score, factors, counterThemes, message: `${g.name} would rather talk about ${counterThemes.map(themeName).join(' and ')}.` }
@@ -157,7 +177,7 @@ export function acceptCounter(state: GameState, input: InvitationInput, result: 
   const fee = result.counterFee ?? input.fee
   const themes = result.counterThemes ?? input.themes
   const week = state.week + 2
-  state.bookings.push({ id: newId(state, 'b'), guestId: g.id, week, feePaid: fee, agreedThemes: themes, conditions: result.counterThemes ? ['Guest chose topics'] : [], status: 'scheduled', isLegend: false })
+  state.bookings.push({ id: newId(state, 'b'), guestId: g.id, week, feePaid: fee, agreedThemes: themes, conditions: result.counterThemes ? ['Guest chose topics'] : [], status: 'scheduled', isLegend: false, terms: proposeTerms(state, g, themes, week, input.sweeteners) })
   remember(state, g.id, 'Reached terms after negotiation.', 2)
   log(state, 'good', `Deal reached: ${g.name} will record ${weekLabel(state, week)}.`)
   return null

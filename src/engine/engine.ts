@@ -17,7 +17,8 @@ import { discloseHistory, respondToCrisis, weeklyCrises, weeklyHistory, type Cri
 import { checkAchievements } from './systems/achievements'
 import { continueAfterVictory, retire, weeklyArc, weeklyLegacy } from './systems/legacy'
 import { evaluateLegendEpisode, requestLegendBooking, weeklyEndgame, type LegendTerms } from './systems/endgame'
-import { discardRecording, episodesThisWeek, publishDraft, canRecord, type PublishOptions } from './systems/episodes'
+import { discardRecording, episodesThisWeek, holdRecording, publishDraft, resumeHeld, canRecord, type PublishOptions } from './systems/episodes'
+import { mustHold, weeklyContracts } from './systems/contracts'
 import { acceptSponsor, borrow, buyEquipment, declineSponsor, dropSponsor, findDayJob, generateSponsorOffers, quitDayJob, repay, sellEquipment, upgradeStudio, weeklyFinance } from './systems/finance'
 import { startInterview, startSolo, takeTurn, type InterviewAction } from './systems/interview'
 import { setPlan, setTrainingFocus, weeklyPersonal } from './systems/personal'
@@ -54,6 +55,9 @@ export type Action =
   | { type: 'startTour'; weeks: 4 | 8 }
   | { type: 'publish'; options: PublishOptions }
   | { type: 'discardRecording' }
+  /** 2.0: keep a finished recording to publish later (embargoes). */
+  | { type: 'holdRecording' }
+  | { type: 'resumeHeld'; bookingId: string }
   | { type: 'buyEquipment'; id: string }
   | { type: 'sellEquipment'; id: string }
   | { type: 'upgradeStudio' }
@@ -185,6 +189,8 @@ export function applyMut(state: GameState, action: Action): { message: string | 
       break
     }
     case 'discardRecording': discardRecording(state); break
+    case 'holdRecording': err(holdRecording(state)); break
+    case 'resumeHeld': err(resumeHeld(state, action.bookingId)); break
     case 'buyEquipment': err(buyEquipment(state, action.id)); break
     case 'sellEquipment': err(sellEquipment(state, action.id)); break
     case 'upgradeStudio': err(upgradeStudio(state)); break
@@ -251,7 +257,8 @@ export function applyMut(state: GameState, action: Action): { message: string | 
 /** The weekly simulation tick. Order matters and is documented in SIMULATION_ENGINE.md. */
 function advanceWeekMut(state: GameState, rng: ReturnType<typeof rngOf>): string {
   if (state.activeInterview && !state.activeInterview.ended) return 'Finish or end the current recording before advancing.'
-  if (state.activeInterview?.ended) discardRecording(state) // unpublished recordings are shelved
+  // unpublished recordings are shelved, unless an embargo means they must wait
+  if (state.activeInterview?.ended) { if (!(mustHold(state, state.activeInterview) && !holdRecording(state))) discardRecording(state) }
   if (state.player.hasDayJob) state.flags.hadDayJob = true
   const eps = episodesThisWeek(state)
   const fees = (state.flags.weekGuestFees as number) ?? 0
@@ -261,6 +268,7 @@ function advanceWeekMut(state: GameState, rng: ReturnType<typeof rngOf>): string
   weeklyBusiness(state, rng)
   recomputeProduction(state)
   weeklyBookings(state, rng)
+  weeklyContracts(state, rng)
   weeklyEndgame(state, rng)
   weeklyArc(state, rng)
   weeklyCompetitors(state, rng)
