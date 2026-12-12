@@ -1,8 +1,8 @@
 # Known issues
 
-- **Balance:** bots never go bankrupt (0% in 80 careers); late-game cash grows into the tens of millions with little to spend it on.
-- **Balance:** strategy spread (grinder 33% vs networker 64%) is wide. Per-strategy numbers in the 80-career run use ~11 careers each and swing a lot; the left/right check uses a 200-seed paired test instead (no bias found).
-- **Balance:** overall win rate dipped to 42.5% after Phase 6; professional/expert/legendary are 29/21/14%. Retune in Phase 10.
+- **Balance:** bots almost never go bankrupt (0.0% in 10,000 careers); late-game cash grows into the tens of millions with little to spend it on.
+- **Balance:** strategy spread in 10,000 careers is 37–70% (networker best, sensational and the two lean-restricted bots lowest).
+- **Balance:** backgrounds range from 35% (heir, professional, politician, academic, teacher, corporate) to 77% (athlete) and 73% (creator) for bots. Starting contacts in the Legend's circle and having no day job matter most.
 - **Balance:** a career with the "unemployed" background loses ~$1.7k/month early and the dashboard shows no runway warning.
 - **Balance:** bots recover from ~99% of crises because they investigate first and always pick the matching response; human players will do worse. The sensational strategy's peak audience (up to ~7M) is high.
 - **Performance:** the charts library is a 469 kB chunk (131 kB gzipped), loaded when a chart screen first opens.

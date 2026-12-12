@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.0 — 2026-12-12
+- Phase 10: 10,000-career balancing (48.6% wins; 86/69/45/27/17% by difficulty; no lean bias), difficulty and background retuning, sharded batch runner and merge script, release docs (README, TESTING, DEPLOYMENT).
+
 ## 0.9.0 — 2026-12-12
 - Phase 9: lazy-loaded screens and vendor chunks, colour-contrast fixes (WCAG AA in both themes), focusable scroll regions, 4x faster simulation with identical results.
 

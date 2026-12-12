@@ -15,8 +15,8 @@ export const BACKGROUNDS: Background[] = [
   },
   {
     id: 'journalist', name: 'Journalist', description: 'Trained to research and verify. Some newsroom friends, some newsroom enemies.',
-    startingCash: 8000, weeklyDayJobIncome: 900, dayJobHours: 35,
-    skillBonuses: { research: 20, factChecking: 20, interviewing: 12, storytelling: 8 }, reputationBonuses: { journalists: 15, political: 5 }, startingContacts: 5, contactCategories: ['journalist', 'politician', 'author'],
+    startingCash: 8000, weeklyDayJobIncome: 900, dayJobHours: 30,
+    skillBonuses: { research: 20, factChecking: 20, interviewing: 12, storytelling: 8, networking: 8 }, reputationBonuses: { journalists: 15, political: 5 }, startingContacts: 5, contactCategories: ['journalist', 'politician', 'author'],
     advantages: ['Strong research and fact-checking', 'Press contacts'], disadvantages: ['Past reporting may have made enemies', 'Demanding day job'], historyBias: 0,
   },
   {
@@ -27,14 +27,14 @@ export const BACKGROUNDS: Background[] = [
   },
   {
     id: 'athlete', name: 'Former athlete', description: 'Name recognition among fans and discipline to spare. Media-trained, not media-savvy.',
-    startingCash: 30000, weeklyDayJobIncome: 300, dayJobHours: 10,
-    skillBonuses: { charisma: 10, leadership: 10 }, reputationBonuses: { generalPublic: 10, entertainment: 5 }, startingContacts: 6, contactCategories: ['athlete', 'entrepreneur'],
+    startingCash: 20000, weeklyDayJobIncome: 300, dayJobHours: 10,
+    skillBonuses: { charisma: 10, leadership: 10 }, reputationBonuses: { generalPublic: 10, entertainment: 5 }, startingContacts: 4, contactCategories: ['athlete', 'entrepreneur'],
     advantages: ['Small existing fame', 'Savings'], disadvantages: ['Weak research skills', 'Typecast as a sports voice'], historyBias: -0.05,
   },
   {
     id: 'entrepreneur', name: 'Entrepreneur', description: 'Built and sold a small company. Knows money, not microphones.',
     startingCash: 45000, weeklyDayJobIncome: 0, dayJobHours: 0,
-    skillBonuses: { businessManagement: 20, negotiation: 15, financialManagement: 15, networking: 8 }, reputationBonuses: { business: 15, sponsors: 10 }, startingContacts: 4, contactCategories: ['entrepreneur', 'investor', 'executive'],
+    skillBonuses: { businessManagement: 20, negotiation: 15, financialManagement: 15, networking: 8 }, reputationBonuses: { business: 15, sponsors: 10 }, startingContacts: 4, contactCategories: ['entrepreneur', 'investor', 'tech'],
     advantages: ['Capital', 'Business network'], disadvantages: ['Failed ventures may resurface', 'Seen as self-promotional'], historyBias: -0.1,
   },
   {
@@ -70,19 +70,19 @@ export const BACKGROUNDS: Background[] = [
   {
     id: 'creator', name: 'Social media creator', description: 'Knows the algorithm, has a small following, and a long trail of old posts.',
     startingCash: 5000, weeklyDayJobIncome: 250, dayJobHours: 10,
-    skillBonuses: { marketing: 25, charisma: 10, technicalProduction: 10 }, reputationBonuses: { platforms: 15 }, startingContacts: 4, contactCategories: ['influencer', 'podcaster', 'musician'],
+    skillBonuses: { marketing: 18, charisma: 10, technicalProduction: 10 }, reputationBonuses: { platforms: 15 }, startingContacts: 3, contactCategories: ['influencer', 'podcaster', 'musician'],
     advantages: ['Clip and promotion skills', 'Platform savvy'], disadvantages: ['Extensive post history', 'Credibility questioned'], historyBias: -0.3,
   },
   {
     id: 'corporate', name: 'Corporate employee', description: 'Steady salary, decent network, and a boss who might not love a side hustle.',
     startingCash: 18000, weeklyDayJobIncome: 1300, dayJobHours: 40,
-    skillBonuses: { businessManagement: 10, financialManagement: 10, networking: 5 }, reputationBonuses: { business: 10, sponsors: 5 }, startingContacts: 3, contactCategories: ['executive', 'entrepreneur'],
+    skillBonuses: { businessManagement: 10, financialManagement: 10, networking: 10, marketing: 8 }, reputationBonuses: { business: 10, sponsors: 5 }, startingContacts: 3, contactCategories: ['executive', 'entrepreneur'],
     advantages: ['Highest steady income', 'Corporate contacts'], disadvantages: ['Least free time', 'Workplace disputes on record'], historyBias: 0,
   },
   {
     id: 'professional', name: 'Ordinary working professional', description: 'A nurse, accountant or teacher with a story and a microphone.',
     startingCash: 11000, weeklyDayJobIncome: 950, dayJobHours: 36,
-    skillBonuses: { emotionalIntelligence: 10, listening: 10 }, reputationBonuses: { generalPublic: 5 }, startingContacts: 2, contactCategories: ['medical', 'academic', 'emerging'],
+    skillBonuses: { emotionalIntelligence: 10, listening: 10, interviewing: 8, storytelling: 8 }, reputationBonuses: { generalPublic: 5 }, startingContacts: 2, contactCategories: ['medical', 'academic', 'emerging'],
     advantages: ['Trusted by ordinary listeners', 'Stable income'], disadvantages: ['No media experience', 'Limited time'], historyBias: 0.1,
   },
   {
@@ -118,13 +118,13 @@ export const BACKGROUNDS: Background[] = [
   {
     id: 'heir', name: 'Wealthy heir', description: 'Money is no object. Respect, however, cannot be inherited.',
     startingCash: 150000, weeklyDayJobIncome: 0, dayJobHours: 0,
-    skillBonuses: { networking: 10 }, reputationBonuses: { generalPublic: -10, journalists: -5, podcastIndustry: -5 }, startingContacts: 4, contactCategories: ['investor', 'executive', 'influencer'],
+    skillBonuses: { networking: 10, businessManagement: 8, marketing: 8 }, reputationBonuses: { generalPublic: -5, journalists: -3, podcastIndustry: -3 }, startingContacts: 4, contactCategories: ['investor', 'executive', 'influencer'],
     advantages: ['Huge budget', 'Elite contacts'], disadvantages: ['Seen as a dilettante', 'Family controversies'], historyBias: -0.2,
   },
   {
     id: 'teacher', name: 'Schoolteacher', description: 'Explains anything to anyone. Summers off, weekends marking.',
     startingCash: 9000, weeklyDayJobIncome: 850, dayJobHours: 38,
-    skillBonuses: { storytelling: 15, listening: 10, publicSpeaking: 10 }, reputationBonuses: { generalPublic: 8, academic: 5 }, startingContacts: 2, contactCategories: ['academic', 'author'],
+    skillBonuses: { storytelling: 15, listening: 10, publicSpeaking: 10, interviewing: 8 }, reputationBonuses: { generalPublic: 8, academic: 5 }, startingContacts: 2, contactCategories: ['academic', 'author'],
     advantages: ['Clear explainer', 'Trusted voice'], disadvantages: ['Limited funds', 'Limited time'], historyBias: 0.1,
   },
 ]

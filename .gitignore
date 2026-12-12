@@ -6,3 +6,5 @@ test-results
 playwright-report
 *.log
 reports/sim-*.json
+reports/*/
+reports/sim-tune1.json

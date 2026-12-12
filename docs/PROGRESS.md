@@ -1,16 +1,26 @@
 # Progress
 
-_Last updated: 2026-12-12. Current phase: **Phase 9 complete (performance, accessibility); Phase 10 next.**_
+_Last updated: 2026-12-12. Current phase: **Phase 10 complete (10,000-career balancing, release docs). All planned phases done; remaining gaps are in KNOWN_ISSUES.md.**_
 
-## Test results (actually executed on 2026-12-12, after Phase 9)
+## Test results (actually executed on 2026-12-12, after Phase 10)
 | Check | Command | Result |
 |---|---|---|
 | Type check | `npm run typecheck` | clean |
 | Production build | `npm run build` | succeeds, no size warning; first load ~500 kB JS (react 219 kB + app 281 kB), charts 469 kB on demand, each screen 4–17 kB |
 | Unit tests | `npm test` | **70 / 70 passed** (Vitest, ~2 s) |
 | Browser tests | `npm run test:e2e` | **16 / 16 passed** (8 specs × desktop + Pixel 7 mobile: career flow, guests, all screens, dashboard axe, guest pack, legacy mode, and full WCAG 2 AA axe scans incl. colour contrast of all 21 screens in dark and light themes) |
-| Batch balance | `npm run simulate -- 80 1040` | 80 bot careers, 308 s, results below |
+| Batch balance | `scripts/sim-shards.sh 10000 250 …` + `merge-sims.ts` | **10,000 bot careers** (40 shards × 250, 4 in parallel, ~30 min), results below |
 | Political symmetry | `npx tsx scripts/lean-check.ts 40 <offset>` ×5 | 200 paired careers (same seed, only lean differs): left 89 wins, right 81; discordant pairs 35 vs 34 |
+
+### 10,000-career batch after Phase 10 tuning (final)
+- Victory 48.6%, deadline 44.3%, bankruptcy 0.0%, crisis recovery 99.8%, Legend booked in 48.9%, median win in week 374 (~7 years), median peak ~555k.
+- By difficulty (n≈2,000 each): beginner 85.9% · normal 68.8% · professional 44.5% · expert 27.3% · legendary 16.6%.
+- By strategy (n≈1,430 each): networker 70.0%, balanced 55.6%, grinder 50.5%, credible 50.2%, leftLean 38.8%, sensational 38.7%, rightLean 36.8%. Left vs right differ by 2.0 points (standard error ~1.8); in the untuned baseline right led by 0.4. No systematic lean bias.
+- By background: 35% (heir) to 77% (athlete). Backgrounds whose starting contacts overlap the Legend's circle (athlete, creator, scientist) and those with no day job (unemployed) do best. See KNOWN_ISSUES.
+- Tuning between the baseline and final run: access offsets normal 0→+1, professional +7→+6, expert +10→+8, legendary +11→+9; athlete start fame 12→8, cash $30k→$20k, contacts 6→4; creator marketing 25→18, contacts 4→3; heir milder reputation penalties plus business/marketing skill; corporate, professional, teacher and journalist small skill boosts; journalist day job 35→30 h; entrepreneur contacts include tech. A 4,200-career check run in between gave 47.9%.
+
+### 10,000-career baseline before tuning
+- Victory 44.5%, bankruptcy 0.1%. Difficulty 85.2 / 72.7 / 39.0 / 17.4 / 8.3%. leftLean 33.6% vs rightLean 34.0%. Backgrounds 33% to 70%.
 
 ### Batch simulation after Phase 8 (80 careers, 308 s)
 - Victory 45%, deadline 51.3%, bankruptcy 0%, crisis recovery 99.6%, Legend booked in 45% of careers, median peak ~530k.
@@ -122,11 +132,12 @@ _Last updated: 2026-12-12. Current phase: **Phase 9 complete (performance, acces
 
 ## Outstanding (by phase)
 - Real-world data itself: none; needs a licensed source and owner approval (hooks are in place).
-- Phase 10: 10,000-career balancing; deployment needs the owner's approval.
+- Deployment: needs the owner's approval.
 - Optional cloud saves (Supabase) — not started; not required for local play.
 
 ## Blockers
 - None. Code is on GitHub at cdnpublicstandard/Mic-mogul (main).
 
 ## Next actions
-1. Phase 10: 10,000-career batch, retune difficulty and strategy spread, release prep.
+1. Owner decisions: repo visibility, any public deployment, any licensed real-person content.
+2. Optional: narrow the background spread; translations; cloud saves.

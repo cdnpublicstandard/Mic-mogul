@@ -109,7 +109,7 @@ export function newGame(input: NewGameInput): GameState {
     },
     reputation,
     traits,
-    fame: bg.id === 'athlete' ? 12 : bg.id === 'politician' ? 10 : bg.id === 'heir' ? 6 : 0,
+    fame: bg.id === 'athlete' ? 8 : bg.id === 'politician' ? 10 : bg.id === 'heir' ? 6 : 0,
     influence: 0,
     publicPolitics: zeroVec(),
     politicsSamples: 0,

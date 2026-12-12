@@ -258,7 +258,7 @@ function stats(rs: CareerResult[]) {
     bankruptcyPct: pct((r) => r.bankrupt),
     deadlinePct: pct((r) => (r.outcome ?? '').startsWith('Career deadline')),
     avgWeeks: avg((r) => r.weeks),
-    medianWinWeek: won.length ? median((r) => r.weeks) : null,
+    medianWinWeek: won.length ? (() => { const a = won.map((r) => r.weeks).sort((x, y) => x - y); return a[Math.floor(a.length / 2)] })() : null,
     medianPeakListeners: median((r) => r.peakListeners),
     avgQuality: avg((r) => r.avgQuality),
     legendBookedPct: pct((r) => r.legendBooked),
