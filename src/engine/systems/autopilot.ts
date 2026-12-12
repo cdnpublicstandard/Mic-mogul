@@ -21,6 +21,7 @@ import { settlementCost } from './press'
 import { recordingCapacity } from './episodes'
 import { MERCH_LEVELS, maxStaff } from './business'
 import { conductInterview } from '../sim/bot'
+import { newsTarget } from './newsroom'
 
 /** Recommended packaging used by Quick mode's one-tap publish. */
 export const QUICK_PUBLISH: PublishOptions = { title: '', editLevel: 'tight', headlineStyle: 'curious', clips: 2, cutControversy: false }
@@ -99,6 +100,9 @@ export function runAutopilot(state: GameState): string[] {
   // the booking market: fill gaps with pitches, make peace with rivals who call you out
   for (const p of [...(state.market?.pitches ?? [])]) if (pitchWorthTaking(state, p)) did(applyMut(state, { type: 'acceptPitch', pitchId: p.id }), `Said yes to ${state.guests.find((g) => g.id === p.guestId)?.name ?? 'a guest'}'s pitch`)
   if (state.market?.feud) did(applyMut(state, { type: 'feudResponse', response: 'truce' }), 'Offered a truce to a rival show')
+  // the newsroom: keep an eye on the biggest story in your field
+  const story = newsTarget(state, state.player.interests)
+  if (story && !story.followed) did(applyMut(state, { type: 'followStory', storyId: story.id, follow: true }), `Started following “${story.title}”`)
 
   // sponsors: take the ones that don't cost much listener trust
   for (const o of [...state.sponsorOffers]) {

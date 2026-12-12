@@ -3,7 +3,7 @@
  * so the whole GameState is JSON-serializable for saves.
  */
 
-export const SAVE_VERSION = 13
+export const SAVE_VERSION = 14
 
 export type Difficulty = 'beginner' | 'normal' | 'professional' | 'expert' | 'legendary'
 export type GameMode = 'career' | 'alternate' | 'sandbox'
@@ -419,6 +419,9 @@ export interface Episode {
   misinformation?: number
   topicPhase?: TopicPhase
   breaches?: number
+  /** 2.0 Phase 5: the news story this episode covered, and how that went. */
+  storyId?: string
+  storyOutcome?: StoryOutcome
 }
 
 export interface DraftEpisode {
@@ -645,6 +648,91 @@ export interface PendingDecision {
   expiresWeek: number
 }
 
+/** 2.0 Phase 5: the news engine. See docs/NEWS_ENGINE.md. */
+export type WorldMode = 'simulated' | 'live' | 'historical'
+export type StoryProvenance = 'simulated' | 'live' | 'historical'
+export type TrendBucket = 'breaking' | 'rising' | 'worldwide' | 'established' | 'declining' | 'oversaturated' | 'emerging' | 'underreported' | 'upcoming'
+export type StoryOutcome = 'scoop' | 'early' | 'onTime' | 'late' | 'correction'
+export interface StorySource {
+  /** registry id of the provider (e.g. 'gdelt') or 'simulated' */
+  id: string
+  /** outlet name as the provider reports it */
+  name: string
+  url?: string
+  /** when the provider saw or published it (ISO), as reported */
+  publishedAt?: string
+  /** when Mic Mogul fetched it (ISO) */
+  retrievedAt?: string
+}
+/** Measured counts for real stories (from the provider); simulated counts for simulated ones. */
+export interface StoryIndicators { articles: number; outlets: number; regions: number; languages: number }
+export interface Story {
+  id: string
+  title: string
+  summary: string
+  themeId: string
+  region: string
+  provenance: StoryProvenance
+  sources: StorySource[]
+  /** game week it entered the newsroom */
+  week: number
+  /** scheduled stories: the week the event happens */
+  upcomingWeek?: number
+  /** last week it is worth covering */
+  deadline: number
+  /** two or more independent outlets (real) / verified by your research (simulated) */
+  confirmed: boolean
+  indicators: StoryIndicators
+  /** gameplay score 0..100: how much the in-game public cares */
+  heat: number
+  momentum: number
+  /** simulated stories: peak heat of the life curve */
+  peak?: number
+  light?: boolean
+  /** competitor ids covering it */
+  rivals: string[]
+  followed?: boolean
+  /** your research on it, 0..100 */
+  research: number
+  assignedStaffId?: string
+  commissioned?: boolean
+  /** simulated only, hidden until researched: how accurate the first reports were */
+  truth?: 'true' | 'partly' | 'false'
+  revealed?: boolean
+  covered?: { week: number; episodeId: string; outcome: StoryOutcome }
+  corrected?: boolean
+}
+/** A story as a source adapter hands it to the game (already sanitised; validated again here). */
+export interface StoryImport {
+  title: string
+  url: string
+  outlet: string
+  publishedAt?: string
+  country?: string
+  language?: string
+  /** extra articles about the same story from the clustering step */
+  articles?: number
+  outlets?: number
+  countries?: string[]
+  languages?: string[]
+}
+export interface NewsSnapshot {
+  format: 'mic-mogul-news-snapshot'
+  version: 1
+  name: string
+  sourceId: string
+  licence: string
+  stories: (StoryImport & { publishedAt: string })[]
+}
+export interface NewsroomState {
+  stories: Story[]
+  focus: string | null
+  imports: { sourceId: string; week: number; at: string; count: number }[]
+  /** historical mode: snapshot stories not yet released (no future information) */
+  pending: (StoryImport & { publishedAt: string; sourceId: string })[]
+  snapshotName?: string
+}
+
 export interface NewsItem {
   id: string
   week: number
@@ -748,6 +836,10 @@ export interface GameConfig {
   realPersonContent: boolean // licensing flag; must stay false unless a license is on record
   weeklyHours: number
   startingCashMultiplier: number
+  /** 2.0 Phase 5: where the news comes from. Simulated is fully fictional and offline. */
+  worldMode?: WorldMode
+  /** Historical mode: real-world date (YYYY-MM-DD) that week 0 of this career maps to. */
+  worldStartDate?: string
 }
 
 export interface Flags {
@@ -816,6 +908,8 @@ export interface GameState {
   blocs: Record<BlocId, number>
   influenceBank: number
   campaigns: Campaign[]
+  /** 2.0 Phase 5 */
+  newsroom: NewsroomState
   researchBank: Record<string, number> // guestId -> research points
   usedEventIds: Record<string, number> // template id -> last week used (anti-repeat)
 }

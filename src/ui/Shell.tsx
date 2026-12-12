@@ -1,3 +1,7 @@
+import { VisualArt } from './components/VisualArt'
+import { careerMoments } from './careerEvents'
+import { VisualIcon } from './components/VisualArt'
+import { NAV_ART } from './visualAssets'
 import { Suspense, lazy, useEffect, useState, type ComponentType } from 'react'
 import { ShowCover } from './art'
 import { useGame, type Screen } from '../store/game'
@@ -77,13 +81,14 @@ export function Shell() {
       return
     }
     const before = g
+    const weekStart = useGame.getState().weekStart ?? g
     const notes: string[] = []
     if (quick) notes.push(...((dispatch({ type: 'autopilot' }).data as string[] | undefined) ?? []))
     const r = dispatch({ type: 'advanceWeek' })
     if (!r.ok || (r.message && !r.message.startsWith('Advanced'))) { toast(r.message ?? 'Could not advance.', 'bad'); return }
     if (quick) notes.push(...((dispatch({ type: 'autopilot' }).data as string[] | undefined) ?? []))
     const after = useGame.getState().game!
-    setSummary({ before, after, notes, quick })
+    setSummary({ before, weekStart, after, notes, quick })
   }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -137,7 +142,7 @@ export function Shell() {
               {grp.items.map((it) => (
                 <button key={it.id} onClick={() => { go(it.id); setNavOpen(false) }} aria-current={screen === it.id ? 'page' : undefined}
                   className={cx('flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm', screen === it.id ? 'bg-panel2 text-ink' : 'text-muted hover:text-ink')}>
-                  <span aria-hidden>{it.icon}</span><span className="flex-1">{it.id === 'objective' ? legend.name : it.label}</span>
+                  {NAV_ART[it.id] ? <VisualIcon id={NAV_ART[it.id]} size={18} /> : <span aria-hidden>{it.icon}</span>}<span className="flex-1">{it.id === 'objective' ? legend.name : it.label}</span>
                   {!!badges[it.id] && <span className="rounded-full bg-accent px-1.5 text-[10px] font-bold text-on-accent">{badges[it.id]}</span>}
                 </button>
               ))}
@@ -197,7 +202,7 @@ function ScreenView({ screen }: { screen: Screen }) {
   }
 }
 
-type WeekData = { before: GameState; after: GameState; notes: string[]; quick: boolean }
+type WeekData = { before: GameState; weekStart: GameState; after: GameState; notes: string[]; quick: boolean }
 
 const LEDGER_LABEL: Record<string, string> = {
   advertising: '📢 Ads', sponsorships: '🤝 Sponsors', memberships: '💳 Members', merch: '👕 Merch', dayJob: '💼 Day job', tour: '🎟️ Tour',
@@ -208,7 +213,7 @@ const ledgerLabel = (k: string) => LEDGER_LABEL[k] ?? k.replace(/([A-Z])/g, ' $1
 function WeekSummary({ data, onClose }: { data: WeekData | null; onClose: () => void }) {
   const [showAll, setShowAll] = useState(false)
   if (!data) return null
-  const { before, after, notes, quick } = data
+  const { before, weekStart, after, notes, quick } = data
   // measure from the start of the week, so episodes published earlier this week count
   const start = before.stats[before.stats.length - 1]
   const dl = after.audience.totalListeners - (start?.listeners ?? before.audience.totalListeners)
@@ -224,6 +229,7 @@ function WeekSummary({ data, onClose }: { data: WeekData | null; onClose: () => 
   const eps = after.episodes.filter((e) => e.week === before.week)
   const moment = eps.filter((e) => e.highlight?.kind === 'quote').sort((a, b) => b.metrics.viral - a.metrics.viral)[0]
   const who = moment?.guestId ? after.guests.find((x) => x.id === moment.guestId)?.name : null
+  const moments = careerMoments(weekStart.week === before.week ? weekStart : before, after)
   const icon = (k: LogEntry['kind']) => k === 'good' ? '✅' : k === 'bad' ? '⚠️' : k === 'milestone' ? '🌟' : k === 'money' ? '💵' : '•'
   return (
     <Modal open onClose={onClose} title={`Week ${before.week % 52 + 1} recap`}>
@@ -233,6 +239,11 @@ function WeekSummary({ data, onClose }: { data: WeekData | null; onClose: () => 
         <Delta4 icon="📈" label="Rank" v={dr} text={`${fmt(Math.abs(dr))} places`} sub={`now #${fmt(playerRank(after))}`} />
         <Delta4 icon="⚡" label="Energy" v={Math.round(de)} text={`${Math.abs(Math.round(de))}`} sub={`now ${Math.round(after.player.energy)}`} />
       </div>
+      {moments.length > 0 && (
+        <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Big moments this week">
+          {moments.map((m) => <figure key={m.art} className="overflow-hidden rounded-lg bg-panel2"><VisualArt category="career-events" id={m.art} className="aspect-video w-full object-cover" /><figcaption className="p-1 text-center text-xs font-semibold">{m.label}</figcaption></figure>)}
+        </div>
+      )}
       {eps.length > 0 && (
         <div className="mb-3 flex flex-wrap gap-2" aria-label="Episodes published this week">
           {eps.map((e) => <div key={e.id} className="flex items-center gap-2 rounded-lg bg-panel2 px-2 py-1 text-xs"><ShowCover podcast={after.podcast} size={28} episode={e.number} /><div><div className="max-w-[10rem] truncate font-semibold">{e.title}</div><div className="text-good">+{fmt(e.newListeners)} new</div></div></div>)}

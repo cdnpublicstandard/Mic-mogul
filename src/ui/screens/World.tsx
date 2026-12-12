@@ -1,3 +1,5 @@
+import { VisualArt } from '../components/VisualArt'
+import { podcastMark } from '../visualAssets'
 import { useMemo, useState } from 'react'
 import { useGame } from '../../store/game'
 import { Button, Card, Empty, Field, Pill, cx, fmt, inputCls } from '../components/kit'
@@ -10,6 +12,7 @@ import { liveStorylines, storyStageText } from '../../engine/systems/livingWorld
 import { PHASE_ICON, TopicBadge } from '../components/v2'
 import { framingOf, FRAMING_LABEL } from '../../engine/systems/framing'
 import type { GameState } from '../../engine/types'
+import { TrendingStories, WorldModeCard } from '../components/newsroom'
 
 const ECON: Record<string, { icon: string; text: string }> = {
   boom: { icon: '📈', text: 'Booming: sponsors spend freely, ad rates are high.' },
@@ -96,7 +99,7 @@ export function Competitors() {
               <tbody>{rows.slice(0, 150).map((r) => (
                 <tr key={r.id} className={cx('border-t border-line', r.isPlayer && 'bg-accent/15 font-semibold')}>
                   <td className="py-1">{r.rank}</td>
-                  <td>{r.isPlayer ? r.name : <button className="text-left hover:text-accent" onClick={() => setSelected(r.id)}>{r.name}</button>}</td>
+                  <td>{r.isPlayer ? r.name : <button className="flex items-center gap-2 text-left hover:text-accent" onClick={() => setSelected(r.id)}><VisualArt category="logos" id={podcastMark(r.id)} className="h-8 w-8 shrink-0 rounded-md" />{r.name}</button>}</td>
                   <td className="text-muted">{r.host}{(() => { const rv = g.competitors.find((c) => c.id === r.id)?.rivalry ?? 0; return rv > 40 ? <span className="ml-1 text-[11px] font-semibold text-bad">· rival</span> : rv < -30 ? <span className="ml-1 text-[11px] font-semibold text-good">· ally</span> : null })()}</td><td className="text-muted">{CATEGORY_BY_ID[r.categoryId]?.name}</td><td className="text-right tabular-nums">{fmt(r.listeners)}</td>
                 </tr>
               ))}</tbody>
@@ -106,7 +109,7 @@ export function Competitors() {
         <Card title="Competitor profile">
           {!comp ? <Empty>Select a show.</Empty> : (
             <div className="space-y-1 text-sm">
-              <div className="text-lg font-bold">{comp.name}</div>
+              <div className="flex items-center gap-3"><VisualArt category="logos" id={podcastMark(comp.id)} className="h-14 w-14 shrink-0 rounded-lg" /><div className="text-lg font-bold">{comp.name}</div></div>
               <div className="text-muted">Hosted by {comp.host} · {categoryName(comp.categoryId)}</div>
               <div>Listeners: {fmt(comp.listeners)} <span className={comp.trend >= 0 ? 'text-good' : 'text-bad'}>({comp.trend >= 0 ? '↑' : '↓'} {(comp.trend * 100).toFixed(1)}%/wk)</span></div>
               <div>Production quality: {comp.quality}</div>
@@ -133,6 +136,10 @@ export function NewsScreen() {
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">News & trends</h1>
+      <div className="grid gap-4 lg:grid-cols-[1fr_2fr]">
+        <WorldModeCard />
+        <TrendingStories />
+      </div>
       {tip && (
         <Card title="📨 News tip (fictional)">
           <p className="mb-3 text-sm">A source says they have a scoop about <b>{THEMES.find((t) => t.id === tip.themeId)?.name}</b>. Verified scoops build credibility. False ones bring corrections and legal threats.</p>
@@ -164,7 +171,7 @@ export function NewsScreen() {
           {g.news.length === 0 ? <Empty>No news yet.</Empty> : (
             <ul className="max-h-[60vh] space-y-2 overflow-auto text-sm" tabIndex={0} aria-label="News headlines">
               {g.news.filter((n) => filter === 'all' || n.kind === filter).slice().reverse().slice(0, 80).map((n) => (
-                <li key={n.id}><div className="font-medium">{n.headline}</div>{n.body && <div className="text-xs text-muted">{n.body}</div>}<div className="text-[10px] text-muted">Week {n.week + 1} · {n.kind} · simulated</div></li>
+                <li key={n.id} className="flex gap-2"><VisualArt category="templates" id={n.kind === 'world' ? 'world-news' : n.kind === 'competitor' ? 'ranking-card' : n.kind === 'tip' ? 'verification' : 'newspaper'} className="h-9 w-16 shrink-0 rounded" /><div className="min-w-0"><div className="font-medium">{n.headline}</div>{n.body && <div className="text-xs text-muted">{n.body}</div>}<div className="text-[10px] text-muted">Week {n.week + 1} · {n.kind} · simulated (fictional)</div></div></li>
               ))}
             </ul>
           )}

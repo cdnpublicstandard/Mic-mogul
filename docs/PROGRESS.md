@@ -1,5 +1,28 @@
 # Progress
 
+## Visual library v2 integration (actually executed on 2026-12-12)
+Merge: neither `apply-from-v1.2.0.patch` nor `apply-from-v1.2.1.patch` passed `git apply --check`; the visual layer was merged by hand (see `docs/VISUAL_ASSETS.md`). Changed files: `public/assets/mic-mogul/visual-v2/**` (493 SVGs + manifest), `src/ui/visualAssets.ts`, `src/ui/visualAssets.test.ts`, `src/ui/careerEvents.ts`, `src/ui/components/VisualArt.tsx`, `src/ui/art.tsx`, `src/ui/Shell.tsx`, `src/store/game.ts`, `src/ui/screens/{Business,World,Meta,Objective}.tsx`, `src/ui/components/market.tsx`, `tests/e2e/career.spec.ts`, docs.
+| Check | Command | Result |
+|---|---|---|
+| Type check | `npm run typecheck` | clean |
+| Lint | `npm run lint` | 0 errors, 12 warnings (all pre-existing style warnings) |
+| Build | `npm run build` | clean; dist 3.9 MB including art |
+| Unit tests | `npm test` | **165 / 165 passed** (6 new in `visualAssets.test.ts`: 493 hashes and no scripts; every equipment item, sponsor, studio level and achievement has art; no portraits for real, licensed or Legend guests; studio layering follows owned gear; hostile ids return nothing; career moments only from real changes) |
+| Browser tests | `npm run test:e2e` | **26 / 26 passed** (desktop + Pixel 7), including the new test: buy a mic → it appears in the studio and its label; publish the first episode → the recap shows the first-episode art and it loads; badges load; no failed art requests |
+| Scripted visual check | `.scratch/visui.mjs`, desktop 1280 and phone 412 | studio + gear layer after purchase, 44 guest portraits, 2 sponsor logos, rival marks, 31 badges, news art; axe WCAG 2 AA 0 violations on Studio & gear and Rankings; 0 console errors; 0 failed requests; 0 broken images (12 badges on phone were lazy, and all loaded after scrolling) |
+| Defects found and fixed | | (1) the week recap compared against the state when you pressed Next week, so things done mid-week (first episode, signing a sponsor, hiring) never showed; the store now keeps the start-of-week state. (2) "Inspect your studio" buttons did not show which area was selected. (3) Phone store table squeezed gear names; the name column now has a minimum width |
+
+## 2.0 Phase 5 checks (actually executed on 2026-12-12)
+| Check | Command | Result |
+|---|---|---|
+| Type check / build | `npm run build` | clean |
+| Unit tests | `npm test` | **159 / 159 passed** before the visual work (20 new in `phase5.test.ts`: even regional spread, templates valid, offline fallback, every trend bucket reachable, sanitising untrusted headlines, real imports invent no summaries or numbers, historical mode never shows future stories, scoop vs late, unverified stories risk corrections, correction gating, coverage recorded on publish, emergency episode, story guests never protected people, source registry and owner approval gate, GDELT parse and clustering on a fixture, v13→v14 migration, determinism with imports, credible bots cover stories) |
+| Browser tests | `npm run test:e2e` | 22 / 24 at first: light-theme warning colour failed contrast (4.31:1); `--warn` darkened to #8f5206 (5.45:1); then 24 / 24 |
+| Newsroom UI | `.scratch/newsui.mjs`, desktop and phone, In-depth and Quick | real headlines with GDELT attribution and links, unconfirmed labels, brief with fictional guests, correction, "Cover it now" opens the recording on that topic, Home story card in both modes; axe 0; no console errors |
+| Standard sim | `npm run simulate -- 80 1040 reports/sim.json` | **61.3% wins** (Phase 4: 65.0%), bankruptcy 0%; balanced 83.3, grinder 33.3, sensational 33.3, credible 72.7, networker 100, left 72.7, right 36.4 |
+| Political symmetry | `npm run lean-check -- 40 0` | left 17 vs right 16 wins; discordant pairs 6 vs 5 |
+| Live source | GDELT | approved by the owner (Brendan) on 2026-12-12; adapter tested on fixtures only (the build environment cannot reach api.gdeltproject.org) |
+
 ## 2.0 Phase 4 checks (actually executed on 2026-12-12)
 | Check | Command | Result |
 |---|---|---|

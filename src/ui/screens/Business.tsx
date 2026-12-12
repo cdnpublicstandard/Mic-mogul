@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { StudioScene } from '../art'
+import { VisualArt, VisualIcon } from '../components/VisualArt'
+import { STUDIO_SLOTS } from '../visualAssets'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useGame } from '../../store/game'
 import { Button, Card, Confirm, Empty, Field, Pill, Stat, cx, fmt, inputCls, money, NumberInput } from '../components/kit'
@@ -73,7 +75,7 @@ export function SponsorsScreen() {
             return (
               <li key={o.sponsorId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-panel2 p-3">
                 <div>
-                  <div className="font-semibold">{s.name} <span className="text-sm font-normal text-muted">· {s.industry} (fictional)</span></div>
+                  <div className="flex items-center gap-2 font-semibold"><VisualArt category="logos" id={`sponsor-${s.id}`} className="h-12 w-12 shrink-0 rounded-lg" /><span>{s.name} <span className="text-sm font-normal text-muted">· {s.industry} (fictional)</span></span></div>
                   <div className="text-xs text-muted">{money(o.weeklyPay)}/week · {s.durationWeeks} weeks · 1 ad read per week · exclusive in {s.exclusivityCategory} · offer expires {weekLabel(g, o.expiresWeek)}</div>
                   {s.trustCost > 3 && <Pill tone="warn">Some listeners distrust this kind of product</Pill>}
                 </div>
@@ -91,7 +93,7 @@ export function SponsorsScreen() {
           <table className="w-full text-sm">
             <thead><tr className="text-left text-xs text-muted"><th>Sponsor</th><th>Pay</th><th>Ends</th><th>Missed reads</th><th></th></tr></thead>
             <tbody>{g.sponsors.map((c) => (
-              <tr key={c.sponsorId} className="border-t border-line"><td className="py-1">{SPONSOR_BY_ID[c.sponsorId]?.name}</td><td>{money(c.weeklyPay)}/wk</td><td>{weekLabel(g, c.endWeek)}</td><td className={cx(c.strikes > 1 && 'text-bad')}>{c.strikes}</td><td className="text-right"><Button size="sm" variant="danger" onClick={() => setDrop(c.sponsorId)}>Terminate</Button></td></tr>
+              <tr key={c.sponsorId} className="border-t border-line"><td className="py-1"><span className="flex items-center gap-2"><VisualArt category="logos" id={`sponsor-${c.sponsorId}`} className="h-8 w-8 shrink-0 rounded-md" />{SPONSOR_BY_ID[c.sponsorId]?.name}</span></td><td>{money(c.weeklyPay)}/wk</td><td>{weekLabel(g, c.endWeek)}</td><td className={cx(c.strikes > 1 && 'text-bad')}>{c.strikes}</td><td className="text-right"><Button size="sm" variant="danger" onClick={() => setDrop(c.sponsorId)}>Terminate</Button></td></tr>
             ))}</tbody>
           </table>
         )}
@@ -113,7 +115,7 @@ export function EquipmentScreen() {
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Studio & equipment</h1>
-      <div className="overflow-hidden rounded-xl border border-line"><StudioScene g={g} className="block h-48 w-full sm:h-64" /></div>
+      <div className="overflow-hidden rounded-xl border border-line"><StudioScene g={g} className="block aspect-video w-full" /></div>
       <p className="text-xs text-muted">Everything you buy shows up in the room: mics, lights, cameras, acoustic panels, furniture and, at bigger studios, your branded set.</p>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Stat label="Studio" value={STUDIO_LEVELS[g.studioLevel - 1].name} />
@@ -130,6 +132,10 @@ export function EquipmentScreen() {
           </div>
         ) : <p className="text-sm">You run an international media network.</p>}
       </Card>
+      <Card title="Inspect your studio">
+        <p className="mb-2 text-xs text-muted">Pick an area of the room to filter the store. Only gear you own appears in the room (the best piece of each kind).</p>
+        <div className="flex flex-wrap gap-2">{STUDIO_SLOTS.map((slot) => <Button key={slot.kind} size="sm" variant={kind === slot.kind ? 'primary' : 'subtle'} aria-pressed={kind === slot.kind} onClick={() => setKind(slot.kind)}><VisualIcon id={slot.kind === 'microphone' ? 'mic' : slot.kind === 'interface' ? 'mixer' : slot.kind === 'lighting' ? 'light' : slot.kind === 'furniture' ? 'desk' : slot.kind === 'acoustics' ? 'shield' : slot.kind} size={16} />Inspect {slot.kind}</Button>)}<Button size="sm" variant={kind === '' ? 'primary' : 'subtle'} aria-pressed={kind === ''} onClick={() => setKind('')}>All equipment</Button></div>
+      </Card>
       <Card title="Equipment store" actions={<select className={cx(inputCls, 'py-1 text-xs')} value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Filter equipment"><option value="">All kinds</option>{kinds.map((k) => <option key={k}>{k}</option>)}</select>}>
         <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Scrollable table">
           <table className="w-full text-sm">
@@ -139,7 +145,7 @@ export function EquipmentScreen() {
               const locked = e.minStudio > g.studioLevel
               return (
                 <tr key={e.id} className="border-t border-line">
-                  <td className="py-1">{e.name}</td><td className="text-muted">{e.kind}</td><td className="text-right">{money(e.cost)}</td><td className="text-right">+{e.quality}</td><td className="text-right">{Math.round(e.reliability * 100)}%</td><td className="text-right">{e.upkeep ? money(e.upkeep) : '—'}</td>
+                  <td className="min-w-[11rem] py-1"><span className="flex items-center gap-2"><VisualArt category="equipment" id={e.id} className="h-11 w-11 shrink-0 rounded-md bg-panel2" />{e.name}</span></td><td className="text-muted">{e.kind}</td><td className="text-right">{money(e.cost)}</td><td className="text-right">+{e.quality}</td><td className="text-right">{Math.round(e.reliability * 100)}%</td><td className="text-right">{e.upkeep ? money(e.upkeep) : '—'}</td>
                   <td className="text-right">{owned ? (e.cost > 0 ? <Button size="sm" onClick={() => { const r = dispatch({ type: 'sellEquipment', id: e.id }); toast(r.ok ? `Sold ${e.name}.` : r.message ?? '', r.ok ? 'info' : 'bad') }}>Sell (40%)</Button> : <Pill>owned</Pill>) : locked ? <Pill>needs studio {e.minStudio}</Pill> : <Button size="sm" variant="primary" disabled={g.finance.cash < e.cost} onClick={() => { const r = dispatch({ type: 'buyEquipment', id: e.id }); toast(r.ok ? `Bought ${e.name}.` : r.message ?? '', r.ok ? 'good' : 'bad') }}>Buy</Button>}</td>
                 </tr>
               )

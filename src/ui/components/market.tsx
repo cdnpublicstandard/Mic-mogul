@@ -1,3 +1,4 @@
+import { VisualArt } from './VisualArt'
 import { useGame } from '../../store/game'
 import { GuestFace } from '../art'
 import { Button, Card, Pill, money } from './kit'
@@ -56,7 +57,7 @@ export function FeudCard() {
   const say = (response: 'ignore' | 'fireBack' | 'truce') => { const r = dispatch({ type: 'feudResponse', response }); if (r.message) toast(r.message, 'info') }
   return (
     <Card title="🥊 A rival is calling you out">
-      <p className="text-sm">{f.text}</p>
+      <div className="flex gap-3"><VisualArt category="environments" id="rival-studio" className="hidden h-16 w-28 shrink-0 rounded-lg sm:block" /><p className="text-sm">{f.text}</p></div>
       <div className="mt-2 flex flex-wrap gap-2">
         <Button size="sm" onClick={() => say('fireBack')} title="Listeners love a feud: this week's episode gets extra attention. The industry thinks less of you, and the rivalry deepens.">🔥 Fire back</Button>
         <Button size="sm" onClick={() => say('truce')} title="Offer to bury the hatchet. The industry respects it, and they may become an ally who sends listeners your way.">🕊️ Offer a truce</Button>

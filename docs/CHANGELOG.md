@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.0.0-alpha.6 — 2026-12-12 (visual library v2)
+- **Illustrated studio.** Your studio is drawn as a room for its level, and the gear you own appears in it (best piece per slot). Buy or sell gear and the room changes. "Inspect your studio" buttons filter the store by area; store rows show the gear.
+- **Art across the game.** Illustrated portraits for fictional guests (real and licensed people, and the Legend, keep their initials), fictional sponsor logos, rival show marks in the rankings, achievement badges, news art for simulated stories, navigation icons, feud art, the Legend invitation and end-of-career art.
+- **Big moments in the week recap.** Your first episode, listener milestones, reaching number one, a viral episode, a scoop, a walk-out, sponsors signing or leaving, hires, co-hosts, networks, tours, crises and the Legend saying yes each get an illustration when they really happen.
+- Details and what was left out: `docs/VISUAL_ASSETS.md`.
+
+## 2.0.0-alpha.5 — 2026-12-12 (2.0 Phase 5: the newsroom)
+- **Newsroom.** A trending dashboard of stories (Breaking, Rising, Worldwide, Established, Declining, Oversaturated, Emerging, Underreported, Upcoming), each with the reason for its trend, region, sources, timestamps and clear labels for what is measured and what is a gameplay score. Follow stories, commission research, put staff on them, make one your next episode, cover it now or go on air with an emergency episode, and issue corrections. Speed pays, but running unverified stories risks a correction.
+- **News to guests.** Each story has a brief: questions worth asking, the coverage window, business appeal, risks, rival shows on it, and fictional guests who could talk about the topic.
+- **World modes.** Simulated (default, fully fictional and offline, evenly spread across world regions), Live (real headlines from a permitted free source, with attribution and links; GDELT, approved by the owner) and Historical (replay a dated snapshot file with no future information).
+- Light theme: the amber warning colour is a little darker for contrast.
+- Save version 14.
+
 ## 2.0.0-alpha.4 — 2026-12-12 (2.0 Phase 4: audience blocs and influence)
 - **Audience blocs.** Seven fictional groups (Progressives, Conservatives, Libertarians, Populists, Centrists, Independent sceptics, Not into politics) each decide how they feel about your show from what you publish and how you treat guests. Partisan groups are exact mirror pairs; the others judge behaviour, never direction. Standing shifts how much each audience segment enjoys your show and how guests from each side answer invitations. New "Who likes your show" card on Reputation & politics, and on Home in Quick mode.
 - **Influence campaigns.** Bank influence each week and spend it on up to two campaigns: back a candidate in the fictional election, champion a cause, run a charity fundraiser, promote a product, or investigate a fictional company (which may end in a scoop). Every campaign meets resistance, repeats get weaker, and none is needed to win.

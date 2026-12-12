@@ -19,6 +19,8 @@ import { ECONOMY, STARTER_EQUIPMENT } from '../content/economy'
 import { remember, log, zeroVec } from './util'
 import { recomputeProduction } from './finance'
 import { DIFFICULTY, HOURS_PER_EPISODE } from '../config'
+import { emptyNewsroom, makeSimulatedStory } from './newsroom'
+import { hashSeed } from '../rng'
 import { WORK_ACTIVITIES } from './personal'
 
 export { DIFFICULTY }
@@ -185,11 +187,14 @@ export function newGame(input: NewGameInput): GameState {
     blocs: emptyBlocs(),
     influenceBank: 0,
     campaigns: [],
+    newsroom: emptyNewsroom(),
     held: [],
   }
   for (const pack of input.contentPacks ?? []) state.contentPacks.push(addPackGuests(state.guests, pack, input.seed))
   state.ties = generateTies(state.guests, input.seed)
   addPersonas(state.guests, input.seed)
+  // a few stories to start with (own stream, so the main game stream is unchanged by them)
+  { const nrng = new Rng(hashSeed(`news:${input.seed}`)); for (let i = 0; i < 4; i++) state.newsroom.stories.push(makeSimulatedStory(state, nrng)) }
   recomputeProduction(state)
 
   // Pre-existing contacts from background

@@ -13,6 +13,7 @@ import { THEME_BY_ID } from '../content/themes'
 import { applyEpisode } from './audience'
 import { addRep, addTrait, guestById, log, newId, remember, themeName, zeroVec } from './util'
 import { episodeHeat } from './topics'
+import { boostForStory, finishCoverage } from './newsroom'
 import { applyFramingConsequences, framedSlant, framingOf } from './framing'
 import { breach, publishBreaches } from './contracts'
 
@@ -79,6 +80,8 @@ export function publishDraft(state: GameState, opts: PublishOptions, rng: Rng): 
   if (clash) { m.viral = Math.round(m.viral * 0.8); m.engagement = clamp(m.engagement - 3, 0, 100); log(state, 'info', `${state.competitors.find((c) => c.id === clash.rivalId)?.name ?? 'A rival'} released a big episode on the same topic this week. You competed for attention.`) }
   // a scoop from your own investigation travels
   if (typeof state.flags.scoopWeek === 'number' && state.week - (state.flags.scoopWeek as number) <= 2) { m.viral = clamp(m.viral + 12, 0, 100); m.credibility = clamp(m.credibility + 5, 0, 100); delete state.flags.scoopWeek }
+  // a news story you are covering: speed matters, accuracy matters more
+  const coverage = boostForStory(state, s.themes, m)
   if (state.market?.feudBoostWeek === state.week) { m.viral = clamp(m.viral + 8, 0, 100); m.controversy = clamp(m.controversy + 5, 0, 100); delete state.market.feudBoostWeek }
   const clips = clamp(Math.round(opts.clips), 0, 6)
   const editor = staffSkill(state, 'editor')
@@ -116,6 +119,7 @@ export function publishDraft(state: GameState, opts: PublishOptions, rng: Rng): 
   ep.downloads = Math.round(state.audience.totalListeners * 0.85)
   ep.summary = `${g ? `With ${g.name}. ` : 'Solo episode. '}Quality ${Math.round(m.quality)}, +${gained.toLocaleString()} / −${lost.toLocaleString()} listeners.`
   state.episodes.push(ep)
+  if (coverage) { ep.storyId = coverage.story.id; ep.storyOutcome = finishCoverage(state, ep.id, coverage, rng) }
 
   // Public political identity emerges from what you publish (EMA)
   const w = Math.max(0.06, 1 / (state.politicsSamples + 3))

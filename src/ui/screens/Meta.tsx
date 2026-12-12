@@ -1,3 +1,4 @@
+import { VisualArt } from '../components/VisualArt'
 import { useRef, useState } from 'react'
 import { setSoundEnabled, soundEnabled } from '../sfx'
 import { storageIsPersistent, useGame } from '../../store/game'
@@ -18,7 +19,7 @@ export function AchievementsScreen() {
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {ACHIEVEMENTS.map((a) => (
           <div key={a.id} className={cx('rounded-lg border p-3', got.has(a.id) ? 'border-accent bg-panel' : 'border-dashed border-line bg-panel')}>
-            <div className={cx('font-semibold', !got.has(a.id) && 'text-muted')}><span aria-hidden>{got.has(a.id) ? '🏅' : '🔒'}</span> {a.name}{!got.has(a.id) && <span className="sr-only"> (locked)</span>}</div>
+            <div className={cx('flex items-center gap-2 font-semibold', !got.has(a.id) && 'text-muted')}><VisualArt category="badges" id={a.id} className={cx('h-12 w-12 shrink-0', !got.has(a.id) && 'opacity-50 grayscale')} /><span aria-hidden>{got.has(a.id) ? '' : '🔒'}</span>{a.name}{!got.has(a.id) && <span className="sr-only"> (locked)</span>}</div>
             <div className="text-xs text-muted">{a.description}{got.has(a.id) ? ` · week ${got.get(a.id)! + 1}` : ''}</div>
           </div>
         ))}
@@ -189,7 +190,7 @@ export function EndScreen() {
   return (
     <div className="flex min-h-full items-center justify-center p-4">
       <div className="w-full max-w-2xl rounded-2xl border border-line bg-panel p-6 text-center">
-        <div className="text-6xl" aria-hidden>{won ? '🏆' : '📉'}</div>
+        <VisualArt category="career-events" id={won ? 'victory' : /bankrupt/i.test(g.outcome ?? '') ? 'bankruptcy' : 'career-retired'} className="mx-auto aspect-video w-full max-w-md rounded-xl" />
         <h1 className={cx('mt-2 text-3xl font-black', won ? 'text-accent' : 'text-bad')}>{won ? 'VICTORY' : 'CAREER OVER'}</h1>
         <p className="mt-2 text-sm">{g.outcome}</p>
         {won && <p className="mt-1 text-xs text-muted">You completed the {legend.name} interview on your own show. {legend.disclaimer}</p>}

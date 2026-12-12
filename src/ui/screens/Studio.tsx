@@ -15,6 +15,7 @@ import { callbackAvailable, MAX_PACKS, PREP_PACKS, readTheRoom, type PrepFocus }
 import type { Booking } from '../../engine/types'
 import { FramingRead, TermsList, TopicBadge, topicIcon } from '../components/v2'
 import { DropsNote } from '../components/market'
+import { CoveringNote } from '../components/newsroom'
 import { compliantOptions, mustHold, publishBreaches } from '../../engine/systems/contracts'
 import { trendingTopics } from '../../engine/systems/topics'
 import { claimById, claimHint, contradictionKnown } from '../../engine/systems/conversation'
@@ -361,6 +362,7 @@ export function PublishScreen() {
           <Ring value={s.metrics.viral} label="🚀 Viral" size={72} color="var(--accent2)" />
         </div>
         <p className="text-sm text-muted">{interviewOutcomeText(s)}</p>
+        <CoveringNote themes={s.themes} />
         <div className="flex flex-col items-center gap-2">
           {mustHold(g, s)
             ? <Button variant="primary" onClick={() => { const r = dispatch({ type: 'holdRecording' }); if (r.ok) { toast(`Held until ${weekLabel(g, s.terms!.embargoUntil!)}, as agreed.`, 'info'); go('studio') } else toast(r.message ?? '', 'bad') }}>⏳ Hold until {weekLabel(g, s.terms!.embargoUntil!)}</Button>
@@ -376,6 +378,7 @@ export function PublishScreen() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3"><ShowCover podcast={g.podcast} size={56} episode={g.episodes.length + 1} /><h1 className="text-2xl font-bold">Edit & publish</h1></div>
+      <CoveringNote themes={s.themes} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Packaging">
           <div className="space-y-3">

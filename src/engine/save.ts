@@ -3,6 +3,7 @@ import { initWorld } from './systems/livingWorld'
 import { addPersonas } from './content/personas'
 import { emptyMarket } from './systems/market'
 import { emptyBlocs } from './systems/blocs'
+import { emptyNewsroom } from './systems/newsroom'
 import { emptyBusiness } from './systems/business'
 import { generateTies } from './systems/social'
 import type { Guest } from './types'
@@ -51,6 +52,7 @@ export const MIGRATIONS: Record<number, Migration> = {
   11: (s) => ({ ...s, market: emptyMarket() }),
   // 12 -> 13: audience blocs and influence campaigns (standing starts neutral)
   12: (s) => ({ ...s, blocs: emptyBlocs(), influenceBank: 0, campaigns: [] }),
+  13: (s) => ({ ...s, newsroom: emptyNewsroom(), config: { ...(s.config as object), worldMode: 'simulated' } }),
 }
 
 export function migrate(raw: Record<string, unknown>): GameState {

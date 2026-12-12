@@ -8,7 +8,7 @@ import { weeklySocial } from './systems/social'
  * which clones, runs the deterministic systems, and returns { state, message }.
  * Batch simulations call the mutable `*Mut` functions directly for speed.
  */
-import type { CampaignKind, GameState, Skill, TimeAllocation } from './types'
+import type { CampaignKind, GameState, Skill, TimeAllocation, WorldMode } from './types'
 import { HOURS_PER_EPISODE } from './config'
 import { audienceSummary, weeklyAudience } from './systems/audience'
 import { acceptCounter, inviteGuest, weeklyBookings, type InvitationInput } from './systems/booking'
@@ -22,6 +22,7 @@ import { mustHold, weeklyContracts } from './systems/contracts'
 import { weeklyGuestLife } from './systems/guestLife'
 import { weeklyBlocs } from './systems/blocs'
 import { startCampaign, stopCampaign, weeklyInfluence } from './systems/influence'
+import { EMERGENCY_COST, EMERGENCY_ENERGY, assignResearcher, canEmergency, commissionResearch, followStory, importStories, issueCorrection, loadSnapshot, setFocus, storyById, weeklyNewsroom } from './systems/newsroom'
 import { acceptPitch, declinePitch, respondToFeud, weeklyMarket, type FeudResponse } from './systems/market'
 import { acceptSponsor, borrow, buyEquipment, declineSponsor, dropSponsor, findDayJob, generateSponsorOffers, quitDayJob, repay, sellEquipment, upgradeStudio, weeklyFinance } from './systems/finance'
 import { startInterview, startSolo, takeTurn, type InterviewAction } from './systems/interview'
@@ -29,6 +30,7 @@ import { setPlan, setTrainingFocus, weeklyPersonal } from './systems/personal'
 import { resolveDecision, resolveTip, weeklyDecisions, weeklyWorld } from './systems/world'
 import { careerYear, credibility, fameFromListeners, guestById, log, overallReputation, playerRank, rngOf, saveRng } from './systems/util'
 import { clamp } from './rng'
+import { cashFlow } from './systems/ledger'
 import { autoHost, quickInviteInput, runAutopilot } from './systems/autopilot'
 import { ECONOMY } from './content/economy'
 import { POLITICAL_AXES, type BookingResult } from './types'
@@ -66,6 +68,17 @@ export type Action =
   | { type: 'feudResponse'; response: FeudResponse }
   | { type: 'startCampaign'; kind: CampaignKind; target: string }
   | { type: 'stopCampaign'; id: string }
+  /** 2.0 Phase 5: the newsroom */
+  | { type: 'followStory'; storyId: string; follow: boolean }
+  | { type: 'commissionResearch'; storyId: string }
+  | { type: 'assignResearcher'; storyId: string; staffId: string | null }
+  | { type: 'focusStory'; storyId: string | null }
+  | { type: 'emergencyEpisode'; storyId: string }
+  | { type: 'issueCorrection'; storyId: string }
+  /** real headlines from a permitted source adapter (data only; validated in the engine) */
+  | { type: 'importStories'; sourceId: string; at: string; items: unknown[] }
+  | { type: 'loadSnapshot'; snapshot: unknown }
+  | { type: 'setWorldMode'; mode: WorldMode }
   | { type: 'resumeHeld'; bookingId: string }
   | { type: 'buyEquipment'; id: string }
   | { type: 'sellEquipment'; id: string }
@@ -204,6 +217,30 @@ export function applyMut(state: GameState, action: Action): { message: string | 
     case 'feudResponse': err(respondToFeud(state, action.response)); break
     case 'startCampaign': err(startCampaign(state, action.kind, action.target)); break
     case 'stopCampaign': err(stopCampaign(state, action.id)); break
+    case 'followStory': err(followStory(state, action.storyId, action.follow)); break
+    case 'commissionResearch': err(commissionResearch(state, action.storyId)); break
+    case 'assignResearcher': err(assignResearcher(state, action.storyId, action.staffId)); break
+    case 'focusStory': err(setFocus(state, action.storyId)); break
+    case 'issueCorrection': err(issueCorrection(state, action.storyId)); break
+    case 'emergencyEpisode': {
+      const st = storyById(state, action.storyId)
+      if (!st) { err('Story not found.'); break }
+      const why = canEmergency(state, st)
+      if (why) { err(why); break }
+      cashFlow(state, 'production', -EMERGENCY_COST)
+      state.player.energy = clamp(state.player.energy - EMERGENCY_ENERGY, 0, 100)
+      state.flags.emergencyWeek = state.week
+      setFocus(state, st.id)
+      startSolo(state, [st.themeId])
+      break
+    }
+    case 'importStories': { const r = importStories(state, action.items, action.sourceId, action.at); message = `${r.added} new stor${r.added === 1 ? 'y' : 'ies'} from ${action.sourceId}.`; data = r; break }
+    case 'loadSnapshot': err(loadSnapshot(state, action.snapshot)); break
+    case 'setWorldMode': {
+      if (!['simulated', 'live', 'historical'].includes(action.mode)) { err('Unknown world mode.'); break }
+      state.config.worldMode = action.mode
+      break
+    }
     case 'resumeHeld': err(resumeHeld(state, action.bookingId)); break
     case 'buyEquipment': err(buyEquipment(state, action.id)); break
     case 'sellEquipment': err(sellEquipment(state, action.id)); break
@@ -323,6 +360,7 @@ function advanceWeekMut(state: GameState, rng: ReturnType<typeof rngOf>): string
   })
   if (state.stats.length > 1100) state.stats.shift()
   state.week++
+  weeklyNewsroom(state, rng)
   checkAchievements(state)
   weeklyLegacy(state)
   checkFailure(state)

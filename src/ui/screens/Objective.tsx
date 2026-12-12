@@ -1,3 +1,4 @@
+import { VisualArt } from '../components/VisualArt'
 import { useState } from 'react'
 import { useGame } from '../../store/game'
 import { Button, Card, Confirm, Field, Meter, Pill, Ring, cx, inputCls } from '../components/kit'
@@ -35,6 +36,7 @@ export function ObjectiveScreen() {
         <Ring value={legendProgressPct(g)} size={84} label="Progress toward the interview" hideLabel color="var(--accent)">{legendProgressPct(g)}%</Ring>
         <div><h1 className="text-2xl font-bold">🏆 Interview {legend.name}</h1><p className="text-sm text-muted">{acc.eligible ? 'You can send your request now!' : 'Grow these to earn the booking.'}</p></div>
       </div>
+      {(acc.eligible || !!g.endgame.bookingId) && <VisualArt category="career-events" id={g.endgame.completed ? 'victory' : 'legend-invite'} className="aspect-video w-full max-w-xl rounded-xl" />}
       <p className="rounded-lg border border-line bg-panel p-3 text-xs text-muted">{legend.disclaimer}</p>
       {pv && (
         <Card title="Legacy mode">

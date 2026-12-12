@@ -16,6 +16,7 @@ import { BACKGROUND_BY_ID, BACKGROUNDS } from '../content/backgrounds'
 import { EQUIPMENT, STUDIO_LEVELS } from '../content/economy'
 import { SPONSOR_BY_ID } from '../content/economy'
 import { THEMES } from '../content/themes'
+import { newsTarget, readyStory } from '../systems/newsroom'
 import { applyMut } from '../engine'
 import { legacyTimePlan, newGame, randomPlayerInput } from '../systems/newGame'
 import { suggestedGuests, upcomingBookings } from '../systems/booking'
@@ -152,6 +153,10 @@ export function botWeek(state: GameState, strategy: Strategy, rng: Rng): void {
     else if (strategy === 'grinder' || strategy === 'sensational') pick('product', campaignTargets(state, 'product')[state.week % 6]?.id)
     else if (strategy === 'balanced') pick('cause', state.player.interests[0])
   }
+  // the newsroom: follow a story in your field (sensational bots chase whatever is hottest)
+  const target = newsTarget(state, strategy === 'sensational' ? null : state.player.interests)
+  if (target && !target.followed) applyMut(state, { type: 'followStory', storyId: target.id, follow: true })
+  if (target && strategy === 'credible' && !target.commissioned && state.finance.cash > 8_000) applyMut(state, { type: 'commissionResearch', storyId: target.id })
   // invitations
   const upcoming = upcomingBookings(state)
   if (upcoming.length < 3) {
@@ -195,7 +200,9 @@ export function botWeek(state: GameState, strategy: Strategy, rng: Rng): void {
       if (!res.ok) break
     } else {
       const themes = state.player.interests.length ? state.player.interests.slice(0, 2) : [rng.pick(THEMES).id]
-      if (strategy === 'sensational') themes[0] = THEMES.filter((t) => t.controversy > 0.7).map((t) => t.id)[rng.int(0, 5)]
+      const ready = readyStory(state, strategy === 'credible')
+      if (ready) { themes.splice(0, themes.length, ready.themeId) }
+      else if (strategy === 'sensational') themes[0] = THEMES.filter((t) => t.controversy > 0.7).map((t) => t.id)[rng.int(0, 5)]
       const res = applyMut(state, { type: 'startSolo', themes })
       if (!res.ok) break
     }

@@ -15,6 +15,8 @@ export interface Toast { id: number; text: string; kind: 'info' | 'good' | 'bad'
 
 interface Store {
   game: GameState | null
+  /** The game as it stood when the current week began (career moments compare against it). */
+  weekStart: GameState | null
   screen: Screen
   menu: 'main' | 'new' | 'load' | null
   toasts: Toast[]
@@ -100,6 +102,7 @@ function writeCoach(g: GameState | null, visited: Screen[], hidden: boolean) {
 
 export const useGame = create<Store>((set, get) => ({
   game: null,
+  weekStart: null,
   screen: 'dashboard',
   menu: 'main',
   toasts: [],
@@ -111,7 +114,7 @@ export const useGame = create<Store>((set, get) => ({
   start: (input) => {
     let g = newGame(input)
     if (g.config.playStyle === 'quick') g = apply(g, { type: 'autopilot' }).state
-    set({ game: g, menu: null, screen: 'help', coachVisited: [], coachHidden: false })
+    set({ game: g, weekStart: g, menu: null, screen: 'help', coachVisited: [], coachHidden: false })
     const s = storage()
     if (s) saveSlot(s, AUTOSAVE, g, 'Autosave')
   },
@@ -120,7 +123,7 @@ export const useGame = create<Store>((set, get) => ({
     if (!g) return { ok: false, message: 'No game loaded.' }
     try {
       const r = apply(g, a)
-      set({ game: r.state })
+      set({ game: r.state, weekStart: r.state.week !== g.week ? r.state : get().weekStart ?? g })
       if (r.ok) { const fx = soundFor(a, g, r.state); if (fx) play(fx) }
       if (a.type === 'advanceWeek' || a.type === 'publish') {
         const s = storage()
@@ -166,7 +169,7 @@ export const useGame = create<Store>((set, get) => ({
     if (!s) return 'Storage unavailable.'
     try {
       const g = loadSlot(s, slot)
-      set({ game: g, menu: null, screen: 'dashboard', ...readCoach(g) })
+      set({ game: g, weekStart: g, menu: null, screen: 'dashboard', ...readCoach(g) })
       return null
     } catch (e) {
       return e instanceof Error ? e.message : String(e)
@@ -178,11 +181,11 @@ export const useGame = create<Store>((set, get) => ({
   importSave: (text) => {
     try {
       const g = deserialize(text)
-      set({ game: g, menu: null, screen: 'dashboard', ...readCoach(g) })
+      set({ game: g, weekStart: g, menu: null, screen: 'dashboard', ...readCoach(g) })
       return null
     } catch (e) {
       return e instanceof Error ? e.message : String(e)
     }
   },
-  quit: () => set({ game: null, menu: 'main' }),
+  quit: () => set({ game: null, weekStart: null, menu: 'main' }),
 }))

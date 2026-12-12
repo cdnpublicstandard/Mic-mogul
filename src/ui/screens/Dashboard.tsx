@@ -12,6 +12,7 @@ import { legendDisplay } from '../../engine/licensing'
 import { SPONSOR_BY_ID } from '../../engine/content/economy'
 import { FeudCard, PitchesCard } from '../components/market'
 import { BlocsCard } from '../components/politics'
+import { TopStoryCard } from '../components/newsroom'
 
 export function Dashboard() {
   const { game, go, dispatch, toast } = useGame()
@@ -85,6 +86,7 @@ export function Dashboard() {
       </div>
       <FeudCard />
       <PitchesCard />
+      <TopStoryCard />
       {quick && <BlocsCard compact />}
       {g.decisions.length > 0 && (
         <Card title={`🤔 Your call (${g.decisions.length})`}>
