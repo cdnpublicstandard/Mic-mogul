@@ -289,10 +289,10 @@ const TIER_RANGE = (w: number): [number, number][] => {
 }
 
 /** Three offers a week: a safe small booking, a mid-size one, and a big name that may need more listeners. */
-function buildSchedule(seed: number, real: boolean, target: CareerTargetId = 'broadcast'): QRGuest[][] {
+function buildSchedule(seed: number, real: boolean): QRGuest[][] {
   const rng = r(seed, 'schedule')
-  // the final guest never turns up as an ordinary booking
-  const used = new Set<string>(target !== 'broadcast' ? [REAL_TARGETS[target]?.realKey ?? ''] : [])
+  // the ten possible final guests never turn up as ordinary bookings, so every pick sees the same weekly guests
+  const used = new Set<string>(Object.values(REAL_TARGETS).map((t) => t.realKey))
   const reals = real ? rng.shuffle([...REAL_PEOPLE]) : []
   let n = 0
   const take = (lo: number, hi: number, tier: Tier): QRGuest => {
@@ -322,11 +322,12 @@ export function newQuickRun(input: QuickRunInput): QuickRunState {
     host: daily ? dailyHost(daily) : HOST_BY_ID.has(input.host) ? input.host : 'heart',
     showName: `The ${rng.pick(SHOW_ADJ)} ${rng.pick(SHOW_NOUN)}`,
     week: 1, listeners: QR_START_LISTENERS, loyal: 0, phase: 'pick',
-    schedule: buildSchedule(input.seed >>> 0, input.real, daily ? dailyTarget(daily) : input.target ?? 'broadcast'),
+    schedule: buildSchedule(input.seed >>> 0, input.real),
     bonus: null, alumni: [],
     interview: null, episodes: [], recap: null,
     legendUnlocked: false, legendAttempts: 0, nextLegendWeek: 1, result: null, event: null,
-    target: daily ? dailyTarget(daily) : input.target && TARGET_BY_ID.has(input.target) ? input.target : 'broadcast',
+    // you choose your final guest, on the daily too (the weekly guests are the same whoever you pick)
+    target: input.target && TARGET_BY_ID.has(input.target) ? input.target : daily ? dailyTarget(daily) : 'broadcast',
     cash: QR_START_CASH, gear: [], spots: 0, lastSpot: -9,
   }
 }
@@ -350,18 +351,18 @@ const CODE_HOST = Object.fromEntries(Object.entries(HOST_CODE).map(([k, v]) => [
 /** A short, URL-safe code for a challenge: rules version, daily date or seed, guest pool, host. */
 export function encodeChallenge(c: Challenge): string {
   const pool = c.real ? 'm' : 'f'
-  return c.daily ? `${QR_RULES}.d.${c.daily.replace(/-/g, '')}.${pool}` : `${QR_RULES}.r.${(c.seed >>> 0).toString(36)}.${pool}.${HOST_CODE[c.host]}.${Math.max(0, QR_TARGETS.indexOf(c.target ?? 'broadcast'))}`
+  return c.daily ? `${QR_RULES}.d.${c.daily.replace(/-/g, '')}.${pool}.${Math.max(0, QR_TARGETS.indexOf(c.target ?? dailyTarget(c.daily)))}` : `${QR_RULES}.r.${(c.seed >>> 0).toString(36)}.${pool}.${HOST_CODE[c.host]}.${Math.max(0, QR_TARGETS.indexOf(c.target ?? 'broadcast'))}`
 }
 /** Parses a challenge code. Returns null for anything malformed or made under other rules. */
 export function decodeChallenge(code: string): Challenge | null {
   if (typeof code !== 'string' || code.length > 40) return null
   const p = code.trim().split('.')
   if (p[0] !== String(QR_RULES)) return null
-  if (p[1] === 'd' && p.length === 4 && /^\d{8}$/.test(p[2]!) && (p[3] === 'm' || p[3] === 'f')) {
+  if (p[1] === 'd' && (p.length === 4 || (p.length === 5 && /^\d$/.test(p[4]!) && QR_TARGETS[+p[4]!])) && /^\d{8}$/.test(p[2]!) && (p[3] === 'm' || p[3] === 'f')) {
     const d = `${p[2]!.slice(0, 4)}-${p[2]!.slice(4, 6)}-${p[2]!.slice(6)}`
     const t = Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8))
     if (!Number.isFinite(t) || new Date(t).toISOString().slice(0, 10) !== d) return null
-    return { daily: d, seed: dailySeed(d), real: p[3] === 'm', host: dailyHost(d), target: dailyTarget(d) }
+    return { daily: d, seed: dailySeed(d), real: p[3] === 'm', host: dailyHost(d), target: p.length === 5 ? QR_TARGETS[+p[4]!]! : dailyTarget(d) }
   }
   if (p[1] === 'r' && (p.length === 5 || (p.length === 6 && /^\d$/.test(p[5]!) && QR_TARGETS[+p[5]!])) && /^[0-9a-z]{1,7}$/.test(p[2]!) && (p[3] === 'm' || p[3] === 'f') && CODE_HOST[p[4]!]) {
     const seed = parseInt(p[2]!, 36)
@@ -720,7 +721,7 @@ function finishInterview(s: QuickRunState) {
 
 /** A guest someone vouched for: from the same pool as the season, not already on the schedule. */
 function referralGuest(s: QuickRunState, fame: number, rng: Rng): QRGuest | null {
-  const seen = new Set([...s.schedule.flat().map((g) => g.id), ...s.episodes.map((e) => e.guest.id)])
+  const seen = new Set([...s.schedule.flat().map((g) => g.id), ...s.episodes.map((e) => e.guest.id), ...Object.values(REAL_TARGETS).map((t) => `real:${t.realKey}`)])
   if (s.real && rng.chance(0.6)) {
     const p = REAL_PEOPLE.filter((x) => !seen.has(`real:${x.key}`) && Math.abs(x.fame - fame) <= 10)
     if (p.length) return fromReal(rng.pick(p))

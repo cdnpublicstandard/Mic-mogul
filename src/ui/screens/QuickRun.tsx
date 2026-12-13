@@ -53,10 +53,9 @@ function QuickSetup() {
   const date = today()
   const [daily, setDaily] = useState(true)
   const [real, setReal] = useState(true)
-  const [pickTarget, setPickTarget] = useState<CareerTargetId>('broadcast')
-  const [choosing, setChoosing] = useState(false)
+  const [pickTarget, setPickTarget] = useState<CareerTargetId | null>(null)
   const doneToday = stats.daily[date]
-  const target = daily ? dailyTarget(date) : pickTarget
+  const target = pickTarget ?? dailyTarget(date)
   const dream = legendGuest(real, target)
   const legend = dream.name
   const todayHost = HOST_BY_ID.get(dailyHost(date))!
@@ -65,6 +64,7 @@ function QuickSetup() {
     start({ seed, real, host, daily: daily ? date : null, target })
   }
   const un = unlockState(stats.stars ?? 0)
+  if (!pickTarget && !invite) return <PickFinal real={real} setReal={setReal} current={pickTarget} onPick={setPickTarget} onBack={() => setMenu('main')} />
   return (
     <>
       <div className="mb-2 flex items-center justify-between">
@@ -79,22 +79,12 @@ function QuickSetup() {
       <StudioStage listeners={1000} live={false} host={{ icon: daily ? todayHost.icon : '🎙️', name: 'you' }} />
       <div className="text-center">
         <h1 className="text-4xl font-black tracking-tight">Quick Run</h1>
-        <button onClick={() => !daily && setChoosing(!choosing)} disabled={daily} aria-label={daily ? `Today’s dream guest: ${legend}` : `Dream guest: ${legend}. Change`} className="mx-auto mt-2 flex items-center gap-2 rounded-full border-2 border-accent/60 bg-panel py-1 pl-1 pr-3 text-left">
-          <GuestFace guest={dream} expr="happy" size={40} />
-          <span className="leading-tight"><span className="block text-[10px] font-bold uppercase tracking-wide text-muted">🎯 {daily ? 'Today’s dream guest' : 'Dream guest'}</span><b className="text-accent">{legend}</b> <span className="text-sm">in {QR_WEEKS} weeks</span></span>
-          {!daily && <span aria-hidden className="text-muted">{choosing ? '▲' : '▼'}</span>}
+        <button onClick={() => setPickTarget(null)} aria-label={`Final interview: ${legend}. Change`} className="mx-auto mt-2 flex items-center gap-2 rounded-full border-2 border-accent bg-panel py-1 pl-1 pr-3 text-left">
+          <GuestFace guest={dream} expr="happy" size={48} />
+          <span className="leading-tight"><span className="block text-[10px] font-bold uppercase tracking-wide text-muted">🎯 Your final interview</span><b className="text-lg text-accent">{legend}</b> <span className="text-sm">in {QR_WEEKS} weeks</span></span>
+          <span aria-hidden className="text-xs font-bold text-muted">✏️</span>
         </button>
       </div>
-      {choosing && !daily && (
-        <div className="qr-in mt-2 grid grid-cols-5 gap-1.5" role="radiogroup" aria-label="Dream guest">
-          {QR_TARGETS.map((t) => { const g = legendGuest(real, t); return (
-            <button key={t} role="radio" aria-checked={t === pickTarget} aria-label={g.name} title={g.name} onClick={() => { setPickTarget(t); setChoosing(false) }} className={cx('flex flex-col items-center rounded-xl border-2 p-1', t === pickTarget ? 'border-accent bg-panel' : 'border-transparent')}>
-              <GuestFace guest={g} expr="happy" size={44} />
-              <span className="mt-0.5 w-full truncate text-center text-[10px] font-bold">{g.name.split(' ').at(-1)}</span>
-            </button>
-          ) })}
-        </div>
-      )}
       <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5 text-sm font-bold">
         <span className="rounded-full bg-panel px-2.5 py-1" title="Stars from your runs" aria-label={`${stats.stars ?? 0} stars`}>⭐ {stats.stars ?? 0}</span>
         {(stats.streak ?? 0) > 0 && <span className="rounded-full bg-panel px-2.5 py-1" title="Days in a row you played the daily" aria-label={`${stats.streak}-day streak`}>🔥 {stats.streak}</span>}
@@ -148,6 +138,38 @@ function RealNote() {
       <summary className="cursor-pointer list-none">🎭 Real people are simulated, not real quotes. <span className="underline">More</span></summary>
       <p className="mt-1 text-left leading-snug">{REAL_PEOPLE_NOTICE}</p>
     </details>
+  )
+}
+
+/** Step one: choose who your final interview is with. All ten, big and clear. */
+function PickFinal({ real, setReal, current, onPick, onBack }: { real: boolean; setReal: (r: boolean) => void; current: CareerTargetId | null; onPick: (t: CareerTargetId) => void; onBack: () => void }) {
+  return (
+    <>
+      <div className="mb-2 flex items-center justify-between">
+        <Button variant="ghost" size="sm" onClick={onBack}>← Menu</Button>
+        <SoundMotion />
+      </div>
+      <div className="text-center">
+        <div aria-hidden className="text-5xl">🎯</div>
+        <h1 className="text-3xl font-black leading-tight">Who’s your final interview?</h1>
+        <p className="mt-1 text-sm text-muted">Pick one. Grow your show and land them in {QR_WEEKS} weeks.</p>
+      </div>
+      <div role="radiogroup" aria-label="Final interview" className="mt-4 grid grid-cols-2 gap-2">
+        {QR_TARGETS.map((t, i) => { const g = legendGuest(real, t); return (
+          <button key={t} role="radio" aria-checked={t === current} data-testid="final-pick" aria-label={g.name} onClick={() => onPick(t)}
+            className={cx('qr-in flex flex-col items-center rounded-2xl border-2 bg-panel p-3 text-center transition hover:border-accent active:scale-[0.96]', t === current ? 'border-accent' : 'border-line')} style={{ animationDelay: `${i * 0.03}s` }}>
+            <GuestFace guest={g} expr="happy" size={72} />
+            <span className="mt-1 text-base font-black leading-tight">{g.name}</span>
+            <span className="line-clamp-1 text-[11px] text-muted">{g.title}</span>
+          </button>
+        ) })}
+      </div>
+      <div role="radiogroup" aria-label="Guest pool" className="mx-auto mt-4 flex w-60 rounded-xl bg-panel p-1 text-sm font-bold">
+        <button role="radio" aria-checked={real} onClick={() => setReal(true)} className={cx('flex-1 rounded-lg py-1.5', real ? 'bg-accent text-black' : 'text-muted')} aria-label="Real people and fictional cast">🌍 Real</button>
+        <button role="radio" aria-checked={!real} onClick={() => setReal(false)} className={cx('flex-1 rounded-lg py-1.5', !real ? 'bg-accent text-black' : 'text-muted')} aria-label="Fictional cast only">🎭 Fiction</button>
+      </div>
+      {real && <RealNote />}
+    </>
   )
 }
 

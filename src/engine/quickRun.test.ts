@@ -271,9 +271,13 @@ describe('Quick Run v3: tension, unlocks, dream guest, guest spots, gear', () =>
     }
     expect(legendGuest(true, 'kitchen').name).toBe('Gordon Ramsay')
     expect(legendGuest(true).name).toBe('Joe Rogan')
-    // the daily has one dream guest for everyone
+    // on the daily you still pick your final guest, and the weekly guests are the same whoever you pick
     const d = newQuickRun({ seed: dailySeed('2026-12-14'), real: true, host: 'nerd', target: 'kitchen', daily: '2026-12-14' })
-    expect(d.target).toBe(dailyTarget('2026-12-14'))
+    const e = newQuickRun({ seed: dailySeed('2026-12-14'), real: true, host: 'nerd', target: 'cosmos', daily: '2026-12-14' })
+    expect(d.target).toBe('kitchen')
+    expect(d.schedule).toEqual(e.schedule)
+    expect(newQuickRun({ seed: 1, real: true, host: 'nerd', daily: '2026-12-14' }).target).toBe(dailyTarget('2026-12-14'))
+    expect(decodeChallenge(encodeChallenge({ daily: '2026-12-14', seed: dailySeed('2026-12-14'), real: true, host: dailyHost('2026-12-14'), target: 'kitchen' }))!.target).toBe('kitchen')
   })
 
   it('a guest spot grows the show, takes the week, and can’t be repeated straight away', () => {

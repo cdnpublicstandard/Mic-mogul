@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.4.1 — 2026-12-13 (choose your final interview first)
+- Quick Run now opens on "Who's your final interview?": all ten dream guests as big tiles. You must pick one before the run starts; the start screen shows your pick and ✏️ changes it.
+- The daily challenge uses your pick too. The ten dream guests never appear as ordinary weekly bookings, so everyone still gets the same weekly guests on the daily. Daily challenge links carry the pick.
+
 ## 2.4.0 — 2026-12-13 (Quick Run: tension and reasons to come back)
 Owner asked for all five "tension and return" ideas plus three more. Each is one tap or one card.
 - **🎲 Bold question.** Most episodes offer one gamble: it lands (+5 and a guaranteed viral clip) or the interview ends on the spot. Fictional guests storm out; real people and the final guest just wrap it up politely.

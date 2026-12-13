@@ -26,11 +26,12 @@ test('Quick Run: play a whole season from the front door to the result card', as
   await page.goto('/')
   await expect(page.getByText(/unknown podcast host/)).toBeVisible()
   await page.getByRole('button', { name: /Play Quick Run/ }).click()
+  // step one: choose the final interview out of all ten
+  await expect(page.getByText('Who’s your final interview?')).toBeVisible()
+  await expect(page.getByTestId('final-pick')).toHaveCount(10)
+  await page.getByRole('radio', { name: 'Gordon Ramsay' }).click()
+  await expect(page.getByRole('button', { name: /Final interview: Gordon Ramsay/ })).toBeVisible()
   await page.getByRole('radio', { name: /Random run/ }).click()
-  // pick a dream guest other than the Legend
-  await page.getByRole('button', { name: /Dream guest: .*Change/ }).click()
-  await page.getByRole('radiogroup', { name: 'Dream guest' }).getByRole('radio').nth(1).click()
-  await expect(page.getByRole('button', { name: /Dream guest: .*Change/ })).not.toContainText('Joe Rogan')
   await page.getByRole('button', { name: /The Comic/ }).click()
   await expect(page.getByTestId('gear')).toHaveCount(4)
   await expect(page.getByText('Who’s on the show this week?')).toBeVisible()
@@ -52,6 +53,7 @@ test('Quick Run: play a whole season from the front door to the result card', as
 test('Quick Run: a run in progress survives a reload', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: /Play Quick Run/ }).click()
+  await page.getByTestId('final-pick').first().click()
   await page.getByRole('button', { name: /Start today’s challenge/ }).click()
   await page.getByTestId('guest').first().click()
   await expect(page.getByLabel('You notice')).toBeVisible()

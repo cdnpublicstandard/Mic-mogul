@@ -1,5 +1,13 @@
 # Progress
 
+## 2.4.1 checks (actually executed on 2026-12-13)
+| Check | Result |
+|---|---|
+| `npm run build` | passed |
+| Unit tests | 317/317 passed |
+| Browser tests (desktop + mobile + tablet) | 62/62 passed |
+| Phone walkthrough (final-interview picker, start screen) | no console errors |
+
 ## 2.4.0 checks: Quick Run tension and return features (actually executed on 2026-12-13)
 | Check | Result |
 |---|---|
