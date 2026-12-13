@@ -14,6 +14,7 @@ import { legendDisplay } from '../../engine/licensing'
 import { AccountBar, CloudSaves, ImportLocalPrompt } from './Account'
 import { PromoBanner } from '../components/promo'
 import { checkPack, type PackCheck } from '../../engine/content/packs'
+import { resumeQuickRun, today, useQuickRun } from '../../store/quickRun'
 
 export function MainMenu() {
   const { setMenu, load, slots, importSave } = useGame()
@@ -25,17 +26,21 @@ export function MainMenu() {
   return (
     <div className="flex min-h-full items-center justify-center p-4">
       <div className="w-full max-w-lg text-center">
-        <PromoBanner id="cover" className="mb-4" />
+        <div className="hidden sm:block"><PromoBanner id="cover" className="mb-4" /></div>
         <h1 className="text-4xl font-black tracking-tight">MIC MOGUL</h1>
         <p className="mb-1 text-lg font-semibold text-accent">Podcast Empire</p>
         <AccountBar />
         <ImportLocalPrompt />
-        <p className="mb-8 text-sm text-muted">Start with nothing. Build a show, a reputation and an empire. Your one true goal: land, record and publish the interview of your career with the legend you choose.</p>
+        <QuickRunHero />
+        <h2 className="mb-1 mt-8 text-sm font-bold uppercase tracking-wide text-muted">🧠 Career mode</h2>
+        <p className="mb-3 text-sm text-muted">The deep game: start with nothing and build a show, a reputation and an empire over years, until you land the interview of your career.</p>
         <div className="flex flex-col gap-2">
-          {hasAuto && <Button variant="primary" onClick={() => { const e = load('autosave'); if (e) setErr(e) }}>Continue career</Button>}
-          <Button variant={hasAuto ? 'subtle' : 'primary'} onClick={() => setMenu('new')}>New career</Button>
-          <Button onClick={() => setMenu('load')}>Load game</Button>
-          <Button onClick={() => file.current?.click()}>Import save file</Button>
+          {hasAuto && <Button onClick={() => { const e = load('autosave'); if (e) setErr(e) }}>Continue career</Button>}
+          <Button onClick={() => setMenu('new')}>New career</Button>
+          <div className="grid grid-cols-2 gap-2">
+            <Button onClick={() => setMenu('load')}>Load game</Button>
+            <Button onClick={() => file.current?.click()}>Import save file</Button>
+          </div>
           <input ref={file} type="file" accept=".json,application/json" className="hidden" aria-label="Import save file" onChange={async (e) => {
             const f = e.target.files?.[0]
             if (!f) return
@@ -49,8 +54,29 @@ export function MainMenu() {
         </details>
         {!storageIsPersistent && <p className="mt-3 text-xs text-warn">This browser won’t keep saves after you close the page. Use Saves → “Copy save code” before you leave.</p>}
         {err && <p role="alert" className="mt-4 text-sm text-bad">{err}</p>}
-        <p className="mt-10 text-xs text-muted">{legend.disclaimer} All guests, podcasts, companies and events are fictional and simulated. Nothing you do here contacts real people or publishes anything.</p>
+        <p className="mt-10 text-xs text-muted">{legend.disclaimer} Podcasts, companies, events and the fictional cast are invented. Real people, where shown, are simulated from their public persona: not real quotes, no endorsement. Nothing you do here contacts anyone or publishes anything.</p>
       </div>
+    </div>
+  )
+}
+
+/** The front door: Quick Run, today's challenge, and a resume button for a run in progress. */
+function QuickRunHero() {
+  const setMenu = useGame((s) => s.setMenu)
+  const { savedRun, stats } = useQuickRun()
+  const saved = savedRun()
+  const done = stats.daily[today()]
+  const legend = legendDisplay(true).name
+  return (
+    <div className="rounded-3xl border-2 border-accent bg-panel p-5 shadow-lg">
+      <div aria-hidden className="text-4xl">⚡🎙️</div>
+      <h2 className="text-2xl font-black">Quick Run</h2>
+      <p className="mb-4 text-sm text-muted">Book guests, nail the interviews, land {legend}. Twelve weeks, about 5–10 minutes.</p>
+      <div className="flex flex-col gap-2">
+        {saved && <Button variant="primary" className="py-3 text-base" onClick={() => { resumeQuickRun(); setMenu('quick') }}>▶ Continue run (week {saved.week})</Button>}
+        <Button variant={saved ? 'subtle' : 'primary'} className="py-3 text-base" onClick={() => { useQuickRun.getState().abandon(); setMenu('quick') }}>{saved ? 'New Quick Run' : '▶ Play Quick Run'}</Button>
+      </div>
+      <p className="mt-2 text-xs text-muted">{done ? <>📅 Today’s challenge: <b>{done.grade}</b> {done.row}</> : '📅 A new daily challenge every day, same guests for everyone.'}</p>
     </div>
   )
 }
