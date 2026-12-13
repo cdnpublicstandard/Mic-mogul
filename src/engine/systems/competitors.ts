@@ -4,10 +4,9 @@ import { DIFFICULTY } from '../config'
 import { CATEGORIES } from '../content/categories'
 import { generateCompetitors } from '../content/competitors'
 import { isProtected, log, newId } from './util'
-import { underExclusive } from './contracts'
 import { THEMES } from '../content/themes'
 import { readTopic } from './topics'
-import { offerStandIns, recordRivalAppearance, rivalExclusive } from './market'
+import { offerStandIns, recordRivalAppearance } from './market'
 
 /** Upper bound for a non-Legend competitor's simulated audience. */
 export const COMPETITOR_CAP = 9_000_000
@@ -103,9 +102,16 @@ export function weeklyCompetitors(state: GameState, rng: Rng): void {
 }
 
 function bookGuest(state: GameState, c: Competitor, rng: Rng, minFame: number): void {
+  // one pass over bookings and exclusives (same rules as underExclusive / rivalExclusive, without rescanning per guest)
   const busy = new Set<string>()
-  for (const b of state.bookings) if (b.status === 'scheduled') busy.add(b.guestId)
-  const pool = state.guests.filter((g) => g.fame >= minFame - 20 && !isProtected(g) && !busy.has(g.id) && !underExclusive(state, g.id) && g.persona?.status !== 'retired' && (!rivalExclusive(state, g.id) || rivalExclusive(state, g.id)!.rivalId === c.id))
+  const exclusive = new Set<string>()
+  for (const b of state.bookings) {
+    if (b.status === 'scheduled') busy.add(b.guestId)
+    if (b.terms?.exclusiveUntil != null && b.terms.exclusiveUntil >= state.week && b.status !== 'cancelled') exclusive.add(b.guestId)
+  }
+  const rivalHeld = new Map<string, string>()
+  for (const x of state.market?.exclusives ?? []) if (x.until > state.week && !rivalHeld.has(x.guestId)) rivalHeld.set(x.guestId, x.rivalId)
+  const pool = state.guests.filter((g) => g.fame >= minFame - 20 && !isProtected(g) && !busy.has(g.id) && !exclusive.has(g.id) && g.persona?.status !== 'retired' && (!rivalHeld.has(g.id) || rivalHeld.get(g.id) === c.id))
   if (!pool.length) return
   // guests on a promo push do the rounds
   const promo = pool.filter((g) => (g.promoUntil ?? -1) >= state.week)

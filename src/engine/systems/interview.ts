@@ -1,4 +1,7 @@
 import { answerMoment, legendMomentFor, legendOpener, legendStartBonus, momentPending, type LegendAnswer } from './legendRoad'
+
+/** Multiplier on what each move earns in the final interview (the guest has heard it all). */
+export const LEGEND_PRESSURE = 0.62
 import { clamp, Rng } from '../rng'
 import type { GameState, Guest, InterviewMetrics, InterviewSession, InterviewTurn, QuestionCategory } from '../types'
 import { THEME_BY_ID } from '../content/themes'
@@ -358,7 +361,8 @@ export function takeTurn(state: GameState, action: InterviewAction, rng: Rng): I
   const themeFit = g ? (g.interests.includes(s.currentTheme) ? 1.2 : 0.85) : 1
   const noise = () => rng.normal() * (pnl?.live ? 2 : 1.6)
   if (pnl?.live) { p.eng *= 1.15; p.viral *= 1.2; p.ent *= 1.1 }
-  const k = repeat * skill * themeFit
+  // 2.0 Phase 13: the final guest has heard every question before, so good moves earn less there
+  const k = repeat * skill * themeFit * (s.isLegend ? LEGEND_PRESSURE : 1)
   const d: Partial<InterviewMetrics> = {
     guestSatisfaction: g ? (p.sat >= 0 ? p.sat * k : p.sat / Math.max(0.6, skill)) + noise() : 0,
     engagement: p.eng * k + qualityBonus + noise(),

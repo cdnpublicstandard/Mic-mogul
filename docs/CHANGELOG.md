@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.0 — 2026-12-13 (2.0 Phase 13: balance, testing and release documents)
+- **A harder final interview.** The final guest has heard every question before, so good moves earn less; the bar is higher (satisfaction 75, quality 79 on Normal); a miss means a 39-week wait and a higher access bar next time. In bot runs about half of first attempts now miss (before: none).
+- **Less runaway money.** A top tax bracket above $100,000 weekly profit, adviser and admin costs on cash above $1M, and side businesses earn less per listener past 500,000. In the 80-career run the top 10% of careers ended with $18.5M instead of $24.6M, and the richest with $52.9M instead of $160M.
+- **Faster simulation.** Rival shows pick guests without rescanning every booking, so a 20-year bot career runs about 3× faster with identical results.
+- 10,000-career balance report (`docs/BALANCE_REPORT.md`), save migration guide (`docs/SAVE_MIGRATIONS.md`), human playtest plan (`docs/PLAYTEST_PLAN.md`) and release readiness assessment (`docs/RELEASE_READINESS.md`).
+- No save change (version 19).
+
 ## 2.0.0-alpha.15 — 2026-12-13 (2.0 Phase 12: interface pass)
 - **Relationship map** on the Guests screen: you in the middle, the people you know around you, closer the more they trust you, with a gold ring for people close to the final guest. Works with mouse, keyboard and touch, with a plain list beside it.
 - **Career timeline** at the top of the career log: first episode, stage-ups, ventures, best episode, milestones and crises.

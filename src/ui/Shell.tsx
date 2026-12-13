@@ -235,6 +235,7 @@ const LEDGER_LABEL: Record<string, string> = {
   living: '🏠 Living', rent: '🏢 Studio rent', equipment: '🎚️ Gear upkeep', marketing: '📣 Marketing', salaries: '👥 Salaries', guestFees: '🎤 Guest fees',
   sublet: '🔑 Sublet', utilities: '💡 Utilities', mortgage: '🏦 Mortgage', maintenance: '🧰 Property upkeep', services: '⭐ Services', leases: '📄 Gear leases', repairs: '🔧 Repairs',
   propertyDeposit: '🔐 Deposit', propertyReleased: '🔓 Deposit back', propertyPurchase: '🏠 Down payment', studioFitOut: '🛠️ Fit-out', leaseBreak: '📄 Lease break',
+  tax: '🧾 Tax', investors: '🏦 Investors', wealthUpkeep: '💼 Advisers & admin',
 }
 const ledgerLabel = (k: string) => LEDGER_LABEL[k] ?? k.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase())
 

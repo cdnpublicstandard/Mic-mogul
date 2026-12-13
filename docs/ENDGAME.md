@@ -22,7 +22,7 @@ Score ≥ 74 + difficulty offset (beginner −6, normal 0, professional +7, expe
 Top-25 show · a referral from the Legend's circle · fame 75+ · credibility 80+ with 10+ strong guest episodes.
 
 ## After a yes
-Negotiate location, length, topics and editorial terms. Each week before recording the booking can be cancelled or rescheduled (risk rises with scandals, cancellation risk and weak rapport). The final episode must reach guest satisfaction ≥65 and quality ≥66 (raised on harder difficulties). A failed attempt costs reputation and starts a cooldown; the player can recover and try again.
+Negotiate location, length, topics and editorial terms. Each week before recording the booking can be cancelled or rescheduled (risk rises with scandals, cancellation risk and weak rapport). The final episode must reach guest satisfaction ≥75 and quality ≥79 (raised on harder difficulties; career targets have their own bars). The final guest has heard every question before, so each move earns 62% of what it would in an ordinary interview (`LEGEND_PRESSURE`). A failed attempt costs reputation and 20 trust, starts a 39-week wait, and raises the access bar for the next approach by 4 points per miss (up to 12); the player can recover and try again. (2.0 Phase 13: before, every bot that booked the final interview won it on the first try; now about half of first attempts miss.)
 
 ## Career Expansion v3 — two levels, ten ultimate interviews (`content/careerTargets.ts`)
 A new career picks a **level** (Beginner, $5,000 start; Expert, $500 start; both scaled by background) and one of five **ultimate interview targets** for that level. The target replaces the Legend for that career: the same access score, road, booking and final-episode rules apply, with the target's own numbers. Careers started before v3 (and the bots' classic runs) keep the original Legend path above.
@@ -73,7 +73,7 @@ career; three add new play. The access gates above still decide whether a reques
 9. **Prepare extensively (new)**: the final interview allows four prep sessions instead of two (three recommended).
 10. **Conduct the interview (new)**: a unique event. Ten named segments (Cold open … Closing); a narrated opening built from your career (years, episodes, your best interview, who vouched for you); the room starts warmer or cooler depending on referrals, the guest appearance, the pitch, earlier failed attempts and whether you own your mistakes; and at segment six the conversation turns to you with one question picked from your own record (a mistake you made, a guest who walked out, a one-sided reputation, sponsors, or why you started). Answer honestly, with humour, or deflect. Nothing else can happen until you answer. The political version of the question is the same for either side.
 11. **Publish the episode**: unchanged victory rule.
-12. **Live with the consequences (new)**: on a win, industry and sponsor reputation rise, the circle trusts you more, the biggest rival loses a few listeners, and a short epilogue is shown on the end screen; on a miss, the epilogue explains the 26-week wait and the comeback path.
+12. **Live with the consequences (new)**: on a win, industry and sponsor reputation rise, the circle trusts you more, the biggest rival loses a few listeners, and a short epilogue is shown on the end screen; on a miss, the epilogue explains the 39-week wait and the comeback path.
 
 All Legend dialogue is narration, never a quotation, so nothing is put in a real person's mouth even when a license is granted.
 

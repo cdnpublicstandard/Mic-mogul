@@ -18,8 +18,15 @@ const skillLabel = (k: string) => k.replace(/([A-Z])/g, ' $1').replace(/^./, (c)
 export const ACCESS_THRESHOLD = 74
 export function accessThreshold(state: GameState): number {
   const t = targetFor(state)
-  if (t) return t.threshold
-  return ACCESS_THRESHOLD + DIFFICULTY[state.config.difficulty].access
+  const missed = missedPenalty(state)
+  if (t) return t.threshold + missed
+  return ACCESS_THRESHOLD + DIFFICULTY[state.config.difficulty].access + missed
+}
+
+/** 2.0 Phase 13: each final interview that didn't land makes the next approach harder (4 points, up to 12). */
+export const MISSED_STEP = 4
+export function missedPenalty(state: GameState): number {
+  return Math.min(12, (state.endgame.failedInterviews ?? 0) * MISSED_STEP)
 }
 
 export interface AccessBreakdown {
@@ -172,7 +179,9 @@ export function weeklyEndgame(state: GameState, rng: Rng): void {
   }
 }
 
-export const FINAL_SUCCESS = { satisfaction: 65, quality: 66 }
+export const FINAL_SUCCESS = { satisfaction: 75, quality: 79 }
+/** Weeks the final guest's team waits after an interview that didn't land (2.0 Phase 13: was 26). */
+export const FINAL_RETRY_WAIT = 39
 
 /** What the final interview must reach to win. */
 export function finalRequirements(state: GameState): { satisfaction: number; quality: number } {
@@ -208,13 +217,13 @@ export function evaluateLegendEpisode(state: GameState, ep: Episode, ended: 'com
     legendConsequences(state, true, before)
   } else {
     state.endgame.failedInterviews++
-    state.endgame.cooldownUntil = state.week + 26
+    state.endgame.cooldownUntil = state.week + FINAL_RETRY_WAIT
     state.endgame.bookingId = null
-    rel(state, state.endgame.legendGuestId).trust -= 15
+    rel(state, state.endgame.legendGuestId).trust -= 20
     addRep(state, 'podcastIndustry', -4)
     if (!relevant) log(state, 'bad', 'The conversation never got to their field, so it did not count.')
     legendConsequences(state, false, before)
-    log(state, 'bad', `The ${t ? careerDisplay(state).name : 'Legend'} interview was published, but it didn’t land (satisfaction ${Math.round(ep.metrics.guestSatisfaction)}, quality ${Math.round(ep.metrics.quality)}). Rebuild and try again in 26 weeks.`)
+    log(state, 'bad', `The ${t ? careerDisplay(state).name : 'Legend'} interview was published, but it didn’t land (satisfaction ${Math.round(ep.metrics.guestSatisfaction)}, quality ${Math.round(ep.metrics.quality)}). Rebuild and try again in ${FINAL_RETRY_WAIT} weeks; their team will need more convincing next time (access bar +${missedPenalty(state)}).`)
   }
 }
 

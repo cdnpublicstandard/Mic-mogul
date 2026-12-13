@@ -88,9 +88,13 @@ export function ventureHoursNeeded(state: GameState): number {
 }
 
 /** Ledger lines for this week (called from weeklyFinance before totals). */
+export const VENTURE_FULL_REACH = 500_000
+
 export function venturesLedger(state: GameState, income: Record<string, number>, expenses: Record<string, number>): void {
   if (!state.ventures.length) return
-  const L = state.audience.totalListeners
+  // 2.0 Phase 13: past half a million listeners each extra listener is worth less to a side business
+  const raw = state.audience.totalListeners
+  const L = raw <= VENTURE_FULL_REACH ? raw : VENTURE_FULL_REACH + (raw - VENTURE_FULL_REACH) * 0.35
   const bm = state.player.skills.businessManagement
   let rev = 0
   let cost = 0

@@ -36,7 +36,9 @@ health 50+. Selling pays for recent profit plus part of what was invested, scale
 
 ## Late-game money (spec §21, §23)
 
-- **Tax** on weekly show profit (day job and living costs excluded): 0% to $1,500, 20% to $10,000, 32% above.
+- **Tax** on weekly show profit (day job and living costs excluded): 0% to $1,500, 20% to $10,000, 32% to $100,000, 42% above (simulated rates, not real tax law).
+- **Advisers and admin:** cash above $1M costs 0.12% a week of the excess (about 6% a year), shown as its own ledger line.
+- **Ventures past 500,000 listeners:** each extra listener adds only 35% as much venture revenue.
 - **Lifestyle creep:** living costs drift toward base + 0.05% of personal wealth per week.
 - **Investors** (major broadcaster and up): sell 10% or 20% of after-tax profit for 85% of the
   company's valuation × share; at most 49%; buy back at 115%.

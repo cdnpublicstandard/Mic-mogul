@@ -250,6 +250,8 @@ export function weeklyFinance(state: GameState, episodesThisWeek: number, guestF
   businessLedger(state, income, expenses)
   venturesLedger(state, income, expenses)
   businessTaxes(state, income, expenses)
+  const hold = cashUpkeep(f.cash)
+  if (hold) expenses.wealthUpkeep = hold
   const totalIn = Object.values(income).reduce((s, v) => s + v, 0)
   const totalOut = Object.values(expenses).reduce((s, v) => s + v, 0)
   f.cash += totalIn - totalOut
@@ -318,8 +320,16 @@ export function companyValuation(state: GameState): number {
 export const TAX_BRACKETS = [
   { upTo: 1_500, rate: 0 },
   { upTo: 10_000, rate: 0.2 },
-  { upTo: Infinity, rate: 0.32 },
+  { upTo: 100_000, rate: 0.32 },
+  { upTo: Infinity, rate: 0.42 },
 ]
+
+/** Cash above this costs advisers, insurance and admin to hold (simulated, not real-world rates). */
+export const CASH_UPKEEP_FROM = 1_000_000
+export const CASH_UPKEEP_RATE = 0.0012 // per week, about 6% a year on the part above the threshold
+export function cashUpkeep(cash: number): number {
+  return Math.round(Math.max(0, cash - CASH_UPKEEP_FROM) * CASH_UPKEEP_RATE)
+}
 
 export function taxOn(profit: number): number {
   let tax = 0

@@ -1,7 +1,7 @@
 import { clamp, type Rng } from '../rng'
 import type { GameState, InterviewSession, LegendMoment, LegendRoad, PendingDecision } from '../types'
 import { careerDisplay, targetEpisodes, targetFor } from '../content/careerTargets'
-import { accessThreshold, legendAccess } from './endgame'
+import { accessThreshold, FINAL_RETRY_WAIT, legendAccess } from './endgame'
 import { careerStage, STAGES } from './stages'
 import { addRep, credibility, guestById, log, newId, rel } from './util'
 import { LEGEND_PACKS } from './prep'
@@ -236,7 +236,7 @@ export function legendConsequences(state: GameState, won: boolean, listenersBefo
     if (rival) { rival.listeners = Math.round(rival.listeners * 0.97); lines.push(`${rival.name} lost a few listeners to you.`) }
     if (state.sponsors.length) lines.push('Your sponsors want to renew at better rates.')
   } else {
-    lines.push(`It didn’t land. ${who}’s team will wait at least 26 weeks before talking again.`)
+    lines.push(`It didn’t land. ${who}’s team will wait at least ${FINAL_RETRY_WAIT} weeks before talking again.`)
     lines.push('Industry reputation dipped, but a comeback is possible: rebuild, then ask again.')
   }
   r.epilogue = lines
