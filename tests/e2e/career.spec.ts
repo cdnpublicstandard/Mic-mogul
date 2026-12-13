@@ -248,8 +248,10 @@ test('social media: publish an episode, post a clip, run a poll, and the feed st
   await expect(page.getByText(/Clip from #1/)).toBeVisible()
   await page.getByRole('button', { name: /^Poll:/ }).click()
   await expect(page.getByText(/Poll running/)).toBeVisible()
+  // let the filter buttons finish their colour transition: mid-fade colours fail contrast for a frame
+  await page.waitForTimeout(300)
   const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()
-  expect(axe.violations).toEqual([])
+  expect(axe.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => `${n.html} ${n.failureSummary}`) }))).toEqual([])
 })
 
 test('career levels: two levels with five targets each; an Expert choice persists after reload and shapes the goal', async ({ page }) => {
@@ -298,4 +300,39 @@ test('In-depth career on a Beginner target shows its specific requirements', asy
   await expect(page.getByText(/5 strong guest episodes \(quality 55\+\) on science & education topics/)).toBeVisible()
   await expect(page.getByText(/Fact Checking skill 28\+/)).toBeVisible()
   await expect(page.getByText(/Final interview: satisfaction 59\+ and quality 61\+, and it has to cover science & education/)).toBeVisible()
+})
+
+test('accounts: sign-in is required, local saves move into the account, cloud saves load, sign out', async ({ page }) => {
+  // a local career from before accounts
+  await newCareer(page)
+  await page.goto('/?accounts=test')
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Continue with Google/ })).toBeVisible()
+  expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([])
+  await page.getByRole('button', { name: 'Create an account' }).click()
+  await page.getByLabel('Email').fill('player@example.com')
+  await page.getByLabel('Password').fill('short')
+  await page.getByRole('button', { name: 'Create account' }).click()
+  await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible()
+  await page.getByLabel('Password').fill('password123')
+  await page.getByRole('button', { name: 'Create account' }).click()
+  await expect(page.getByText('Signed in as player')).toBeVisible()
+  await expect(page.getByText(/This device has 1 saved game/)).toBeVisible()
+  await page.getByRole('button', { name: 'Add to my account' }).click()
+  await expect(page.getByText('Added 1 save to your account.')).toBeVisible()
+  await expect(page.getByText(/1 cloud save/)).toBeVisible()
+  // load it from the cloud after clearing this device's saves
+  await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('mic-mogul/save/')) localStorage.removeItem(k) })
+  await page.reload()
+  await page.getByRole('button', { name: 'Load game' }).click()
+  await expect(page.getByRole('heading', { name: 'In your account' })).toBeVisible()
+  await page.getByRole('region', { name: 'Cloud saves' }).getByRole('button', { name: 'Load', exact: true }).click()
+  await expect(page.getByRole('navigation', { name: 'Main' }).or(page.getByRole('button', { name: 'Toggle navigation' })).first()).toBeVisible()
+  // sign out returns to the sign-in screen
+  await page.goto('/?accounts=test')
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+  // Google sign-in (test stand-in) works
+  await page.getByRole('button', { name: /Continue with Google/ }).click()
+  await expect(page.getByText('Signed in as google.player')).toBeVisible()
 })

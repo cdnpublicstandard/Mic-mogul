@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.0-alpha.12 — 2026-12-13 (player accounts, switched off)
+- Account sign-in (email or Google), cloud saves, achievement records and a one-time "add this device's saves to my account" offer, built against Supabase. **Off by default and on hold:** with no Supabase settings the game plays and saves locally exactly as before. See docs/ACCOUNTS.md.
+- Fixed a flaky accessibility check on the social media screen (axe measured a button mid colour fade).
+
 ## 2.0.0-alpha.11 — 2026-12-12 (Career Expansion v3)
 - **Two career levels, ten ultimate interviews.** New careers choose Beginner ($5,000 start) or Expert ($500 start) and one of five targets per level, each a fictional gameplay profile with its own emblem, three-part story, professional network, requirements (audience, relevant episodes, credibility, a key skill, referrals), preferred terms, dealbreakers, lead time and final-interview bar.
 - The Objective screen shows the target's story so far, requirements, preferences once noticed and the final-interview bar. The Dashboard goal button shows the target's emblem.

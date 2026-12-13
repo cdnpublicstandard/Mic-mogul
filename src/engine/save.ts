@@ -136,6 +136,10 @@ export function loadSlot(storage: Storage, slot: string): GameState {
   if (!t) throw new Error('Empty slot.')
   return deserialize(t)
 }
+/** The raw save file text in a slot (for copying to the cloud). */
+export function readSlotText(storage: Storage, slot: string): string | null {
+  return storage.getItem(PREFIX + slot)
+}
 export function deleteSlot(storage: Storage, slot: string): void {
   storage.removeItem(PREFIX + slot)
 }

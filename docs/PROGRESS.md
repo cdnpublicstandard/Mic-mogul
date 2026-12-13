@@ -1,5 +1,14 @@
 # Progress
 
+## Player accounts checks (on hold, actually executed on 2026-12-13)
+| Check | Command | Result |
+|---|---|---|
+| Unit tests | `npx vitest run src/account` | **10 / 10 passed** (credentials; sign up/in/out; one player cannot see another's saves or achievements; compressed save round-trips to the same game; achievements recorded once; 25-slot limit; autosave throttle; account deletion; every table has row level security; no secret key in browser code) |
+| Browser test | `npx playwright test -g accounts` | **2 / 2 passed** (desktop, phone): sign-in required with `?accounts=test`, sign-up validation, local save added to the account, loaded back from the cloud, sign out, Google stand-in; axe clean |
+| All unit tests | `npm test` | **251 / 251 passed** |
+| All browser tests | `npm run test:e2e` | 35 / 36 first run: the social media axe check failed intermittently (a filter button measured mid colour fade, 4.45:1). Fixed by letting the fade finish; that test then passed 15 / 15 in a row. Full re-run below. |
+| Real service | — | **not tested**: no Supabase project (owner put login on hold) |
+
 ## Career Expansion v3 checks (actually executed on 2026-12-12/13)
 | Check | Command | Result |
 |---|---|---|
