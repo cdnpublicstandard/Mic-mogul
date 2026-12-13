@@ -18,7 +18,7 @@ interface Store {
   /** The game as it stood when the current week began (career moments compare against it). */
   weekStart: GameState | null
   screen: Screen
-  menu: 'main' | 'new' | 'load' | null
+  menu: 'main' | 'new' | 'load' | 'quick' | null
   toasts: Toast[]
   theme: 'dark' | 'light'
   selectedGuestId: string | null

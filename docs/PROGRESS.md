@@ -1,5 +1,14 @@
 # Progress
 
+## 2.2.0 checks: Quick Run (actually executed on 2026-12-13)
+| Check | Command | Result |
+|---|---|---|
+| Unit tests | `npm test` | **294 / 294 passed** (7 new in `quickRun.test.ts`: determinism, every run ends within 12 weeks and is JSON-safe, a hint-following player lands the Legend more than half the time, daily seed gives everyone the same schedule, real people never get bombshells and fictional-only runs have no real people, refusals, share text never quotes a guest) |
+| Browser tests | `npx playwright test` | **56 / 56 passed** (desktop, phone, tablet), incl. 2 new Quick Run tests: a full season to the result card, and resume after reload |
+| Quick Run balance | `.scratch/qrsim.ts`, 400 runs per style × strategy | follow the read + book the biggest guest: lands 82–87%, median week 9, best 10% by week 7; random moves: 13–20%, median week 11; only small guests: 0% |
+| Phone check | Playwright, iPhone 13 viewport, full daily run | no console errors; menu, guest pick, interview, bombshell, recap and result card fit the screen |
+| Career sims | not re-run | no Career engine file changed |
+
 ## 2.1.0 checks: guest replies, reads, real people (actually executed on 2026-12-13)
 | Check | Command | Result |
 |---|---|---|

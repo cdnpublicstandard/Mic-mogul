@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.2.0 — 2026-12-13 (Quick Run: the 10-minute front door)
+- **Quick Run** is now the first thing on the main menu. Twelve weeks, about 5–10 minutes: each week book one of three guests (a safe small name, a mid-size one, a big name that may need more listeners), then ask three questions by picking one of three moves (❤️ personal, 🔥 push back, 😂 have fun, 🌌 big picture, 🔍 details). A 👀 read-the-room hint before each question is right most of the time. Guests answer in their own words; fictional guests can drop a 💣 bombshell (fact-check it, or let it ride for a viral hit or a backlash). Real people never get bombshells and deflect contested pushes in character.
+- Reach 500K listeners and the Legend's producer calls: five questions, 9 points to land him. Miss, and you can try again two weeks later.
+- **Four hosting styles** (Comic, Heart, Nerd, Firebrand), each with a small edge.
+- **Daily challenge:** the same guests, weeks and rolls for everyone on a date. Your first daily result is kept.
+- **Result card and sharing:** grade (S–D by landing week), win–loss record, listeners, a week-by-week emoji row and your best moment. Share uses the phone's share sheet or copies text. The text never quotes a guest and says the interviews are simulated.
+- A run in progress survives a reload ("Continue run"). Quick Run is separate from Career saves: Career mode, its saves and save version (20) are unchanged.
+
 ## 2.1.0 — 2026-12-13 (guests talk back; real people)
 - **Guests answer in their own words.** Every interview turn now shows what the guest actually says, as a quoted reply, shaped by the kind of question, how it landed, the topic and their personality (open, guarded, provocative or always selling; funny, proud or prickly). The old one-line verdict stays underneath as narration. Solo episodes show your own line on air.
 - **Read the room before your next question.** After each answer a 👀 read says how the guest took it and which tone would land next (personal, tougher, detail, lighter, big-picture, or a follow-up), and what to avoid. It is computed from the same numbers the next turn uses, so it is honest; hosts with low emotional intelligence get less detail. Solo episodes get a live-chat read.

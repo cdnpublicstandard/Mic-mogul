@@ -1,5 +1,7 @@
 # Known issues
 
+- **2.2.0 Quick Run:** balance is from bots, not people (a perfect hint-follower lands the Legend ~85% of the time; humans will land less). The daily challenge is tied to the player's own calendar date, so players in different time zones switch days at different times. There is no leaderboard (it would need a server). Real people's lines come from the same fixed sets as Career mode, so they repeat after a few runs. The Legend is the only Quick Run target (the ten Career targets are not offered yet).
+
 - **2.0 Phase 13 (balance):** in the 10,000-career batch about 1 career in 100 grows past 20 million listeners (larger than the Legend's own show), misses the final interview on a hard difficulty and keeps earning for 20 years, ending with $150M–$500M; median end cash is $4.0M. A cap on audience size and advertiser demand at that scale is the planned fix. Bot results are not human results: no outside player has tried the 2.0 balance yet (see `docs/PLAYTEST_PLAN.md`). The networker strategy still wins 78% and sensational 16%; that spread is intended but should be checked with people.
 
 - **2.0 Phase 12 (interface):** the relationship map shows the 24 people you know best (no zoom or search on the map itself; the directory does that). The booking calendar shows eight weeks and is not draggable (rescheduling still happens in the booking). The breaking-news strip is hidden in Quick mode. Tablet tests use Chromium with an iPad viewport, not Safari.
