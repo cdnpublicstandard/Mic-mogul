@@ -78,7 +78,7 @@ export function applyEpisode(state: GameState, ep: Episode, rng: Rng): { gained:
   const heat = episodeHeat(state, ep.themes)
   // a crowded topic splits attention with every rival covering it
   const crowd = 1 - heat.crowding * 0.3
-  const cold = (40 + marketingReach + guestReach + chartReach) * (0.6 + platformReach * 0.5) * clipBoost * reachMultiplier(state) * (1 + viral * viral * 6) * heat.reach * crowd
+  const cold = (40 + marketingReach + guestReach + chartReach) * (0.6 + platformReach * 0.5) * clipBoost * reachMultiplier(state) * (1 + viral * viral * 6) * heat.reach * crowd * (state.week < ((state.flags.exclusiveDealUntil as number | undefined) ?? 0) ? 0.8 : 1)
   const warm = total * 0.05 * (0.5 + viral)
   let gained = 0
   let lost = 0

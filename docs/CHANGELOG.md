@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.0.0-alpha.14 — 2026-12-13 (2.0 Phase 11: the road to the Legend)
+- **A twelve-step road** to the final interview on the Objective screen, from being noticed to living with the consequences.
+- **Pitch meeting.** Once you are eligible, a rival show also wants the interview. Lead with your audience, your interviews or your relationships; the strongest case wins the edge.
+- **Prepare more.** Up to four preparation sessions for the final interview.
+- **A final interview like no other.** Named segments, an opening built from your own career, a room that remembers who vouched for you, and one moment where the conversation turns to you with a question from your own record.
+- **Consequences.** Winning (or missing) now changes your standing, your relationships and your rivals, and the end screen says what changed.
+- Accessibility: the interview transcript can now be scrolled with the keyboard.
+- Save version 19.
+
+## 2.0.0-alpha.13 — 2026-12-13 (2.0 Phase 10: business empire, life, events, career stages)
+- **Six career stages** (Unknown creator → Industry leader, 0 to 2M listeners). Each stage-up is celebrated once and opens new opportunities. Stages are never victory requirements.
+- **Business ventures.** Seven ventures beyond the show (research department, video production, live events, publishing, ad sales, international studio, documentary unit). Each costs a buy-in and weekly running costs, needs business hours (or a producer) to stay healthy, can be expanded twice or sold, and has one lasting effect.
+- **Late-game money.** Simulated tax on show profit (0% / 20% / 32%), living costs that creep up with wealth, outside investors (sell 10% or 20% of profit, buy them back later) and yearly refinancing. In the 80-career balance run the median end-of-career cash fell from $7.2M to $3.4M.
+- **Life storylines.** Nine multi-step personal arcs (strain and reconciliation, health, classes, a friend's wedding, a family emergency, reinventing the show, mentoring) that remember your earlier choices.
+- **Industry events.** Conferences, award nominations, charity fundraisers, two-guest panels and live debates, and exclusive offers from big (fictional) media companies, each offered as a decision and resolved weeks later.
+- **Two-guest panels and live debates.** Address either guest, let them clash or moderate. Fair airtime and moderation are rewarded; ignoring a guest or letting a debate run wild costs credibility. Debates only ever feature fictional guests. From 10,000 listeners you can add a second guest to an ordinary booking.
+- **Delegation and multi-week play.** In-depth players can hand routine episodes, social media, sponsor offers and team upkeep to staff, and simulate a month (1,000+ listeners) or a quarter (10,000+) at once. The run stops early when something needs you.
+- Fixed: life storylines used a value (Infinity) that does not survive saving.
+- Save version 18.
+
 ## 2.0.0-alpha.12 — 2026-12-13 (player accounts, switched off)
 - Account sign-in (email or Google), cloud saves, achievement records and a one-time "add this device's saves to my account" offer, built against Supabase. **Off by default and on hold:** with no Supabase settings the game plays and saves locally exactly as before. See docs/ACCOUNTS.md.
 - Fixed a flaky accessibility check on the social media screen (axe measured a button mid colour fade).

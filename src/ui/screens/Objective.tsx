@@ -1,3 +1,4 @@
+import { LegendRoadCard } from '../components/legendRoad'
 import { PromoBanner } from '../components/promo'
 import { VisualArt } from '../components/VisualArt'
 import { useState } from 'react'
@@ -45,6 +46,7 @@ export function ObjectiveScreen() {
       </div>
       {(acc.eligible || !!g.endgame.bookingId) && <VisualArt category="career-events" id={g.endgame.completed ? 'victory' : 'legend-invite'} className="aspect-video w-full max-w-xl rounded-xl" />}
       <p className="rounded-lg border border-line bg-panel p-3 text-xs text-muted">{legend.disclaimer}</p>
+      {!pv && <LegendRoadCard g={g} />}
       {t && !pv && (
         <Card title={`${t.name}’s story`}>
           <p className="mb-2 text-sm">{t.description}</p>

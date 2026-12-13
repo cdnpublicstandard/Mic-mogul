@@ -1,3 +1,4 @@
+import { legendConsequences, pitchBonus } from './legendRoad'
 import { recordRematch } from './legacy'
 import { careerDisplay, targetEpisodes, targetFor } from '../content/careerTargets'
 import { clamp, type Rng } from '../rng'
@@ -125,6 +126,8 @@ export function requestLegendBooking(state: GameState, terms: LegendTerms, rng: 
     if (d === 'controversialGuests' && recentAvg(state.episodes, 8, (e) => e.metrics.controversy, 0) > 45) { score -= 8; notes.push('Your recent episodes look too controversial for them.') }
     if (d === 'partisanShows' && Math.max(...Object.values(state.publicPolitics).map(Math.abs)) > 0.5) { score -= 8; notes.push('Your show reads as too partisan for them.') }
   }
+  score += pitchBonus(state)
+  if (pitchBonus(state) > 0) notes.push('Winning the pitch meeting helped.')
   score += rng.normal() * 6
   if (score >= 10) {
     const week = state.week + rng.int(...(t?.leadWeeks ?? [4, 9]))
@@ -187,6 +190,7 @@ export function evaluateLegendEpisode(state: GameState, ep: Episode, ended: 'com
   // a target career is about their field: the conversation has to touch it
   const relevant = !t || ep.themes.some((x) => t.themes.includes(x))
   const ok = ep.metrics.guestSatisfaction >= req.satisfaction && ep.metrics.quality >= req.quality && relevant
+  const before = state.audience.totalListeners
   if (ok && ended === 'completed' && state.postVictory) {
     state.endgame.bookingId = null
     state.endgame.cooldownUntil = state.week + 52
@@ -201,6 +205,7 @@ export function evaluateLegendEpisode(state: GameState, ep: Episode, ended: 'com
     audienceShock(state, 0.25, 0)
     state.fame = clamp(state.fame + 10, 0, 100)
     log(state, 'milestone', 'VICTORY: The interview is published and the world is listening.')
+    legendConsequences(state, true, before)
   } else {
     state.endgame.failedInterviews++
     state.endgame.cooldownUntil = state.week + 26
@@ -208,6 +213,7 @@ export function evaluateLegendEpisode(state: GameState, ep: Episode, ended: 'com
     rel(state, state.endgame.legendGuestId).trust -= 15
     addRep(state, 'podcastIndustry', -4)
     if (!relevant) log(state, 'bad', 'The conversation never got to their field, so it did not count.')
+    legendConsequences(state, false, before)
     log(state, 'bad', `The ${t ? careerDisplay(state).name : 'Legend'} interview was published, but it didn’t land (satisfaction ${Math.round(ep.metrics.guestSatisfaction)}, quality ${Math.round(ep.metrics.quality)}). Rebuild and try again in 26 weeks.`)
   }
 }

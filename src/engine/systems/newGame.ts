@@ -1,4 +1,7 @@
+import { emptyRoad } from './legendRoad'
 import { configureTarget, STARTING_CASH, TARGET_BY_ID, type CareerTargetId } from '../content/careerTargets'
+import { emptyCareer } from './stages'
+import { emptyLife } from './lifeStories'
 import { emptySocial } from './socialMedia'
 import { emptyArc } from './legacy'
 import { initWorld } from './livingWorld'
@@ -186,11 +189,15 @@ export function newGame(input: NewGameInput): GameState {
     bids: [],
     poach: null,
     social: emptySocial(0),
+    career: emptyCareer(0),
+    ventures: [],
+    life: emptyLife(),
+    events: [],
     studioLevel: 1,
     productionQuality: 0,
     timePlan: defaultTimePlan(bg.dayJobHours, diff.hours),
     stats: [],
-    endgame: { legendGuestId: 'legend', attempts: 0, cooldownUntil: 0, lastResponse: null, bookingId: null, failedInterviews: 0, referralsFromCircle: [], completed: false, arc: emptyArc() },
+    endgame: { legendGuestId: 'legend', attempts: 0, cooldownUntil: 0, lastResponse: null, bookingId: null, failedInterviews: 0, referralsFromCircle: [], completed: false, arc: emptyArc(), road: emptyRoad() },
     status: 'active',
     outcome: null,
     flags: { trainingFocus: 'interviewing', adRateMult: 1, adRateUntil: 0, platformBoost: '', platformBoostUntil: 0, forcedRestWeeks: 0 },

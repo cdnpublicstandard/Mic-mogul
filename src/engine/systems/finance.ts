@@ -1,3 +1,4 @@
+import { venturesLedger } from './ventures'
 import { THEME_BY_ID } from '../content/themes'
 import { cashFlow, ledgerRow } from './ledger'
 import { businessLedger, networkValuation, staffSkill } from './business'
@@ -247,6 +248,8 @@ export function weeklyFinance(state: GameState, episodesThisWeek: number, guestF
   const businessSavings = clamp(state.timePlan.business * 0.01 + state.player.skills.financialManagement / 1000, 0, 0.12)
   for (const k of Object.keys(expenses)) if (k !== 'interest' && k !== 'guestFees' && k !== 'mortgage') expenses[k] = Math.round(expenses[k] * (1 - businessSavings))
   businessLedger(state, income, expenses)
+  venturesLedger(state, income, expenses)
+  businessTaxes(state, income, expenses)
   const totalIn = Object.values(income).reduce((s, v) => s + v, 0)
   const totalOut = Object.values(expenses).reduce((s, v) => s + v, 0)
   f.cash += totalIn - totalOut
@@ -285,6 +288,7 @@ export function weeklyFinance(state: GameState, episodesThisWeek: number, guestF
   else f.weeksInsolvent = Math.max(0, f.weeksInsolvent - 1)
   const ps = state.property
   const equity = ps.tenure === 'own' ? (ps.value ?? 0) - (ps.mortgage?.balance ?? 0) : ps.deposit
+  lifestyleCreep(state)
   f.personalWealth = Math.round(f.cash - f.debt + equity + state.equipment.reduce((s, id) => s + resaleValue(state, id), 0))
 }
 
@@ -307,3 +311,99 @@ export function companyValuation(state: GameState): number {
   const audienceValue = state.audience.totalListeners * 2.5
   return Math.max(0, Math.round(networkValuation(state) + audienceValue + Math.max(0, annualProfit) * 4 + state.equipment.reduce((s, id) => s + (EQUIPMENT_BY_ID[id]?.cost ?? 0) * 0.4, 0) - state.finance.debt))
 }
+
+// ---- 2.0 Phase 10: late-game money (spec §21, §23) ----
+
+/** Weekly business tax brackets on the show's profit (day job and living costs excluded). Gameplay values. */
+export const TAX_BRACKETS = [
+  { upTo: 1_500, rate: 0 },
+  { upTo: 10_000, rate: 0.2 },
+  { upTo: Infinity, rate: 0.32 },
+]
+
+export function taxOn(profit: number): number {
+  let tax = 0
+  let prev = 0
+  for (const b of TAX_BRACKETS) {
+    if (profit <= prev) break
+    tax += (Math.min(profit, b.upTo) - prev) * b.rate
+    prev = b.upTo
+  }
+  return Math.round(tax)
+}
+
+function businessTaxes(state: GameState, income: Record<string, number>, expenses: Record<string, number>): void {
+  const inc = Object.entries(income).filter(([k]) => k !== 'dayJob').reduce((s, [, v]) => s + v, 0)
+  const out = Object.entries(expenses).filter(([k]) => k !== 'living').reduce((s, [, v]) => s + v, 0)
+  const profit = inc - out
+  if (profit <= 0) return
+  const tax = taxOn(profit)
+  if (tax) { expenses.tax = tax; state.finance.taxPaid = (state.finance.taxPaid ?? 0) + tax }
+  const share = state.finance.investorShare ?? 0
+  if (share > 0) expenses.investors = Math.round((profit - tax) * share)
+}
+
+/** Living costs drift up with wealth (and back down if it goes), so a fortune costs something to keep. */
+function lifestyleCreep(state: GameState): void {
+  const f = state.finance
+  const base = (state.flags.baseLivingCost as number | undefined) ?? f.livingCost
+  state.flags.baseLivingCost = base
+  const target = base + Math.max(0, f.personalWealth) * 0.0005
+  f.livingCost = Math.round(f.livingCost + (target - f.livingCost) * 0.05)
+}
+
+/** Outside investors: sell a slice of future profits for cash now. */
+export function investorOffer(state: GameState, pct: number): number {
+  return Math.round(companyValuation(state) * pct * 0.85)
+}
+
+export function raiseInvestment(state: GameState, pct: number): string | null {
+  if (![0.1, 0.2].includes(pct)) return 'Investors take 10% or 20% at a time.'
+  if (state.career && state.career.stage < 3) return 'Investors only talk to major broadcasters and up.'
+  const cur = state.finance.investorShare ?? 0
+  if (cur + pct > 0.49) return 'You would lose control of your company.'
+  const cash = investorOffer(state, pct)
+  if (cash < 10_000) return 'Your company isn’t worth enough yet.'
+  state.finance.investorShare = Math.round((cur + pct) * 100) / 100
+  state.finance.investorRaised = (state.finance.investorRaised ?? 0) + cash
+  state.finance.cash += cash
+  log(state, 'money', `Investors bought ${Math.round(pct * 100)}% of future profits for ${money(cash)}.`)
+  return null
+}
+
+export function buyBackCost(state: GameState): number {
+  return Math.round(companyValuation(state) * (state.finance.investorShare ?? 0) * 1.15)
+}
+
+export function buyBackInvestors(state: GameState): string | null {
+  const share = state.finance.investorShare ?? 0
+  if (share <= 0) return 'No outside investors.'
+  const cost = buyBackCost(state)
+  if (state.finance.cash < cost) return `Buying them out costs ${money(cost)}.`
+  state.finance.cash -= cost
+  state.finance.investorShare = 0
+  log(state, 'money', `Bought out your investors for ${money(cost)}.`)
+  return null
+}
+
+/** Refinance debt at a better rate once a year (fee 2%), if reputation with sponsors is decent. */
+export function refinanceRate(state: GameState): number {
+  return clamp(0.06 + (60 - state.reputation.sponsors) / 1000 - state.player.skills.financialManagement / 2000, 0.045, 0.14)
+}
+
+export function refinance(state: GameState): string | null {
+  const f = state.finance
+  if (f.debt < 1000) return 'No debt worth refinancing.'
+  if (state.week - (f.lastRefinanceWeek ?? -999) < 52) return 'You can refinance once a year.'
+  const rate = refinanceRate(state)
+  if (rate >= f.loanRate - 0.005) return 'No better rate on offer right now.'
+  const fee = Math.round(f.debt * 0.02)
+  if (f.cash < fee) return `The fee is ${money(fee)}.`
+  f.cash -= fee
+  f.loanRate = rate
+  f.lastRefinanceWeek = state.week
+  log(state, 'money', `Refinanced your debt at ${(rate * 100).toFixed(1)}% (fee ${money(fee)}).`)
+  return null
+}
+
+function money(n: number): string { return '$' + Math.round(n).toLocaleString('en-US') }

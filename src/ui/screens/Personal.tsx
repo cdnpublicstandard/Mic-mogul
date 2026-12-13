@@ -1,3 +1,4 @@
+import { LifeStoryCard } from '../components/empire'
 import { useState } from 'react'
 import { useGame } from '../../store/game'
 import { Button, Card, Confirm, Empty, Meter, Pill, cx } from '../components/kit'
@@ -14,6 +15,7 @@ export function PersonalScreen() {
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Personal life</h1>
+      <LifeStoryCard g={g} />
       <Card title="Decisions waiting on you">
         {g.decisions.length === 0 ? <Empty>No personal decisions right now.</Empty> : (
           <div className="space-y-3">{g.decisions.map((d) => (

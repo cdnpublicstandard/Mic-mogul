@@ -1,3 +1,5 @@
+import { LegendEpilogue } from '../components/legendRoad'
+import { DelegationCard } from '../components/empire'
 import { careerDisplay } from '../../engine/content/careerTargets'
 import { VisualArt } from '../components/VisualArt'
 import { ResearchDbCard } from '../components/research'
@@ -116,6 +118,7 @@ export function SettingsScreen() {
         </div>
         <p className="mt-2 text-xs text-muted">Quick keeps the core loop (book, record, grow) and lets your team run your schedule, money, sponsors, staff and crises each week. In-depth gives you every screen. Your career carries over either way.</p>
       </Card>
+      <DelegationCard g={g} />
       <Card title="Display">
         <div className="flex gap-2"><Button variant={theme === 'dark' ? 'primary' : 'subtle'} onClick={() => setTheme('dark')}>Dark</Button><Button variant={theme === 'light' ? 'primary' : 'subtle'} onClick={() => setTheme('light')}>Light</Button></div>
         <p className="mt-2 text-xs text-muted">Keyboard: Alt+N advances the week. Tab through controls; Esc closes dialogs.</p>
@@ -197,6 +200,7 @@ export function EndScreen() {
         <h1 className={cx('mt-2 text-3xl font-black', won ? 'text-accent' : 'text-bad')}>{won ? 'VICTORY' : 'CAREER OVER'}</h1>
         <p className="mt-2 text-sm">{g.outcome}</p>
         {won && <p className="mt-1 text-xs text-muted">You completed the {legend.name} interview on your own show. {legend.disclaimer}</p>}
+        <LegendEpilogue g={g} />
         <div className="mt-5 grid grid-cols-2 gap-2 text-left text-sm sm:grid-cols-4">
           <div className="rounded bg-panel2 p-2"><div className="text-xs text-muted">Career length</div>{careerYear(g)} yrs ({g.week} wks)</div>
           <div className="rounded bg-panel2 p-2"><div className="text-xs text-muted">Peak audience</div>{fmt(g.audience.peakListeners)}</div>

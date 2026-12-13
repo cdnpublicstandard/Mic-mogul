@@ -1,3 +1,4 @@
+import { emptyRoad } from './systems/legendRoad'
 import { DEFAULT_LISTING } from './content/property'
 import type { GearMeta, PropertyState } from './types'
 import { emptyArc } from './systems/legacy'
@@ -8,6 +9,8 @@ import { emptyBlocs } from './systems/blocs'
 import { emptyNewsroom } from './systems/newsroom'
 import { emptyBusiness } from './systems/business'
 import { generateTies } from './systems/social'
+import { emptyCareer } from './systems/stages'
+import { emptyLife } from './systems/lifeStories'
 import { emptySocial } from './systems/socialMedia'
 import type { Guest } from './types'
 import type { GameState } from './types'
@@ -67,6 +70,8 @@ export const MIGRATIONS: Record<number, Migration> = {
   // 15 -> 16: bidding wars and staff poaching start empty
   15: (s) => ({ ...s, bids: [], poach: null }),
   // 16 -> 17: social media starts with followers in line with the audience
+  18: (s) => ({ ...s, endgame: { ...(s.endgame as object), road: emptyRoad() } }),
+  17: (s) => ({ ...s, career: emptyCareer(((s.audience as { totalListeners?: number })?.totalListeners) ?? 0), ventures: [], life: emptyLife(), events: [] }),
   16: (s) => ({ ...s, social: emptySocial(Math.round((((s.audience as { totalListeners?: number })?.totalListeners) ?? 0) * 0.3)) }),
 }
 

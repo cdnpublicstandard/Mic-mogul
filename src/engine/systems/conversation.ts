@@ -143,7 +143,8 @@ export function openerFor(state: GameState, g: Guest): string | undefined {
 /** Publishing consequences of what was said and tested on air. */
 /** Cost of a pre-release fact-check (2.0 Phase 9). */
 export function factCheckCost(state: GameState): number {
-  return Math.round(Math.min(2_500, 150 + state.audience.totalListeners * 0.002))
+  const own = state.ventures?.some((v) => v.id === 'research') ? 0.6 : 1
+  return Math.round(Math.min(2_500, 150 + state.audience.totalListeners * 0.002) * own)
 }
 
 export function conversationAftermath(state: GameState, s: InterviewSession, rng: Rng, factCheck = false): { misinformation: number; factChecks: number; editorNotes: number } {

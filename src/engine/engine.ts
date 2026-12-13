@@ -1,4 +1,9 @@
-import { recomputeProduction } from './systems/finance'
+import { weeklyRoad } from './systems/legendRoad'
+import { buyBackInvestors, raiseInvestment, recomputeProduction, refinance } from './systems/finance'
+import { sellVenture, startVenture, upgradeVenture, weeklyVentures } from './systems/ventures'
+import { weeklyStages } from './systems/stages'
+import { weeklyLife } from './systems/lifeStories'
+import { weeklyEvents, addCoGuest } from './systems/industryEvents'
 import { acceptNetwork, fire, foundNetwork, giveRaise, hire, inviteCohost, leaveNetwork, partWithCohost, proposeCrossPromo, signShow, startTour, upgradeMerch, weeklyBusiness } from './systems/business'
 import { settleLawsuit, weeklyPress } from './systems/press'
 import { prepareBooking, type PrepFocus } from './systems/prep'
@@ -8,7 +13,7 @@ import { weeklySocial } from './systems/social'
  * which clones, runs the deterministic systems, and returns { state, message }.
  * Batch simulations call the mutable `*Mut` functions directly for speed.
  */
-import type { CampaignKind, GameState, Skill, SocialReply, TimeAllocation, WorldMode } from './types'
+import type { CampaignKind, Delegation, GameState, Skill, SocialReply, TimeAllocation, VentureId, WorldMode } from './types'
 import { HOURS_PER_EPISODE } from './config'
 import { audienceSummary, weeklyAudience } from './systems/audience'
 import { acceptCounter, inviteGuest, weeklyBids, weeklyBookings, type InvitationInput } from './systems/booking'
@@ -35,7 +40,7 @@ import { resolveDecision, resolveTip, weeklyDecisions, weeklyWorld } from './sys
 import { careerYear, credibility, fameFromListeners, guestById, log, overallReputation, playerRank, rngOf, saveRng } from './systems/util'
 import { clamp } from './rng'
 import { cashFlow } from './systems/ledger'
-import { autoHost, quickInviteInput, runAutopilot } from './systems/autopilot'
+import { autoHost, quickInviteInput, runAutopilot, runDelegation } from './systems/autopilot'
 import { ECONOMY } from './content/economy'
 import { POLITICAL_AXES, type BookingResult } from './types'
 
@@ -100,6 +105,16 @@ export type Action =
   | { type: 'promoteBooking'; bookingId: string }
   | { type: 'startPoll'; options: string[] }
   | { type: 'socialStatement'; kind: 'correction' | 'address' }
+  /** 2.0 Phase 10: business empire, money, automation */
+  | { type: 'startVenture'; id: VentureId }
+  | { type: 'upgradeVenture'; id: VentureId }
+  | { type: 'sellVenture'; id: VentureId }
+  | { type: 'raiseInvestment'; pct: number }
+  | { type: 'buyBackInvestors' }
+  | { type: 'refinance' }
+  | { type: 'setDelegation'; delegation: Delegation }
+  | { type: 'ackStage' }
+  | { type: 'addCoGuest'; bookingId: string; guestId: string }
   | { type: 'borrow'; amount: number }
   | { type: 'repay'; amount: number }
   | { type: 'acceptSponsor'; sponsorId: string }
@@ -121,6 +136,7 @@ export type Action =
   | { type: 'setPlayStyle'; playStyle: GameState['config']['playStyle'] }
   /** Quick mode: the team handles this week's management chores. */
   | { type: 'autopilot' }
+  | { type: 'delegate' }
   /** Quick mode: let the autopilot host the rest of the open recording. */
   | { type: 'autoHost' }
   /** Quick mode: invite with default topics and fee; accept a counter-offer you can afford. */
@@ -145,6 +161,7 @@ export function applyMut(state: GameState, action: Action): { message: string | 
   if (state.status !== 'active' && action.type !== 'publish') return { message: 'This career has ended.', ok: false }
   // composite actions run other actions (each with its own rng load/save), so they sit outside the switch
   if (action.type === 'autopilot') { const notes = runAutopilot(state); return { message: notes.length ? notes.join(' · ') : null, ok: true, data: notes } }
+  if (action.type === 'delegate') { const notes = runDelegation(state); return { message: notes.length ? notes.join(' · ') : null, ok: true, data: notes } }
   if (action.type === 'autoHost') {
     if (!state.activeInterview || state.activeInterview.ended) return { message: 'No live recording to host.', ok: false }
     if (state.activeInterview.isLegend) return { message: 'This is the big one: you host it yourself.', ok: false }
@@ -272,6 +289,15 @@ export function applyMut(state: GameState, action: Action): { message: string | 
     case 'promoteBooking': err(promoteBooking(state, action.bookingId)); break
     case 'startPoll': err(startPoll(state, action.options)); break
     case 'socialStatement': err(socialStatement(state, action.kind)); break
+    case 'startVenture': err(startVenture(state, action.id)); break
+    case 'upgradeVenture': err(upgradeVenture(state, action.id)); break
+    case 'sellVenture': err(sellVenture(state, action.id)); break
+    case 'raiseInvestment': err(raiseInvestment(state, action.pct)); break
+    case 'buyBackInvestors': err(buyBackInvestors(state)); break
+    case 'refinance': err(refinance(state)); break
+    case 'setDelegation': state.config.delegation = { ...action.delegation }; break
+    case 'ackStage': state.career.celebrate = null; break
+    case 'addCoGuest': err(addCoGuest(state, action.bookingId, action.guestId)); break
     case 'sellEquipment': err(sellEquipment(state, action.id)); break
     case 'upgradeStudio': err(upgradeStudio(state)); break
     case 'borrow': err(borrow(state, action.amount)); if (ok) state.flags.hadDebt = true; break
@@ -343,6 +369,7 @@ function advanceWeekMut(state: GameState, rng: ReturnType<typeof rngOf>): string
   const eps = episodesThisWeek(state)
   const fees = (state.flags.weekGuestFees as number) ?? 0
   weeklyAudience(state, eps)
+  weeklyVentures(state, rng)
   weeklyFinance(state, eps, fees, rng)
   weeklyPersonal(state, eps, rng)
   weeklyBusiness(state, rng)
@@ -351,6 +378,7 @@ function advanceWeekMut(state: GameState, rng: ReturnType<typeof rngOf>): string
   weeklyContracts(state, rng)
   weeklyEndgame(state, rng)
   weeklyArc(state, rng)
+  weeklyRoad(state, rng)
   weeklyCompetitors(state, rng)
   weeklyWorld(state, rng)
   weeklyGuestLife(state, rng)
@@ -364,6 +392,8 @@ function advanceWeekMut(state: GameState, rng: ReturnType<typeof rngOf>): string
   weeklyPress(state, rng)
   weeklySocial(state, rng)
   weeklySocialMedia(state)
+  weeklyLife(state, rng)
+  weeklyEvents(state, rng)
   weeklyDecisions(state, rng)
   generateSponsorOffers(state, rng)
   // fame and influence drift toward targets implied by reach and credibility
@@ -393,6 +423,7 @@ function advanceWeekMut(state: GameState, rng: ReturnType<typeof rngOf>): string
   if (state.stats.length > 1100) state.stats.shift()
   state.week++
   weeklyNewsroom(state, rng)
+  weeklyStages(state)
   checkAchievements(state)
   weeklyLegacy(state)
   checkFailure(state)

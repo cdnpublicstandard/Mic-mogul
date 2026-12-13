@@ -1,3 +1,6 @@
+import { isPitchDecision, resolvePitch } from './legendRoad'
+import { isLifeDecision, resolveLifeDecision } from './lifeStories'
+import { isEventDecision, resolveEventDecision } from './industryEvents'
 import { isArcDecision, resolveArcDecision } from './legacy'
 import { cashFlow } from './ledger'
 import { fileLawsuit, resolvePressDecision } from './press'
@@ -105,6 +108,18 @@ export function resolveDecision(state: GameState, decisionId: string, optionId: 
     state.decisions = state.decisions.filter((x) => x !== d)
     const text = resolvePressDecision(state, d.templateId, optionId, rng)
     log(state, 'info', `${d.title}: ${text}`)
+    return text
+  }
+  if (isLifeDecision(d.templateId) || isEventDecision(d.templateId)) {
+    state.decisions = state.decisions.filter((x) => x !== d)
+    const text = isLifeDecision(d.templateId) ? resolveLifeDecision(state, d.templateId, optionId) : resolveEventDecision(state, d.templateId, optionId)
+    log(state, 'info', `${d.title.replace(/^\S+ /, '')}: ${text}`)
+    return text
+  }
+  if (isPitchDecision(d.templateId)) {
+    state.decisions = state.decisions.filter((x) => x !== d)
+    const text = resolvePitch(state, optionId, rng)
+    log(state, 'info', `${d.title.replace(/^\S+ /, '')}: ${text}`)
     return text
   }
   if (isArcDecision(d.templateId)) {

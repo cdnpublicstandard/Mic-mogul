@@ -1,3 +1,4 @@
+import { momentPending } from '../systems/legendRoad'
 import { targetFor, type CareerTargetId } from '../content/careerTargets'
 import { claimById, claimHint, contradictionKnown, factCheckCost } from '../systems/conversation'
 import { pitchWorthTaking } from '../systems/market'
@@ -20,6 +21,7 @@ import { THEMES } from '../content/themes'
 import { newsTarget, readyStory } from '../systems/newsroom'
 import { applyMut } from '../engine'
 import { socialChores, type SocialStyle } from './socialBot'
+import { businessChores } from './ventureBot'
 import { audienceQuestionAvailable } from '../systems/interview'
 import { legacyTimePlan, newGame, randomPlayerInput } from '../systems/newGame'
 import { suggestedGuests, upcomingBookings } from '../systems/booking'
@@ -247,6 +249,7 @@ export function botWeek(state: GameState, strategy: Strategy, rng: Rng): void {
     applyMut(state, { type: 'poachResponse', match: !!e && r.profit / 4 > (state.poach.salary - e.salary) * 6 })
   }
   socialChores(state, SOCIAL_STYLE[strategy] ?? 'balanced')
+  businessChores(state, strategy === 'grinder' || strategy === 'sensational' ? 'bold' : 'cautious')
   // services: each strategy signs up for what suits it once the profit can carry the fee, and drops them when money is tight
   const wanted = ['insurance', ...(BOT_PERKS[strategy] ?? [])]
   for (const id of wanted) {
@@ -281,6 +284,16 @@ export function conductInterview(state: GameState, strategy: Strategy, rng: Rng)
     const lastGood = last && (last.deltas.engagement ?? 0) + (last.deltas.guestSatisfaction ?? 0) > 6
     const lastBad = last && (last.deltas.guestSatisfaction ?? 0) < -3
     if (callbackAvailable(s) && s.round >= s.maxRounds - 2 && strategy !== 'idle') { applyMut(state, { type: 'turn', action: { kind: 'callback' } }); continue }
+    // 2.0 Phase 11: the final interview turns to you once
+    if (momentPending(s)) { applyMut(state, { type: 'turn', action: { kind: 'legendAnswer', answer: strategy === 'sensational' || strategy === 'grinder' ? 'humour' : strategy === 'idle' ? 'deflect' : 'honest' } }); continue }
+    // 2.0 Phase 10 panels/debates: share the floor, let one clash happen, then calm it down
+    if (s.panel && s.panel.guestIds.length > 1) {
+      const pn = s.panel
+      if (pn.clashes > pn.moderations && strategy !== 'sensational' && strategy !== 'idle') { applyMut(state, { type: 'turn', action: { kind: 'moderate' } }); continue }
+      if (pn.clashes === 0 && s.round === 2 && strategy !== 'credible' && strategy !== 'idle') { applyMut(state, { type: 'turn', action: { kind: 'clash' } }); continue }
+      const low = pn.airtime.indexOf(Math.min(...pn.airtime))
+      if (low !== pn.addressing && strategy !== 'idle') applyMut(state, { type: 'turn', action: { kind: 'address', index: low } })
+    }
     // honour the agreed mention of their project
     if (s.terms?.plug && !s.plugged && s.round >= 1) { applyMut(state, { type: 'turn', action: { kind: 'plug' } }); continue }
     // 2.0: a claim is on the table. Bots only use what the player can see (the hint).

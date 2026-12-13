@@ -1,3 +1,6 @@
+import { momentPending } from '../../engine/systems/legendRoad'
+import { LegendInterviewPanel } from '../components/legendRoad'
+import { CoGuestPicker, PanelControls } from '../components/empire'
 import { useEffect, useRef, useState } from 'react'
 import { GuestFace, ShowCover } from '../art'
 import { useGame } from '../../store/game'
@@ -65,7 +68,7 @@ function PrepControls({ b }: { b: Booking }) {
 
 const Q_ICON: Record<string, string> = {
   friendly: '🤝', personal: '💬', investigative: '🔍', challenging: '🎯', humorous: '😂', philosophical: '🤔', technical: '⚙️',
-  political: '🏛️', controversial: '🌶️', emotional: '❤️', adversarial: '⚔️', evidence: '📑', followup: '↪️', letTalk: '🤫', interrupt: '✋', changeTopic: '🔀', callback: '🔁', custom: '✍️', audience: '🙋',
+  political: '🏛️', controversial: '🌶️', emotional: '❤️', adversarial: '⚔️', evidence: '📑', followup: '↪️', letTalk: '🤫', interrupt: '✋', changeTopic: '🔀', callback: '🔁', custom: '✍️', audience: '🙋', clash: '🔥', moderate: '⚖️', moment: '🔄',
 }
 const MOOD: Record<string, string> = { good: '😀', ok: '🙂', bad: '😬' }
 
@@ -156,7 +159,7 @@ export function Studio() {
                   <div>
                     <div className="font-semibold">{b.isLegend ? '🏆 ' : ''}{guest.name} <span className="text-sm font-normal text-muted">· {guest.title}</span></div>
                     <div className="text-xs text-muted">Topics: {b.agreedThemes.map((t) => <span key={t}>{themeName(t)}<TopicBadge g={g} themeId={t} /> </span>)} · Research prep {prep}/100</div>
-                    <div className="mt-1"><TermsList terms={b.terms} week={g.week} compact /></div>
+                    <div className="mt-1 flex flex-wrap items-center gap-2"><TermsList terms={b.terms} week={g.week} compact /><CoGuestPicker g={g} b={b} /></div>
                   </div>
                   <Button variant="primary" disabled={!!blocker} onClick={() => { const r = dispatch({ type: 'startInterview', bookingId: b.id }); if (r.ok) go('interview'); else toast(r.message ?? 'Cannot start', 'bad') }}>Start interview</Button>
                   <PrepControls b={b} />
@@ -172,7 +175,7 @@ export function Studio() {
             {later.map((b) => { const guest = guestById(g, b.guestId)!; return (
               <li key={b.id} className="rounded-lg bg-panel2 p-3">
                 <div className="font-semibold">{b.isLegend ? '🏆 ' : ''}{guest.name} <span className="text-sm font-normal text-muted">· {weekLabel(g, b.week)}</span></div>
-                <div className="mt-1"><TermsList terms={b.terms} week={g.week} compact /></div>
+                <div className="mt-1 flex flex-wrap items-center gap-2"><TermsList terms={b.terms} week={g.week} compact /><CoGuestPicker g={g} b={b} /></div>
                 <PrepControls b={b} />
               </li>
             ) })}
@@ -218,7 +221,7 @@ export function InterviewScreen() {
       {s.isLegend && <p className="rounded-lg border border-accent/50 p-2 text-xs text-muted">{legend.disclaimer} To win, finish all segments with guest satisfaction ≥ {FINAL_SUCCESS.satisfaction} and quality ≥ {FINAL_SUCCESS.quality} (higher on harder difficulties), then publish.</p>}
       <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
         <Card title="Conversation">
-          <div ref={logRef} className="max-h-[48vh] space-y-3 overflow-y-auto pr-1" aria-live="polite">
+          <div ref={logRef} className="max-h-[48vh] space-y-3 overflow-y-auto pr-1" aria-live="polite" tabIndex={0} role="log" aria-label="Conversation so far">
             {s.opener && <p className="rounded-lg bg-panel2 p-2 text-sm"><span aria-hidden>👋 </span>{s.opener}</p>}
             {s.turns.length === 0 && <p className="text-sm text-muted">{guest ? `${guest.name.split(' ')[0]} settles in. Topics: ${s.themes.map(themeName).join(', ')}.` : 'The red light is on.'}</p>}
             {s.turns.map((t, i) => (
@@ -249,9 +252,11 @@ export function InterviewScreen() {
                   </div>
                 )
               })()}
+              <PanelControls g={g} />
+              <LegendInterviewPanel g={g} />
               {s.thread && <p className="rounded-lg border border-accent/60 bg-panel2 p-2 text-sm"><span aria-hidden>🧵 </span>{s.thread.text} <span className="text-xs text-muted">Follow up now to chase it; it fades after this turn.</span></p>}
               <div className="text-xs font-semibold text-muted">Suggested questions · current topic: {themeName(s.currentTheme)}</div>
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className={cx('grid gap-2 sm:grid-cols-2', momentPending(s) && 'pointer-events-none opacity-40')} aria-disabled={momentPending(s) || undefined}>
                 {opts.map((o, i) => <button key={i} onClick={() => dispatch({ type: 'turn', action: { kind: 'question', category: o.category, text: o.text } })} className="flex gap-2 rounded-lg border border-line bg-panel2 p-2 text-left text-sm hover:border-accent"><span aria-hidden className="text-xl">{Q_ICON[o.category]}</span><span><span className="block text-[10px] uppercase text-muted">{CATEGORY_LABELS[o.category]}</span>{o.text}</span></button>)}
               </div>
               {!quick && <form onSubmit={(e) => { e.preventDefault(); if (custom.trim()) { dispatch({ type: 'turn', action: { kind: 'custom', text: custom } }); setCustom('') } }} className="flex gap-2">

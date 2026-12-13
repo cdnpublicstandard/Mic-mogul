@@ -16,13 +16,16 @@ export const PREP_PACKS: Record<PrepFocus, { label: string; desc: string; energy
   rapport: { label: 'Pre-interview call', desc: 'A friendly call beforehand. Start the interview with a little more trust.', energy: 4, cost: 0 },
 }
 export const MAX_PACKS = 2
+/** 2.0 Phase 11: the final interview allows more preparation (step 9 of the road). */
+export const LEGEND_PACKS = 4
 
 export function prepareBooking(state: GameState, bookingId: string, focus: PrepFocus): string | null {
   const b = state.bookings.find((x) => x.id === bookingId)
   if (!b || b.status !== 'scheduled') return 'Booking not found.'
   const packs = (b.prepPacks ??= [])
   if (packs.includes(focus)) return 'You already prepared that.'
-  if (packs.length >= MAX_PACKS) return `At most ${MAX_PACKS} prep packs per interview.`
+  const max = b.isLegend ? LEGEND_PACKS : MAX_PACKS
+  if (packs.length >= max) return `At most ${max} prep packs for this interview.`
   const p = PREP_PACKS[focus]
   if (state.player.energy < p.energy + 5) return 'Too tired to prepare properly this week.'
   state.player.energy = clamp(state.player.energy - p.energy, 0, 100)

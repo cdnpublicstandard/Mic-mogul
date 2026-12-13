@@ -15,6 +15,7 @@ import { HOURS_PER_EPISODE } from '../config'
 import { THEME_BY_ID } from '../content/themes'
 import { applyEpisode } from './audience'
 import { addRep, addTrait, guestById, log, newId, remember, themeName, zeroVec } from './util'
+import { panelBalance } from './interview'
 import { episodeHeat } from './topics'
 import { boostForStory, finishCoverage } from './newsroom'
 import { applyFramingConsequences, framedSlant, framingOf } from './framing'
@@ -193,6 +194,24 @@ export function publishDraft(state: GameState, opts: PublishOptions, rng: Rng): 
     }
     const b = state.bookings.find((x) => x.id === s.bookingId)
     if (b) b.status = 'completed'
+    // panel and debate guests remember how they were treated too
+    if (s.panel) {
+      ep.coGuestIds = s.panel.guestIds.slice(1)
+      ep.live = s.panel.live
+      s.panel.guestIds.forEach((id, k) => {
+        if (k === 0) return
+        const cg = guestById(state, id)
+        if (!cg) return
+        recordAppearance(state, cg)
+        cg.timesOnPlayerShow++
+        cg.lastAppearanceWeek = state.week
+        const csat = s.panel!.sats[k]
+        const d2 = (csat - 50) / 2.5
+        remember(state, cg.id, csat >= 65 ? 'Felt the debate on your show was fair.' : csat >= 40 ? 'Sat on a panel on your show.' : 'Felt shut out on your panel.', d2, (m.quality - 50) / 3, d2 / 2)
+      })
+      if (panelBalance(s.panel) >= 0.8) addTrait(state, 'fairness', 1.5)
+      else if (panelBalance(s.panel) < 0.5) addTrait(state, 'fairness', -2)
+    }
   }
   if (s.audienceAsked) ep.audienceQuestion = true
   onEpisodePublished(state, ep, s.ended, rng)

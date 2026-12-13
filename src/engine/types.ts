@@ -3,7 +3,7 @@
  * so the whole GameState is JSON-serializable for saves.
  */
 
-export const SAVE_VERSION = 17
+export const SAVE_VERSION = 19
 
 export type Difficulty = 'beginner' | 'normal' | 'professional' | 'expert' | 'legendary'
 export type GameMode = 'career' | 'alternate' | 'sandbox'
@@ -306,6 +306,10 @@ export interface Booking {
   breaches?: Breach[]
   /** 2.0: week the recording was made (for publish-date terms). */
   recordedWeek?: number
+  /** 2.0 Phase 10: other guests on a panel or live debate (fictional only). */
+  coGuestIds?: string[]
+  /** 2.0 Phase 10: recorded in front of a live audience (debates). */
+  live?: boolean
 }
 
 /** 2.0 Phase 6: what a booking factor is about, so each guest can weigh it differently. */
@@ -351,7 +355,7 @@ export interface BookingResult {
 
 export interface InterviewTurn {
   question: string
-  category: QuestionCategory | 'followup' | 'evidence' | 'changeTopic' | 'letTalk' | 'interrupt' | 'endorse' | 'promote' | 'plug' | 'overtime' | 'audience'
+  category: QuestionCategory | 'followup' | 'evidence' | 'changeTopic' | 'letTalk' | 'interrupt' | 'endorse' | 'promote' | 'plug' | 'overtime' | 'audience' | 'clash' | 'moderate' | 'moment'
   answer: string
   deltas: Partial<InterviewMetrics>
   clip?: boolean // a clip-worthy moment
@@ -415,6 +419,23 @@ export interface InterviewSession {
   opener?: string
   /** 2.0 Phase 9: a listener's question was used */
   audienceAsked?: boolean
+  /** 2.0 Phase 10: several guests (index 0 is the main guest). */
+  panel?: PanelState
+  /** 2.0 Phase 11: final interview only */
+  moment?: LegendMoment
+  startNotes?: string[]
+}
+
+export interface PanelState {
+  guestIds: string[]
+  /** who the host is talking to (index into guestIds) */
+  addressing: number
+  airtime: number[]
+  trusts: number[]
+  sats: number[]
+  clashes: number
+  moderations: number
+  live: boolean
 }
 
 export interface Episode {
@@ -423,6 +444,9 @@ export interface Episode {
   week: number
   title: string
   guestId: string | null
+  /** 2.0 Phase 10: other guests on a panel or debate */
+  coGuestIds?: string[]
+  live?: boolean
   themes: string[]
   metrics: InterviewMetrics
   editLevel: 'raw' | 'light' | 'tight'
@@ -894,6 +918,12 @@ export interface FinanceState {
   marketingBudget: number // weekly
   livingCost: number
   personalWealth: number
+  /** 2.0 Phase 10: share of profits owed to outside investors (0..0.49) and what they paid. */
+  investorShare?: number
+  investorRaised?: number
+  lastRefinanceWeek?: number
+  /** running total of business tax paid */
+  taxPaid?: number
 }
 
 export interface WeeklyStat {
@@ -918,6 +948,23 @@ export interface EndgameState {
   completed: boolean
   /** Phase 8 Legend arc before the interview. */
   arc: { noticedWeek: number | null; guestSpotWeek: number | null; guestSpotResult: 'great' | 'fine' | 'rough' | 'declined' | null }
+  /** 2.0 Phase 11: the road's pitch meeting and the consequences once it's over. */
+  road?: LegendRoad
+}
+
+export interface LegendRoad {
+  pitchWeek: number | null
+  pitch: 'won' | 'lost' | null
+  rivalId: string | null
+  epilogue: string[]
+}
+
+/** 2.0 Phase 11: the one moment in the final interview where the conversation turns to the host. */
+export interface LegendMoment {
+  round: number
+  kind: 'mistake' | 'walkout' | 'lean' | 'money' | 'origin'
+  question: string
+  answered?: 'honest' | 'humour' | 'deflect'
 }
 
 export interface PostVictoryState {
@@ -927,7 +974,17 @@ export interface PostVictoryState {
   retiredWeek: number | null
 }
 
+/** 2.0 Phase 10: what staff handle for you in In-depth mode. */
+export interface Delegation {
+  routineEpisodes: boolean
+  social: boolean
+  sponsors: boolean
+  staff: boolean
+}
+
 export interface GameConfig {
+  /** 2.0 Phase 10 */
+  delegation?: Delegation
   difficulty: Difficulty
   /** v3: the chosen ultimate interview. Absent on older careers, which keep the original Legend objective. */
   careerTargetId?: import('./content/careerTargets').CareerTargetId
@@ -1023,6 +1080,58 @@ export interface GameState {
   poach: PoachAttempt | null
   /** 2.0 Phase 9: the show's social media */
   social: SocialState
+  /** 2.0 Phase 10 */
+  career: CareerStageState
+  ventures: Venture[]
+  life: LifeState
+  events: IndustryEvent[]
   researchBank: Record<string, number> // guestId -> research points
   usedEventIds: Record<string, number> // template id -> last week used (anti-repeat)
+}
+
+/** 2.0 Phase 10: career stages (docs/CAREER_STAGES.md). */
+export interface CareerStageState {
+  /** highest stage reached (index into STAGES) */
+  stage: number
+  reached: (number | null)[]
+  /** a stage-up the UI hasn't celebrated yet */
+  celebrate: number | null
+}
+
+export type VentureId = 'video' | 'events' | 'publishing' | 'research' | 'international' | 'adsales' | 'documentary'
+export interface Venture {
+  id: VentureId
+  level: number
+  since: number
+  /** 0..100: how well run it is */
+  health: number
+  lastProfit: number
+  totalProfit: number
+  invested: number
+}
+
+export interface LifeArc {
+  id: string
+  stage: number
+  nextWeek: number
+  choices: string[]
+}
+export interface LifeState {
+  active: LifeArc[]
+  done: { id: string; week: number; outcome: string }[]
+}
+
+export type IndustryEventKind = 'conference' | 'awards' | 'charity' | 'debate' | 'mediaOffer'
+export interface IndustryEvent {
+  id: string
+  kind: IndustryEventKind
+  title: string
+  stage: 'offered' | 'accepted' | 'done' | 'declined' | 'expired'
+  week: number
+  /** week it happens (conference, awards, debate recording) */
+  eventWeek: number
+  cost: number
+  guestIds?: string[]
+  outcome?: string
+  data?: Record<string, number | string>
 }

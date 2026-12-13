@@ -11,6 +11,9 @@ import { dateLabel, playerRank, careerYear } from '../engine/systems/util'
 import { episodesThisWeek, recordingCapacity } from '../engine/systems/episodes'
 import { upcomingBookings } from '../engine/systems/booking'
 import { careerDisplay } from '../engine/content/careerTargets'
+import { careerStage } from '../engine/systems/stages'
+import { SKIP_CHOICES, autoPauseReason, canSkip } from '../engine/systems/timeskip'
+import { StageBadge, StageCelebration } from './components/empire'
 import type { GameState, LogEntry } from '../engine/types'
 import { EndScreen, HelpScreen, AchievementsScreen, HistoryScreen, SavesScreen, SettingsScreen } from './screens/Meta'
 
@@ -74,26 +77,43 @@ export function Shell() {
   const [summary, setSummary] = useState<WeekData | null>(null)
   const g = game!
   const quick = g.config.playStyle === 'quick'
-  const advance = () => {
+  /** One week: delegated chores (In-depth) or the autopilot (Quick), then the engine's week. */
+  const step = (notes: string[]): boolean => {
+    if (quick) notes.push(...((dispatch({ type: 'autopilot' }).data as string[] | undefined) ?? []))
+    else notes.push(...((dispatch({ type: 'delegate' }).data as string[] | undefined) ?? []))
+    const r = dispatch({ type: 'advanceWeek' })
+    if (!r.ok || (r.message && !r.message.startsWith('Advanced'))) { toast(r.message ?? 'Could not advance.', 'bad'); return false }
+    if (quick) notes.push(...((dispatch({ type: 'autopilot' }).data as string[] | undefined) ?? []))
+    return true
+  }
+  const advance = (weeks = 1) => {
     if (g.activeInterview) {
       const done = !!g.activeInterview.ended
       go(done ? 'publish' : 'interview')
       toast(done ? 'Publish (or discard) your recording before ending the week.' : 'Finish the recording that is still open before ending the week.', 'bad')
       return
     }
+    if (weeks > 1) { const why = canSkip(g, weeks); if (why) { toast(why, 'info'); return } }
     const before = g
     const weekStart = useGame.getState().weekStart ?? g
     const notes: string[] = []
-    if (quick) notes.push(...((dispatch({ type: 'autopilot' }).data as string[] | undefined) ?? []))
-    const r = dispatch({ type: 'advanceWeek' })
-    if (!r.ok || (r.message && !r.message.startsWith('Advanced'))) { toast(r.message ?? 'Could not advance.', 'bad'); return }
-    if (quick) notes.push(...((dispatch({ type: 'autopilot' }).data as string[] | undefined) ?? []))
+    let pause: string | null = null
+    let done = 0
+    for (let i = 0; i < weeks; i++) {
+      const prev = useGame.getState().game!
+      if (!step(notes)) break
+      done++
+      const now = useGame.getState().game!
+      if (weeks > 1 && i < weeks - 1) { pause = autoPauseReason(prev, now); if (pause) break }
+    }
+    if (!done) return
     const after = useGame.getState().game!
-    setSummary({ before, weekStart, after, notes, quick })
+    setSummary({ before, weekStart, after, notes: weeks > 1 ? [...new Set(notes)].slice(-12) : notes, quick, weeks: done, pause })
   }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.altKey && (e.key === 'n' || e.key === 'N')) { e.preventDefault(); advance() }
+      if (e.altKey && (e.key === 'm' || e.key === 'M')) { e.preventDefault(); advance(4) }
     }
     const onAdvance = () => advance()
     window.addEventListener('keydown', onKey)
@@ -116,7 +136,7 @@ export function Shell() {
         <button className="rounded-md px-2 py-1 lg:hidden" onClick={() => setNavOpen(!navOpen)} aria-label="Toggle navigation" aria-expanded={navOpen}>☰</button>
         <div className="flex items-center gap-2">
           <span aria-hidden><ShowCover podcast={g.podcast} size={34} /></span>
-          <div className="leading-tight"><div className="text-sm font-bold">{g.podcast.name}</div><div className="text-[11px] text-muted">{dateLabel(g)} · Year {careerYear(g)}</div></div>
+          <div className="leading-tight"><div className="text-sm font-bold">{g.podcast.name}</div><div className="text-[11px] text-muted">{dateLabel(g)} · Year {careerYear(g)} <StageBadge g={g} /></div></div>
         </div>
         <TopStat icon="💵" label="Cash" value={money(g.finance.cash)} tone={g.finance.cash < 0 ? 'bad' : undefined} />
         <TopStat icon="🎧" label="Listeners" value={fmt(g.audience.totalListeners)} />
@@ -125,7 +145,8 @@ export function Shell() {
         <TopStat icon="🎙️" label="Episodes this week" value={`${eps}/${cap}`} />
         {quick && <span className="hidden rounded-full border border-accent2/50 px-2 py-0.5 text-[11px] text-accent2 md:inline" title="Your team handles money, staff, sponsors, crises and your schedule. Change in Settings.">⚡ Quick mode</span>}
         <div className="ml-auto flex items-center gap-2">
-          <Button variant="primary" onClick={advance} title="Advance to next week (Alt+N)">Next week ▶</Button>
+          {careerStage(g) >= 1 && <SkipMenu g={g} onSkip={advance} />}
+          <Button variant="primary" onClick={() => advance()} title="Advance to next week (Alt+N)">Next week ▶</Button>
         </div>
       </header>
       <div className="grid grid-cols-4 gap-1 border-b border-line bg-panel px-3 py-1 text-center sm:hidden" aria-label="Key numbers">
@@ -156,6 +177,7 @@ export function Shell() {
         </main>
       </div>
       <WeekSummary data={summary} onClose={() => setSummary(null)} />
+      {!summary && <StageCelebration />}
     </div>
   )
 }
@@ -204,7 +226,7 @@ function ScreenView({ screen }: { screen: Screen }) {
   }
 }
 
-type WeekData = { before: GameState; weekStart: GameState; after: GameState; notes: string[]; quick: boolean }
+type WeekData = { before: GameState; weekStart: GameState; after: GameState; notes: string[]; quick: boolean; weeks?: number; pause?: string | null }
 
 const LEDGER_LABEL: Record<string, string> = {
   advertising: '📢 Ads', sponsorships: '🤝 Sponsors', memberships: '💳 Members', merch: '👕 Merch', dayJob: '💼 Day job', tour: '🎟️ Tour',
@@ -218,25 +240,28 @@ function WeekSummary({ data, onClose }: { data: WeekData | null; onClose: () => 
   const [showAll, setShowAll] = useState(false)
   if (!data) return null
   const { before, weekStart, after, notes, quick } = data
+  const span = data.weeks ?? 1
+  const inSpan = (w: number) => w >= before.week && w < before.week + span
   // measure from the start of the week, so episodes published earlier this week count
   const start = before.stats[before.stats.length - 1]
   const dl = after.audience.totalListeners - (start?.listeners ?? before.audience.totalListeners)
   const dc = after.finance.cash - (start?.cash ?? before.finance.cash)
   const dr = playerRank(before) - playerRank(after)
   const de = after.player.energy - before.player.energy
-  const all: LogEntry[] = after.log.filter((l) => l.week === before.week)
+  const all: LogEntry[] = after.log.filter((l) => inSpan(l.week))
   const key = all.filter((l) => l.kind === 'good' || l.kind === 'bad' || l.kind === 'milestone')
   const entries = (showAll ? all : (key.length ? key : all)).slice(showAll ? -30 : -6)
   const ledger = after.finance.weeklyLedger[after.finance.weeklyLedger.length - 1]
   const rows = ledger ? [...Object.entries(ledger.income).map(([k, v]) => ({ k, v, inc: true })), ...Object.entries(ledger.expenses).map(([k, v]) => ({ k, v, inc: false }))].filter((r) => r.v > 0).sort((a, b) => b.v - a.v) : []
   const maxRow = Math.max(1, ...rows.map((r) => r.v))
-  const eps = after.episodes.filter((e) => e.week === before.week)
+  const eps = after.episodes.filter((e) => inSpan(e.week))
   const moment = eps.filter((e) => e.highlight?.kind === 'quote').sort((a, b) => b.metrics.viral - a.metrics.viral)[0]
   const who = moment?.guestId ? after.guests.find((x) => x.id === moment.guestId)?.name : null
   const moments = careerMoments(weekStart.week === before.week ? weekStart : before, after)
   const icon = (k: LogEntry['kind']) => k === 'good' ? '✅' : k === 'bad' ? '⚠️' : k === 'milestone' ? '🌟' : k === 'money' ? '💵' : '•'
   return (
-    <Modal open onClose={onClose} title={`Week ${before.week % 52 + 1} recap`}>
+    <Modal open onClose={onClose} title={span > 1 ? `${span} weeks recap (weeks ${before.week % 52 + 1}–${(before.week + span - 1) % 52 + 1})` : `Week ${before.week % 52 + 1} recap`}>
+      {data.pause && <p role="status" className="mb-2 rounded-lg border border-warn/50 bg-panel2 p-2 text-sm">⏸️ Stopped early after {span} week{span === 1 ? "" : "s"}: {data.pause}</p>}
       <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Delta4 icon="🎧" label="Listeners" v={dl} text={fmt(Math.abs(dl))} sub={`now ${fmt(after.audience.totalListeners)}`} />
         <Delta4 icon="💵" label="Cash" v={dc} text={money(Math.abs(dc))} sub={`now ${money(after.finance.cash)}`} />
@@ -283,6 +308,17 @@ function Delta4({ icon, label, v, text, sub }: { icon: string; label: string; v:
       <div className="text-[10px] uppercase text-muted">{label}</div>
       <div className={cx('text-base font-bold tabular-nums', v > 0 ? 'text-good' : v < 0 ? 'text-bad' : '')}>{v > 0 ? '▲ ' : v < 0 ? '▼ ' : '± '}{text}</div>
       <div className="text-[11px] text-muted tabular-nums">{sub}</div>
+    </div>
+  )
+}
+
+function SkipMenu({ g, onSkip }: { g: GameState; onSkip: (weeks: number) => void }) {
+  return (
+    <div className="flex items-center gap-1" role="group" aria-label="Simulate several weeks">
+      {SKIP_CHOICES.map((c) => {
+        const why = canSkip(g, c.weeks)
+        return <Button key={c.weeks} size="sm" variant="ghost" disabled={!!why && careerStage(g) < c.stage} onClick={() => onSkip(c.weeks)} title={why ?? `Simulate ${c.label} (${c.weeks} weeks). It stops early when something needs you.${c.weeks === 4 ? ' Alt+M' : ''}`}>⏩ {c.weeks} wks</Button>
+      })}
     </div>
   )
 }

@@ -1,5 +1,16 @@
 # Progress
 
+## 2.0 Phase 10 + 11 checks (actually executed on 2026-12-13)
+| Check | Command | Result |
+|---|---|---|
+| Type check / lint / build | `npm run typecheck`, `npm run lint`, `npm run build` | clean; lint 0 errors (existing warnings only) |
+| Unit tests | `npm test` | **273 / 273 passed** (14 new in `phase10.test.ts`: stages rise and never fall, celebrate once; ventures gated by stage and cash, buy-in, ledger lines, health needed to expand, sale value; tax brackets; investors need 100k listeners and cap at 49%; refinancing once a year; life arcs remember choices and survive a save round trip; debates pair only fictional unprotected guests from opposite sides; second guests need stage 2 and never join the final interview; fair airtime beats ignoring a guest, clashing without moderating raises controversy; delegation records routine bookings but never the final interview; multi-week skip gated and pauses on a decision; v17→v18 migration; determinism. 8 new in `phase11.test.ts`: twelve road steps follow the career; pitch only when eligible, a real strength can win, skipping loses; the final interview opens from your history and blocks until you answer; honest beats deflecting; the question comes from your record and the political version is identical for either side; four prep sessions for the final interview, two otherwise; consequences on win and miss; v18→v19 migration and determinism) |
+| Browser tests | `npm run test:e2e` | **final full run 42 / 42 passed** (desktop and phone). Earlier: first full run 36 / 40: the 4 colour-contrast runs failed on the new ventures list (locked ventures were faded to 2.78:1). Fixed (dashed outline instead of fading); contrast 4 / 4. New tests: business empire (stage celebration, start a venture, investors card, delegation, add a second guest, panel controls, axe) 2 / 2; simulate a month 2 / 2; road to the Legend (12 steps, cold open, the turn, answer honestly, axe) first failed on an unfocusable transcript scroll area, fixed, then 2 / 2 |
+| Standard sim, Phase 10 | `npm run simulate -- 80 1040 reports/sim.json` | **55.0% wins** (Phase 9: 58.8%), bankruptcy **0%**; balanced 83.3, grinder 33.3, sensational 16.7, credible 54.5, networker 100, left 36.4, right 63.6; beginner 81, normal 58.8, professional 42.9, expert 35.7, legendary 42.9. End-of-career cash: median **$3.4M** (Phase 9: $7.2M), top 10% $24.6M, max $160M (Phase 9: $388M) |
+| Political symmetry | `npm run lean-check -- 40 0` | left 18 vs right 13 wins; discordant pairs 10 vs 5 (same as Phase 9; within noise) |
+| Standard sim, Phase 11 | same | **55.0% wins**, bankruptcy 0%, by strategy and difficulty identical to Phase 10 within one career. Every bot that booked the final interview won it (booked 55% = won 55%), so the final interview is not yet hard for bots; retune in Phase 13 |
+| Bot use of new systems | `.scratch/p10check.ts` (7 careers) | every bot reached stage 3–4, ran 1–3 ventures, paid $0.4–9.6M tax over its career, saw 8–40 events, 6–31 finished life arcs, 1–7 panel episodes |
+
 ## Player accounts checks (on hold, actually executed on 2026-12-13)
 | Check | Command | Result |
 |---|---|---|
@@ -285,6 +296,12 @@ _Last updated: 2026-12-12. Current release: **1.2.0 (more visual screens, Quick 
 - Colour contrast: light theme uses white text on amber/red fills (new `--on-accent` colour); locked achievements no longer fade below contrast. All 21 screens pass axe WCAG 2 A/AA, colour contrast included, in both themes on desktop and mobile.
 - Keyboard: scrollable tables, lists and the main area are focusable so keyboard users can scroll them.
 - Simulation speed: a 20-year bot career went from ~4.1 s to ~1.0 s by removing quadratic scans (rival guest booking, suggestions, tie lookups). Results are identical before and after (3-career fingerprint check).
+
+## Completed in Phase 10
+- Career stages, ventures, tax, investors, refinancing, lifestyle creep, life storylines, industry events, two-guest panels and live debates, delegation, multi-week simulation with auto-pauses (docs/BUSINESS_EMPIRE.md).
+
+## Completed in Phase 11
+- The twelve-step road to the final interview, the pitch meeting, extended preparation, the final interview as a unique event, and its consequences (docs/ENDGAME.md).
 
 ## Partial
 - Influence engine: tracked and shown, few mechanics depend on it yet.

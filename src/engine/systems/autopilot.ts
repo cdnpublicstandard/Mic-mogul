@@ -23,8 +23,14 @@ import { recordingCapacity } from './episodes'
 import { MERCH_LEVELS, maxStaff } from './business'
 import { conductInterview } from '../sim/bot'
 import { socialChores } from '../sim/socialBot'
+import { businessChores } from '../sim/ventureBot'
 import { newsTarget } from './newsroom'
 import { targetFor } from '../content/careerTargets'
+import { careerStage } from './stages'
+import { compliantOptions, mustHold } from './contracts'
+import { episodesThisWeek } from './episodes'
+import { upcomingBookings } from './booking'
+import type { Delegation } from '../types'
 
 /** Recommended packaging used by Quick mode's one-tap publish. */
 export const QUICK_PUBLISH: PublishOptions = { title: '', editLevel: 'tight', headlineStyle: 'curious', clips: 2, cutControversy: false }
@@ -154,6 +160,7 @@ export function runAutopilot(state: GameState): string[] {
     applyMut(state, { type: 'poachResponse', match: !!e && r4.profit / 4 > (state.poach.salary - e.salary) * 6 })
   }
   socialChores(state, 'balanced', notes)
+  businessChores(state, 'cautious', notes)
   for (const id of state.equipment) if ((state.gear[id]?.condition ?? 100) < 50 && repairCost(state, id) < state.finance.cash * 0.1) did(applyMut(state, { type: 'repairGear', id }), 'Serviced worn gear')
   if (state.finance.debt > 0 && state.finance.cash > 5_000) did(applyMut(state, { type: 'repay', amount: state.finance.cash - 3_000 }), 'Paid down debt')
   state.finance.marketingBudget = clamp(Math.round((Math.max(0, r4.profit) / 4) * 0.15), 0, 50_000)
@@ -166,4 +173,51 @@ export function autoHost(state: GameState): void {
   if (!s || s.ended || s.isLegend) return // the Legend interview is always yours to host
   const rng = new Rng(hashSeed(`${state.seed}:${state.week}:${s.bookingId ?? 'solo'}:autohost`))
   conductInterview(state, 'balanced', rng)
+}
+
+/** 2.0 Phase 10: which chores can be handed to staff at the current career stage (In-depth mode). */
+export const DELEGATION_STAGE: Record<keyof Delegation, number> = { social: 1, sponsors: 1, staff: 1, routineEpisodes: 1 }
+export const NO_DELEGATION: Delegation = { routineEpisodes: false, social: false, sponsors: false, staff: false }
+
+export function delegationAllowed(state: GameState, key: keyof Delegation): boolean {
+  return careerStage(state) >= DELEGATION_STAGE[key]
+}
+
+/**
+ * In-depth mode: the team runs only the chores the player handed over in Settings.
+ * Routine episodes = one ordinary guest booking (never the Legend, never a panel/debate)
+ * when nothing has been recorded this week.
+ */
+export function runDelegation(state: GameState): string[] {
+  const notes: string[] = []
+  const d = state.config.delegation
+  if (!d || state.status !== 'active' || state.config.playStyle === 'quick') return notes
+  const did = (r: { ok: boolean }, text: string) => { if (r.ok) notes.push(text) }
+  if (d.sponsors && delegationAllowed(state, 'sponsors')) {
+    for (const o of [...state.sponsorOffers]) {
+      const s = SPONSOR_BY_ID[o.sponsorId]
+      if (!s) continue
+      if (s.trustCost <= 4 && state.sponsors.length < 4) did(applyMut(state, { type: 'acceptSponsor', sponsorId: o.sponsorId }), `Your team signed ${s.name}`)
+      else applyMut(state, { type: 'declineSponsor', sponsorId: o.sponsorId })
+    }
+  }
+  if (d.social && delegationAllowed(state, 'social')) socialChores(state, 'balanced', notes)
+  if (d.staff && delegationAllowed(state, 'staff')) {
+    const profitWk = lastLedgerTotals(state, 4).profit / 4
+    for (const e of [...state.business.staff]) if (e.morale < 35 && profitWk > e.salary) did(applyMut(state, { type: 'raise', employeeId: e.id }), 'Your producer gave a raise to keep the team happy')
+    if (state.poach) {
+      const e = state.business.staff.find((x) => x.id === state.poach!.employeeId)
+      applyMut(state, { type: 'poachResponse', match: !!e && profitWk > (state.poach.salary - e.salary) * 6 })
+    }
+  }
+  if (d.routineEpisodes && delegationAllowed(state, 'routineEpisodes') && !state.activeInterview && episodesThisWeek(state) === 0) {
+    const due = upcomingBookings(state).find((b) => b.week <= state.week && !b.coGuestIds?.length && !b.isLegend)
+    if (due && applyMut(state, { type: 'startInterview', bookingId: due.id }).ok && state.activeInterview) {
+      autoHost(state)
+      const name = state.guests.find((g) => g.id === due.guestId)?.name ?? 'a guest'
+      if (mustHold(state, state.activeInterview) && applyMut(state, { type: 'holdRecording' }).ok) notes.push(`Your producer recorded ${name} (held until the embargo ends)`)
+      else did(applyMut(state, { type: 'publish', options: compliantOptions(state.activeInterview, { title: '', editLevel: 'light', headlineStyle: 'curious', clips: 2, cutControversy: false }) }), `Your producer recorded and published ${name}`)
+    }
+  }
+  return notes
 }

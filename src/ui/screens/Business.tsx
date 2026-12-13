@@ -1,3 +1,4 @@
+import { InvestorsCard } from '../components/empire'
 import { useState } from 'react'
 import { StudioScene } from '../art'
 import { VisualArt, VisualIcon } from '../components/VisualArt'
@@ -37,6 +38,7 @@ export function FinanceScreen() {
       </div>
       {f.weeksInsolvent > 0 && <p role="alert" className="rounded-lg border border-bad/50 p-3 text-sm text-bad">You have been insolvent for {f.weeksInsolvent} week(s). At 10 weeks, creditors force bankruptcy. Cut costs, take a day job, sell gear or borrow.</p>}
       <CommitmentsCard g={g} />
+      <InvestorsCard g={g} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Income vs expenses (26 weeks)">
           {data.length < 2 ? <Empty>Advance a few weeks.</Empty> : (
