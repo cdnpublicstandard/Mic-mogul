@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.0.0-alpha.11 — 2026-12-12 (Career Expansion v3)
+- **Two career levels, ten ultimate interviews.** New careers choose Beginner ($5,000 start) or Expert ($500 start) and one of five targets per level, each a fictional gameplay profile with its own emblem, three-part story, professional network, requirements (audience, relevant episodes, credibility, a key skill, referrals), preferred terms, dealbreakers, lead time and final-interview bar.
+- The Objective screen shows the target's story so far, requirements, preferences once noticed and the final-interview bar. The Dashboard goal button shows the target's emblem.
+- Older saves keep the classic Legend path and their difficulty.
+- The supplied code patches did not apply to the current game, so the package was merged by hand. Real names from the package are kept out of the game and this repository.
+
+
+## 2.0.0-alpha.10 — 2026-12-12 (2.0 Phase 9: social media and interview extras)
+- **Social media.** A simulated feed of fictional fans, critics, trolls, fan communities, rival shows, sponsors and guests reacting to what you actually do. Reply, post clips, announce guests, run audience polls, post corrections or address criticism. Followers, online mood and your fan community feed back into listeners, sponsors, booking and crises. No post ever comes from or speaks for a real person.
+- **Listener questions.** Once per recording, read out a question a (fictional) listener sent in.
+- **Fact-check before release.** Pay for a check before publishing: claims you didn't test on air go out with an editor's note instead of a free pass.
+- **No dominant interview move.** Fatigue now keeps growing each time you reuse a move, and an interview of nothing but soft questions turns into a puff piece. A varied interview beats any single move or soft pair (quality 68 vs 53 or less in a 200-interview check).
+- Save version 17.
+
 ## 2.0.0-alpha.9 — 2026-12-12 (2.0 Phase 8: bidding wars and rival intelligence)
 - **Bidding wars.** When a bigger show wants the same well-known guest, you compete for them over a week or two. Rivals raise their offers, add exclusives, travel or promotion, and sometimes give up. The guest's team asks for a better fee or better terms. You can raise, sweeten or withdraw. The guest decides on what *they* care about, so the biggest cheque doesn't automatically win and a smaller show can come out ahead.
 - **Know your rivals.** A rival intelligence table on Rankings shows the shows closest to you: audience, revenue, cash, staff, studio, sponsors and approach. Better contacts give sharper estimates.

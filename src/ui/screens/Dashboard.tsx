@@ -8,10 +8,12 @@ import { companyValuation, lastLedgerTotals } from '../../engine/systems/finance
 import { upcomingBookings, weekLabel } from '../../engine/systems/booking'
 import { legendProgressPct } from '../../engine/systems/endgame'
 import { politicalSummary } from './Analytics'
-import { legendDisplay } from '../../engine/licensing'
+import { careerDisplay, targetFor } from '../../engine/content/careerTargets'
+import { TargetArt } from '../components/targets'
 import { SPONSOR_BY_ID } from '../../engine/content/economy'
 import { FeudCard, PitchesCard } from '../components/market'
 import { BiddingCard, PoachCard } from '../components/bidding'
+import { SocialPulseCard } from '../components/social'
 import { BlocsCard } from '../components/politics'
 import { TopStoryCard } from '../components/newsroom'
 
@@ -23,7 +25,7 @@ export function Dashboard() {
   const growth = prevStat ? g.audience.totalListeners - prevStat.listeners : 0
   const cashGrowth = prevStat ? g.finance.cash - prevStat.cash : 0
   const rankGrowth = prevStat ? prevStat.rank - playerRank(g) : 0
-  const legend = legendDisplay(g.config.realPersonContent)
+  const legend = careerDisplay(g)
   const progress = legendProgressPct(g)
   const chart = g.stats.slice(-104).map((s) => ({ w: s.week + 1, listeners: s.listeners, cash: s.cash }))
   const upcoming = upcomingBookings(g)
@@ -43,6 +45,7 @@ export function Dashboard() {
         </div>
         <button onClick={() => go('objective')} className="flex items-center gap-3 rounded-xl border border-accent/50 bg-panel p-2 pr-4 text-left hover:border-accent" aria-label={`Progress toward the ${legend.name} interview: ${progress}%`}>
           <Ring value={progress} size={60} label="Progress toward the interview" hideLabel color="var(--accent)">{progress}%</Ring>
+          {targetFor(g) && <TargetArt id={targetFor(g)!.id} size={44} />}
           <div><div className="text-xs text-muted">🏆 Road to {legend.name}</div><div className="text-sm font-semibold">Open the goal →</div></div>
         </button>
       </div>
@@ -87,6 +90,7 @@ export function Dashboard() {
       </div>
       <FeudCard />
       <PoachCard />
+      <SocialPulseCard onOpen={quick ? undefined : () => go('social')} />
       <BiddingCard />
       <PitchesCard />
       <TopStoryCard />

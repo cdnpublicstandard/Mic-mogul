@@ -33,3 +33,8 @@ All numbers come from the engine. Any future AI text may only rewrite the wordin
 - **Memory.** Returning guests open with a line that remembers last time (warmly, coolly, or warily if you fact-checked them).
 - Bots and Quick mode's "Finish it for me" use only what the player can see (the clue), never the hidden truth.
 - Protected guests (licensed real people and the Legend) make no claims and get no persona.
+
+## 2.0 Phase 9 additions
+- **Listener question** (`audienceQuestion`): once per recording with 200+ listeners. A fictional listener's question (text from its own stream). Effect: engagement +6, entertainment +3, information, guest satisfaction +3, trust; on publish a small engagement and loyalty lift.
+- **Repetition:** the multiplier for reusing a move is 1, 1, 0.78, 0.62, then 0.5, and the same move twice in a row is capped at 0.55. If more than 60% of turns (after three) are soft moves (friendly, let them talk, agree, promote, plug), each further soft turn loses engagement, information and credibility. Check (`.scratch/dominance.ts`, 200 interviews per policy, skills 50): varied interview quality 68; friendly/let-them-talk alternation 53; best single move 58 (humorous).
+- **Fact-check before release** (`PublishOptions.factCheck`): costs $150 + 0.2% of listeners (max $2,500) and 3 energy. Unchallenged doubtful claims become editor's notes (small accuracy and journalist gain) instead of misinformation; proud guests lose a little respect.

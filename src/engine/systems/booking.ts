@@ -1,3 +1,5 @@
+import { targetFor } from '../content/careerTargets'
+import { socialBookingFactor } from './socialMedia'
 import { staffSkill } from './business'
 import { tieBookingFactors } from './social'
 import { clamp, type Rng } from '../rng'
@@ -152,6 +154,8 @@ export function studioFactors(state: GameState, g: Guest): BookingFactor[] {
     const v = clamp((a.comfort - 30) * 0.12 + (listing(state).appeal - 40) * 0.06, -4, 8)
     if (Math.abs(v) >= 1) out.push({ label: v > 0 ? 'Impressed by your studio' : 'Your studio feels cramped for a guest like them', impact: Math.round(v), visible: true, group: 'prestige' })
   }
+  const buzz = socialBookingFactor(state, g)
+  if (buzz) out.push(buzz)
   if (perks.includes('agent')) out.push({ label: 'Your booking agency’s contacts', impact: 5, visible: true, group: 'relationship' })
   if (perks.includes('transport') && g.fame >= 60) out.push({ label: 'Car and travel arranged for them', impact: 4, visible: true, group: 'timing' })
   if (perks.includes('security') && g.fame >= 75) out.push({ label: 'Professional security on site', impact: 6, visible: true, group: 'safety' })
@@ -278,9 +282,10 @@ export function suggestedGuests(state: GameState, n = 8): Guest[] {
   const reachFame = clamp((Math.log10(L + 10) / 6.3) * 100 + 12, 10, 100)
   const busy = new Set<string>()
   for (const b of state.bookings) if (b.status === 'scheduled') busy.add(b.guestId)
+  const field = targetFor(state)?.themes ?? []
   return state.guests
     .filter((g) => g.id !== 'legend' && g.fame <= reachFame && !busy.has(g.id) && isAvailable(state, g))
-    .map((g) => ({ g, s: (g.interests.some((t) => state.player.interests.includes(t)) ? 20 : 0) + (state.relationships[g.id]?.trust ?? 0) + g.fame * 0.5 }))
+    .map((g) => ({ g, s: (g.interests.some((t) => state.player.interests.includes(t)) ? 20 : 0) + (field.length && g.interests.some((t) => field.includes(t)) ? 18 : 0) + (state.relationships[g.id]?.trust ?? 0) + g.fame * 0.5 }))
     .sort((a, b) => b.s - a.s)
     .slice(0, n)
     .map((x) => x.g)

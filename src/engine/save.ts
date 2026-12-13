@@ -8,6 +8,7 @@ import { emptyBlocs } from './systems/blocs'
 import { emptyNewsroom } from './systems/newsroom'
 import { emptyBusiness } from './systems/business'
 import { generateTies } from './systems/social'
+import { emptySocial } from './systems/socialMedia'
 import type { Guest } from './types'
 import type { GameState } from './types'
 import { SAVE_VERSION } from './types'
@@ -65,6 +66,8 @@ export const MIGRATIONS: Record<number, Migration> = {
   },
   // 15 -> 16: bidding wars and staff poaching start empty
   15: (s) => ({ ...s, bids: [], poach: null }),
+  // 16 -> 17: social media starts with followers in line with the audience
+  16: (s) => ({ ...s, social: emptySocial(Math.round((((s.audience as { totalListeners?: number })?.totalListeners) ?? 0) * 0.3)) }),
 }
 
 export function migrate(raw: Record<string, unknown>): GameState {

@@ -1,3 +1,4 @@
+import { careerDisplay } from '../../engine/content/careerTargets'
 import { VisualArt } from '../components/VisualArt'
 import { ResearchDbCard } from '../components/research'
 import { useRef, useState } from 'react'
@@ -5,7 +6,7 @@ import { setSoundEnabled, soundEnabled } from '../sfx'
 import { storageIsPersistent, useGame } from '../../store/game'
 import { Button, Card, Confirm, Empty, Field, Pill, cx, fmt, inputCls, money } from '../components/kit'
 import { ACHIEVEMENTS } from '../../engine/systems/achievements'
-import { legendDisplay, DATA_SOURCE_RECORDS, LICENSE_RECORDS, realPersonContentAvailable } from '../../engine/licensing'
+import { DATA_SOURCE_RECORDS, LICENSE_RECORDS, realPersonContentAvailable } from '../../engine/licensing'
 import { careerYear, credibility, playerRank } from '../../engine/systems/util'
 import { HOURS_PER_EPISODE } from '../../engine/config'
 import { LEGACY_GOALS, canContinueAfterVictory, legacyScore } from '../../engine/systems/legacy'
@@ -147,7 +148,7 @@ export function SettingsScreen() {
 
 export function HelpScreen() {
   const { game, go, coachHidden, setCoachHidden } = useGame()
-  const legend = legendDisplay(game!.config.realPersonContent)
+  const legend = careerDisplay(game!)
   return (
     <div className="max-w-3xl space-y-4">
       <h1 className="text-2xl font-bold">How to play</h1>
@@ -188,7 +189,7 @@ export function EndScreen() {
   const g = game!
   const won = g.status === 'won'
   const legacy = legacyScore(g)
-  const legend = legendDisplay(g.config.realPersonContent)
+  const legend = careerDisplay(g)
   return (
     <div className="flex min-h-full items-center justify-center p-4">
       <div className="w-full max-w-2xl rounded-2xl border border-line bg-panel p-6 text-center">

@@ -39,6 +39,8 @@ export type InterviewAction =
   | { kind: 'challengeClaim' }
   /** 2.0: confront the guest with their own earlier statements (needs research). */
   | { kind: 'contradiction' }
+  /** 2.0 Phase 9: put a (fictional) listener's question to the guest, once per recording. */
+  | { kind: 'audienceQuestion' }
 
 export const CATEGORY_LABELS: Record<QuestionCategory, string> = {
   friendly: 'Friendly', personal: 'Personal', investigative: 'Investigative', challenging: 'Challenging', humorous: 'Humorous',
@@ -214,6 +216,8 @@ function categoryEffect(state: GameState, s: InterviewSession, g: Guest | undefi
     case 'endorse': p.sat = 7; p.trust = 5; p.eng = 1; p.cred = -1.5; break
     case 'promote': p.sat = 9; p.trust = 4; p.eng = -1; p.cred = -3; p.info = 1; p.viral = (g?.fame ?? 0) / 50; break
     case 'plug': p.sat = 5; p.trust = 2; p.eng = -1.5; p.ent = -1; break
+    // a real listener's question: fresh, a little unpredictable, and guests tend to enjoy it
+    case 'audience': p.eng = 4; p.ent = 2; p.info = 1 + expertise * 2; p.sat = 2; p.trust = 1; p.viral = 1; p.cred = 0.5; break
   }
   return p
 }
@@ -272,6 +276,12 @@ export function takeTurn(state: GameState, action: InterviewAction, rng: Rng): I
     category = 'followup'
     question = 'Earlier you said something that stuck with me. Can we go back to it?'
   }
+  else if (action.kind === 'audienceQuestion') {
+    if (!audienceQuestionAvailable(state, s)) return null
+    s.audienceAsked = true
+    category = 'audience'
+    question = audienceQuestionText(state, s)
+  }
   else if (action.kind === 'letTalk') { category = 'letTalk'; question = '(You sit back and let them run with it.)' }
   else { category = 'interrupt'; question = '(You cut in.) Sorry — let me stop you there.' }
 
@@ -299,7 +309,12 @@ export function takeTurn(state: GameState, action: InterviewAction, rng: Rng): I
   // repetition fatigue: same category three times running is stale
   const count = (s.categoryCounts[category] ?? 0) + 1
   s.categoryCounts[category] = count
-  const repeat = s.lastCategory === category ? 0.55 : count > 2 ? 0.75 : 1
+  // 2.0 Phase 9: fatigue keeps growing with each reuse, so no single move (or pair of moves) dominates
+  const reuse = count <= 2 ? 1 : count === 3 ? 0.78 : count === 4 ? 0.62 : 0.5
+  const repeat = Math.min(reuse, s.lastCategory === category ? 0.55 : 1)
+  // a conversation of nothing but soft moves turns into a puff piece: listeners drift
+  const soft = s.turns.filter((t) => SOFT.has(t.category)).length + (SOFT.has(category) ? 1 : 0)
+  if (s.turns.length >= 3 && soft / (s.turns.length + 1) > 0.6) { p.eng -= 2.5; p.info -= 1.5; p.cred -= 1 }
   // host skill multiplier with diminishing returns
   const skill = 0.65 + (state.player.skills.interviewing / 100) * 0.7
   // guest interest in current theme
@@ -348,6 +363,31 @@ export function takeTurn(state: GameState, action: InterviewAction, rng: Rng): I
   } else if (s.round >= s.maxRounds) s.ended = 'completed'
   if (s.ended) finalizeMetrics(state, s)
   return turn
+}
+
+const SOFT = new Set<string>(['friendly', 'letTalk', 'endorse', 'promote', 'plug'])
+
+export const AUDIENCE_Q_MIN_LISTENERS = 200
+
+export function audienceQuestionAvailable(state: GameState, s: InterviewSession): boolean {
+  return !s.audienceAsked && !s.ended && state.audience.totalListeners >= AUDIENCE_Q_MIN_LISTENERS
+}
+
+const FAN_NAMES = ['Dana from Halifax', 'Marco, a long-time listener', 'Priya in Leeds', 'a nurse on night shift', 'Jules, a student', 'a trucker called Hal', 'Rosa from the Discord', 'Kai, who listens on the bus']
+const FAN_QUESTIONS = [
+  'What do you wish more people understood about {t}?',
+  'What’s one thing about {t} you changed your mind on?',
+  'How do you stay sane doing what you do?',
+  'If you could give your younger self one piece of advice about {t}, what would it be?',
+  'What’s the funniest thing that ever went wrong for you?',
+  'What should a regular person actually do about {t}?',
+]
+
+/** A fictional listener's question (text only, from its own stream). */
+export function audienceQuestionText(state: GameState, s: InterviewSession): string {
+  const r = new Rng(hashSeed(`${state.seed}:${state.week}:${s.bookingId}:fanq`))
+  const t = themeName(s.currentTheme).toLowerCase()
+  return `A listener question from ${r.pick(FAN_NAMES)}: “${r.pick(FAN_QUESTIONS).replace('{t}', t)}”`
 }
 
 /** Marks the booking as recorded this week (publish-date terms count from here). */

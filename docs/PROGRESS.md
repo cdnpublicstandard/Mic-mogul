@@ -1,5 +1,30 @@
 # Progress
 
+## Career Expansion v3 checks (actually executed on 2026-12-12/13)
+| Check | Command | Result |
+|---|---|---|
+| Package | `git apply --check` on the three supplied patches | none applied to the current code (they target 1.2.x / visual v2); merged by hand. Real-name roster and Canva export kept out of the repo |
+| Unit tests | `npx vitest run src/engine/careerTargets.test.ts` | **18 / 18 passed** (data validation; level mismatch refused; no owner reference names in content; classic and broadcast careers keep the license path; for each of the ten targets: identity, network, starting money, gates, preferred terms, lead time, final evaluation (wrong guest, off-topic, low quality, walkout, then a win); wrong terms are harder; story beats; determinism) |
+| Ten-path sim, first run | `.scratch/targets.ts`, 21 careers per target (3 per bot strategy), 1,040 weeks | Beginner 67–86% (Venture median win week 648, others 104–282); Expert 10–62%; the sensational bot won **0 of 15** Beginner careers; 0 bankruptcies |
+| Diagnosis | `.scratch/tgdiag.ts` (failed gates at the deadline) | losses were the credibility gate, the target's key skill (bots and Quick mode trained only the 7 core skills, never e.g. Business Management or Humour), and MOSAIC's referrals |
+| Fixes | | bots and Quick-mode autopilot train the target's key skill until 3 above its minimum; credibility gates lowered (Beginner 48/46/59/47/55 → 40/36/50/38/45; Expert 68/70/80/75/78 → 64/70/70/72/73); MOSAIC referrals 2 → 1 |
+| Ten-path sim, after fixes | same | **Beginner:** Venture 90, Culinary 95, Cosmic 86, Action Sports 90, Broadcast 81 (median win week 113–166). **Expert:** Improv 43, Court 52, Street Art 29, Screen 29, Songwriter 24 (median win week 310–612). Sensational bot 27% on Beginner, 0% on Expert. 0 bankruptcies; 3 health retirements in 210 |
+| Unit tests (all) | `npm test` | **241 / 241 passed** |
+| Browser + accessibility | `npm run test:e2e` | **34 / 34 passed** (desktop and phone; axe WCAG AA on every main screen in both themes) |
+| Lint / build | `npm run lint`, `npm run build` | 0 errors (12 existing warnings); build OK |
+
+Open balance notes: Expert median final cash is $3–9M (late-game money, spec §21, is Phase 10 work). The sensational style cannot win an Expert target (credibility gates 64+); that is by design for now.
+
+## 2.0 Phase 9 checks (actually executed on 2026-12-12/13)
+| Check | Command | Result |
+|---|---|---|
+| Type check / lint / build | `npm run typecheck`, `npm run lint`, `npm run build` | clean; lint 0 errors |
+| Unit tests | `npx vitest run src/engine/phase9.test.ts` | **15 / 15 passed** (feed posts are fictional and never from protected guests; replies, clips, polls, statements; reply limits and energy; listener question once per session and needs 200 listeners; fact-check cost, refusal without cash, editor's notes; soft-only interviews penalised; repetition fatigue; v16→v17 migration; determinism) |
+| Dominance check | `.scratch/dominance.ts`, 200 interviews per policy | quality: varied 68.1, friendly/let-talk 53.3, let-talk only 52.1, humour only 57.7 |
+| Ablation | `.scratch/abl.ts`, 49 normal careers each | all features 63.3%; without social 63.3; without fact-check 59.2; **without listener question 53.1** → listener question weakened (engagement +1, loyalty ×1.002, smaller interview effects); all features after: **49.0%** |
+| Standard sim | `npm run simulate -- 80 1040 reports/sim.json` | first **67.5%**; final **58.8%**, bankruptcy 0%; balanced 66.7, grinder 41.7, sensational 25, credible 81.8, networker 100, left 36.4, right 63.6; beginner 85.7, normal 64.7, professional 50, expert 57.1, legendary 21.4 |
+| Political symmetry | `npm run lean-check -- 40 0` | left 18 vs right 13 wins; discordant pairs 10 vs 5 (two-sided sign test p≈0.30, within noise; the standard sim leaned the other way, 36 vs 64) |
+
 ## 2.0 Phase 8 checks (actually executed on 2026-12-12)
 | Check | Command | Result |
 |---|---|---|

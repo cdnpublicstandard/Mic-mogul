@@ -3,7 +3,7 @@
 import type { GameState } from '../engine/types'
 import type { Screen } from '../store/game'
 import { HOURS_PER_EPISODE } from '../engine/config'
-import { legendDisplay } from '../engine/licensing'
+import { careerDisplay } from '../engine/content/careerTargets'
 
 export interface CoachStep {
   id: string
@@ -16,7 +16,7 @@ export interface CoachStep {
 
 export function coachSteps(g: GameState, visited: readonly Screen[]): CoachStep[] {
   const seen = (s: Screen) => visited.includes(s)
-  const legend = legendDisplay(g.config.realPersonContent)
+  const legend = careerDisplay(g)
   const published = g.episodes.length > 0
   const guestEpisode = g.episodes.some((e) => e.guestId)
   const recording = !!g.activeInterview

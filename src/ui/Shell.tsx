@@ -10,7 +10,7 @@ import { Coach } from './components/Coach'
 import { dateLabel, playerRank, careerYear } from '../engine/systems/util'
 import { episodesThisWeek, recordingCapacity } from '../engine/systems/episodes'
 import { upcomingBookings } from '../engine/systems/booking'
-import { legendDisplay } from '../engine/licensing'
+import { careerDisplay } from '../engine/content/careerTargets'
 import type { GameState, LogEntry } from '../engine/types'
 import { EndScreen, HelpScreen, AchievementsScreen, HistoryScreen, SavesScreen, SettingsScreen } from './screens/Meta'
 
@@ -24,6 +24,7 @@ const InterviewScreen = named(() => import('./screens/Studio'), 'InterviewScreen
 const PublishScreen = named(() => import('./screens/Studio'), 'PublishScreen')
 const Episodes = named(() => import('./screens/Studio'), 'Episodes')
 const AudienceScreen = named(() => import('./screens/Analytics'), 'AudienceScreen')
+const SocialScreen = named(() => import('./components/social'), 'SocialScreen')
 const ReputationScreen = named(() => import('./screens/Analytics'), 'ReputationScreen')
 const Competitors = named(() => import('./screens/World'), 'Competitors')
 const NewsScreen = named(() => import('./screens/World'), 'NewsScreen')
@@ -54,7 +55,7 @@ const NAV: NavGroup[] = [
     { id: 'guests', label: 'Guests', icon: '👥' }, { id: 'studio', label: 'Record', icon: '🎙️' }, { id: 'episodes', label: 'Episodes', icon: '📼' },
   ] },
   { group: 'Insights', items: [
-    { id: 'audience', label: 'Audience', icon: '🎧' }, { id: 'reputation', label: 'Reputation & politics', icon: '⚖️' }, { id: 'competitors', label: 'Rankings', icon: '📈' }, { id: 'news', label: 'News & trends', icon: '📰' },
+    { id: 'audience', label: 'Audience', icon: '🎧' }, { id: 'social', label: 'Social media', icon: '📱' }, { id: 'reputation', label: 'Reputation & politics', icon: '⚖️' }, { id: 'competitors', label: 'Rankings', icon: '📈' }, { id: 'news', label: 'News & trends', icon: '📰' },
   ] },
   { group: 'Business', items: [
     { id: 'finance', label: 'Finances', icon: '💵' }, { id: 'sponsors', label: 'Sponsors', icon: '🤝' }, { id: 'equipment', label: 'Studio & gear', icon: '🎚️' }, { id: 'company', label: 'Company', icon: '🏢' },
@@ -108,7 +109,7 @@ export function Shell() {
   }
   const eps = episodesThisWeek(g)
   const cap = recordingCapacity(g)
-  const legend = legendDisplay(g.config.realPersonContent)
+  const legend = careerDisplay(g)
   return (
     <div className="flex h-full flex-col">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line bg-panel px-3 py-2">
@@ -184,6 +185,7 @@ function ScreenView({ screen }: { screen: Screen }) {
     case 'publish': return <PublishScreen />
     case 'episodes': return <Episodes />
     case 'audience': return <AudienceScreen />
+    case 'social': return <SocialScreen />
     case 'reputation': return <ReputationScreen />
     case 'competitors': return <Competitors />
     case 'news': return <NewsScreen />

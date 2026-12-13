@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { GuestFace, ShowCover } from '../art'
 import { useGame } from '../../store/game'
-import { Button, Card, Confirm, Empty, Field, Meter, Pill, Ring, Stars, cx, fmt, inputCls } from '../components/kit'
+import { Button, Card, Confirm, Empty, Field, Meter, Pill, Ring, Stars, cx, fmt, inputCls, money } from '../components/kit'
 import { QUICK_PUBLISH } from '../../engine/systems/autopilot'
 import { guestById, themeName } from '../../engine/systems/util'
 import { upcomingBookings, weekLabel } from '../../engine/systems/booking'
 import { canRecord, episodesThisWeek, recordingCapacity } from '../../engine/systems/episodes'
-import { CATEGORY_LABELS, interviewOutcomeText, suggestedQuestions, classifyQuestion } from '../../engine/systems/interview'
+import { CATEGORY_LABELS, interviewOutcomeText, suggestedQuestions, classifyQuestion, audienceQuestionAvailable } from '../../engine/systems/interview'
 import { THEMES } from '../../engine/content/themes'
 import type { Episode } from '../../engine/types'
-import { legendDisplay } from '../../engine/licensing'
+import { careerDisplay } from '../../engine/content/careerTargets'
 import { FINAL_SUCCESS } from '../../engine/systems/endgame'
 import { callbackAvailable, MAX_PACKS, PREP_PACKS, readTheRoom, type PrepFocus } from '../../engine/systems/prep'
 import type { Booking } from '../../engine/types'
@@ -18,7 +18,7 @@ import { DropsNote } from '../components/market'
 import { CoveringNote } from '../components/newsroom'
 import { compliantOptions, mustHold, publishBreaches } from '../../engine/systems/contracts'
 import { trendingTopics } from '../../engine/systems/topics'
-import { claimById, claimHint, contradictionKnown } from '../../engine/systems/conversation'
+import { claimById, claimHint, contradictionKnown, factCheckCost } from '../../engine/systems/conversation'
 
 /** Finished recordings waiting for their release date. */
 function HeldRecordings() {
@@ -65,7 +65,7 @@ function PrepControls({ b }: { b: Booking }) {
 
 const Q_ICON: Record<string, string> = {
   friendly: '🤝', personal: '💬', investigative: '🔍', challenging: '🎯', humorous: '😂', philosophical: '🤔', technical: '⚙️',
-  political: '🏛️', controversial: '🌶️', emotional: '❤️', adversarial: '⚔️', evidence: '📑', followup: '↪️', letTalk: '🤫', interrupt: '✋', changeTopic: '🔀', callback: '🔁', custom: '✍️',
+  political: '🏛️', controversial: '🌶️', emotional: '❤️', adversarial: '⚔️', evidence: '📑', followup: '↪️', letTalk: '🤫', interrupt: '✋', changeTopic: '🔀', callback: '🔁', custom: '✍️', audience: '🙋',
 }
 const MOOD: Record<string, string> = { good: '😀', ok: '🙂', bad: '😬' }
 
@@ -204,7 +204,7 @@ export function InterviewScreen() {
   if (!s) return <Card><Empty>No recording in progress. <Button size="sm" onClick={() => go('studio')}>Go to the studio</Button></Empty></Card>
   const guest = s.guestId ? guestById(g, s.guestId) : null
   const opts = suggestedQuestions(g, s, g.seed + g.week)
-  const legend = legendDisplay(g.config.realPersonContent)
+  const legend = careerDisplay(g)
   const name = guest ? (s.isLegend ? legend.name : guest.name) : 'Solo'
   const preview = custom.trim() ? classifyQuestion(custom) : null
   const quick = g.config.playStyle === 'quick'
@@ -264,6 +264,7 @@ export function InterviewScreen() {
                 {!quick && <Button size="sm" onClick={() => dispatch({ type: 'turn', action: { kind: 'callback' } })} disabled={!callbackAvailable(s)} title="Go back to an earlier strong answer. Once per interview.">🔁 Call back</Button>}
                 {!quick && <Button size="sm" onClick={() => dispatch({ type: 'turn', action: { kind: 'evidence' } })}>📑 Request evidence</Button>}
                 <Button size="sm" onClick={() => dispatch({ type: 'turn', action: { kind: 'letTalk' } })}>🤫 Let them talk</Button>
+                {audienceQuestionAvailable(g, s) && <Button size="sm" onClick={() => dispatch({ type: 'turn', action: { kind: 'audienceQuestion' } })} title="Read out a question a listener sent in. Once per recording; guests usually enjoy it and listeners love being heard.">🙋 Listener question</Button>}
                 {!quick && <Button size="sm" onClick={() => dispatch({ type: 'turn', action: { kind: 'interrupt' } })}>✋ Interrupt</Button>}
                 {guest && <Button size="sm" onClick={() => dispatch({ type: 'turn', action: { kind: 'endorse' } })} title="Agree with them on air. Guests love it; you will be seen as sharing their views.">👍 Agree</Button>}
                 {guest && !quick && <Button size="sm" onClick={() => dispatch({ type: 'turn', action: { kind: 'promote' } })} title="Actively promote their cause or project. Strong political signal; you look less independent.">📣 Promote</Button>}
@@ -341,6 +342,7 @@ export function PublishScreen() {
   const [headline, setHeadline] = useState<Episode['headlineStyle']>('descriptive')
   const [clips, setClips] = useState(2)
   const [cut, setCut] = useState(false)
+  const [factCheck, setFactCheck] = useState(false)
   const [confirmShelve, setConfirmShelve] = useState(false)
   const quick = g.config.playStyle === 'quick'
   const [custom, setCustomise] = useState(false)
@@ -374,6 +376,7 @@ export function PublishScreen() {
       </div>
     )
   }
+  const untested = s ? Math.max(0, (s.claimsMade?.length ?? 0) - (s.tested?.length ?? 0)) : 0
   if (!s || !s.ended) return <Card><Empty>Nothing to publish yet. <Button size="sm" onClick={() => go('studio')}>Go to the studio</Button></Empty></Card>
   return (
     <div className="space-y-4">
@@ -391,6 +394,7 @@ export function PublishScreen() {
             </Field>
             <Field label={`Short clips to cut: ${clips}`} hint={`You have ${s?.turns.filter((t) => t.clip).length ?? 0} clip-worthy moments. Clips beyond that are padding and do little. Each clip costs a little energy; works best on short-video platforms.`}><input type="range" min={0} max={6} value={clips} onChange={(e) => setClips(Number(e.target.value))} /></Field>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={cut} onChange={(e) => setCut(e.target.checked)} /> Cut the most controversial moments</label>
+            {guest && <label className="flex items-center gap-2 text-sm" title="Claims you did not test on air go out with an editor's note instead of a free pass. Proud guests may not love it."><input type="checkbox" checked={factCheck} onChange={(e) => setFactCheck(e.target.checked)} /> Fact-check before release ({money(factCheckCost(g))}{untested > 0 ? `, ${untested} claim${untested === 1 ? '' : 's'} not tested on air` : ''})</label>}
           </div>
         </Card>
         {guest && <Card title="Agreement and framing">
@@ -410,7 +414,7 @@ export function PublishScreen() {
         </Card>
       </div>
       <div className="flex gap-2">
-        <Button variant="primary" onClick={() => publish({ type: 'publish', options: { title, editLevel, headlineStyle: headline, clips, cutControversy: cut } })}>🚀 Publish episode</Button>
+        <Button variant="primary" onClick={() => publish({ type: 'publish', options: { title, editLevel, headlineStyle: headline, clips, cutControversy: cut, factCheck } })}>🚀 Publish episode</Button>
         {guest && <Button onClick={() => { const r = dispatch({ type: 'holdRecording' }); if (r.ok) go('studio'); else toast(r.message ?? '', 'bad') }} title="Keep it to publish in a later week (up to 8 weeks).">⏳ Hold for later</Button>}
         <Button variant="danger" onClick={() => setConfirmShelve(true)}>Shelve recording</Button>
       </div>

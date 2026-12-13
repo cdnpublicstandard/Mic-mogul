@@ -11,7 +11,7 @@ import { travelCost } from '../../engine/systems/contracts'
 import { TermsList, TopicBadge } from '../components/v2'
 import { TIE_WINDOW, tiesOf } from '../../engine/systems/social'
 import type { BookingResult, Guest, GameState } from '../../engine/types'
-import { legendDisplay } from '../../engine/licensing'
+import { careerDisplay } from '../../engine/content/careerTargets'
 import { PitchesCard } from '../components/market'
 import { BiddingCard } from '../components/bidding'
 import { GROUP_ICON, GROUP_LABEL, priorities } from '../../engine/systems/guestDecision'
@@ -44,7 +44,7 @@ function GuestCard({ guest, quick, result, onInvite }: { guest: Guest; quick: bo
       <div className="flex items-center gap-3">
         <GuestFace g={g} guest={guest} size={52} />
         <div className="min-w-0">
-          <div className="truncate font-semibold">{guest.name}{guest.isLegendCircle && <span title={`Knows ${legendDisplay(g.config.realPersonContent).name}`}> 🏆</span>}</div>
+          <div className="truncate font-semibold">{guest.name}{guest.isLegendCircle && <span title={`Knows ${careerDisplay(g).name}`}> 🏆</span>}</div>
           <div className="truncate text-xs text-muted">{guest.title}</div>
           <div className="text-xs"><Stars value={guest.fame} label="Fame" />{r && r.trust > 10 ? <span className="ml-1 text-good" title="You get on well">🤝</span> : null}</div>
         </div>
@@ -92,7 +92,7 @@ function QuickGuests() {
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Guests</h1>
-      <p className="text-sm text-muted">Tap <b>Invite</b>: topics and fee are picked for you. 🏆 marks people who know {legendDisplay(g.config.realPersonContent).name}; befriending them opens doors.</p>
+      <p className="text-sm text-muted">Tap <b>Invite</b>: topics and fee are picked for you. 🏆 marks people who know {careerDisplay(g).name}; befriending them opens doors.</p>
       <BiddingCard />
       <PitchesCard />
       <Card title="⭐ Good fits right now">
@@ -122,7 +122,7 @@ function DetailedGuests() {
   const [sort, setSort] = useState<'fame' | 'name' | 'relationship' | 'expertise'>('fame')
   const [onlyKnown, setOnlyKnown] = useState(false)
   const [maxFame, setMaxFame] = useState(100)
-  const legend = legendDisplay(g.config.realPersonContent)
+  const legend = careerDisplay(g)
   const list = useMemo(() => {
     const needle = q.trim().toLowerCase()
     return g.guests
@@ -252,7 +252,7 @@ export function GuestProfile({ guest }: { guest: Guest }) {
       ) : <p className="text-sm text-muted">You have never interacted.</p>}
       {mutual.length > 0 && <p className="mt-2 text-sm">Mutual connections: {mutual.map((m) => <button key={m.id} className="mr-1 underline" onClick={() => selectGuest(m.id)}>{m.name}</button>)}</p>}
       <h3 className="mb-1 mt-3 text-sm font-semibold">Known associates</h3>
-      <div className="flex flex-wrap gap-1 text-xs">{guest.connections.slice(0, 10).map((id) => { const c = guestById(g, id); if (!c) return null; return id === g.endgame.legendGuestId ? <Pill key={id} tone="warn">Knows {legendDisplay(g.config.realPersonContent).name}</Pill> : <button key={id} className="rounded border border-line px-1.5 py-0.5 hover:border-accent" onClick={() => selectGuest(id)}>{c.name}</button> })}</div>
+      <div className="flex flex-wrap gap-1 text-xs">{guest.connections.slice(0, 10).map((id) => { const c = guestById(g, id); if (!c) return null; return id === g.endgame.legendGuestId ? <Pill key={id} tone="warn">Knows {careerDisplay(g).name}</Pill> : <button key={id} className="rounded border border-line px-1.5 py-0.5 hover:border-accent" onClick={() => selectGuest(id)}>{c.name}</button> })}</div>
       {publicTies.length > 0 && (
         <>
           <h3 className="mb-1 mt-3 text-sm font-semibold">Public allies and rivals</h3>

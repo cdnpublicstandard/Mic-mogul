@@ -141,7 +141,12 @@ export function openerFor(state: GameState, g: Guest): string | undefined {
 }
 
 /** Publishing consequences of what was said and tested on air. */
-export function conversationAftermath(state: GameState, s: InterviewSession, rng: Rng): { misinformation: number; factChecks: number } {
+/** Cost of a pre-release fact-check (2.0 Phase 9). */
+export function factCheckCost(state: GameState): number {
+  return Math.round(Math.min(2_500, 150 + state.audience.totalListeners * 0.002))
+}
+
+export function conversationAftermath(state: GameState, s: InterviewSession, rng: Rng, factCheck = false): { misinformation: number; factChecks: number; editorNotes: number } {
   const g = s.guestId ? guestById(state, s.guestId) : undefined
   let misinformation = 0
   if (s.openClaim) {
@@ -149,9 +154,12 @@ export function conversationAftermath(state: GameState, s: InterviewSession, rng
     if (c && c.truth !== 'true') (s.unaddressed ??= []).push(c.id)
     s.openClaim = null
   }
+  let editorNotes = 0
   for (const id of s.unaddressed ?? []) {
     const c = claimById(g, id)
     if (!c) continue
+    // checked before release: the claim goes out with an editor's note instead of a free pass
+    if (factCheck) { editorNotes++; addTrait(state, 'accuracy', 0.4); addRep(state, 'journalists', 0.4); continue }
     if (c.truth === 'false') { misinformation++; addTrait(state, 'accuracy', -2); addRep(state, 'journalists', -1.5) }
     else addTrait(state, 'accuracy', -0.6)
   }
@@ -170,10 +178,12 @@ export function conversationAftermath(state: GameState, s: InterviewSession, rng
     openCrisis(state, `Your show aired a false claim by ${g?.name ?? 'a guest'}`, 'Fact-checkers say you let a false claim go unchallenged. (Fictional.)', 25 + misinformation * 10, 'verified', null)
     log(state, 'bad', 'Critics say you gave a false claim a free pass.')
   }
+  if (g && editorNotes && g.persona) rel(state, g.id).respect -= g.persona.ego * 4 // proud guests dislike being annotated
+  if (editorNotes) log(state, 'info', `Your fact-check flagged ${editorNotes === 1 ? 'a doubtful claim' : `${editorNotes} doubtful claims`}. The episode carries an editor’s note.`)
   if (factChecks) log(state, 'good', `You tested ${factChecks === 1 ? 'a claim' : `${factChecks} claims`} on air that did not hold up. Listeners trust you more for it.`)
   else if (misinformation) log(state, 'bad', `${g?.name ?? 'Your guest'} made a claim on air that you let pass. It does not hold up.`)
   state.flags.factChecks = ((state.flags.factChecks as number) ?? 0) + factChecks
-  return { misinformation, factChecks }
+  return { misinformation, factChecks, editorNotes }
 }
 
 export const clampTrust = (v: number) => clamp(v, 0, 100)

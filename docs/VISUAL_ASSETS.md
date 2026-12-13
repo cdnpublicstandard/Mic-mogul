@@ -25,6 +25,9 @@ The owner's visual library v2 (`Mic_Mogul_Visual_Library_v2.zip`, 2026-12-12) is
 | Legend invitation | eligibility or a booked Legend interview | The Legend screen |
 | Feud art | an active rival feud | Feud card |
 | Navigation icons (21) | — | Main navigation |
+| Career target emblems (10, v3) | the chosen ultimate interview target | Career picker, Objective, Dashboard goal, target's guest face |
+
+`careers-v3/` holds ten geometric emblem SVGs from the Career Expansion v3 package (no photos, no likenesses, no embedded scripts or images) plus its manifest. The package's Canva HTML export is not in the repo because it names real people. Files under `public/assets`: 505 = the 494 earlier files, unchanged, plus 10 emblems and the manifest. (The 4 photos with unverified rights remain outside the public repo, as before.)
 
 Art never creates events, stats or headlines: images appear only when the matching state exists.
 

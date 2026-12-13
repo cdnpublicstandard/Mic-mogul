@@ -6,7 +6,9 @@ import { CATEGORIES, PLATFORMS, PODCAST_FORMATS } from '../../engine/content/cat
 import { THEMES } from '../../engine/content/themes'
 import { randomPlayerInput, type NewGameInput } from '../../engine/systems/newGame'
 import { hashSeed } from '../../engine/rng'
-import type { Difficulty, PlayStyle, PoliticalAxis } from '../../engine/types'
+import type { PlayStyle, PoliticalAxis } from '../../engine/types'
+import type { CareerLevel, CareerTargetId } from '../../engine/content/careerTargets'
+import { DEFAULT_TARGET, TargetPicker } from '../components/targets'
 import { legendDisplay } from '../../engine/licensing'
 import { checkPack, type PackCheck } from '../../engine/content/packs'
 
@@ -120,7 +122,9 @@ export function NewCareer() {
   const [style, setStyle] = useState<PlayStyle | null>(null)
   const [full, setFull] = useState(false)
   const [form, setForm] = useState(() => randomPlayerInput(seed))
-  const [difficulty, setDifficulty] = useState<Difficulty>('normal')
+  const [level, setLevel] = useState<CareerLevel>('beginner')
+  const [targetId, setTargetId] = useState<CareerTargetId>(DEFAULT_TARGET)
+  const pickTarget = (l: CareerLevel, t: CareerTargetId) => { setLevel(l); setTargetId(t) }
   const [limit, setLimit] = useState<number | null>(20)
   const [pack, setPack] = useState<{ file: string; check: PackCheck } | null>(null)
   const packInput = useRef<HTMLInputElement>(null)
@@ -137,7 +141,7 @@ export function NewCareer() {
   const steps = ['Character', 'Personality & outlook', 'Podcast', 'Career settings']
   const valid = p.name.trim().length > 1 && pc.name.trim().length > 1 && p.interests.length > 0
   const begin = () => {
-    const input: NewGameInput = { seed, difficulty, playStyle: style ?? 'indepth', careerLimitYears: limit, player: { ...p, name: p.name.trim().slice(0, 40) }, podcast: { ...pc, name: pc.name.trim().slice(0, 60) }, contentPacks: pack?.check.pack ? [pack.check.pack] : [] }
+    const input: NewGameInput = { seed, difficulty: level, careerTargetId: targetId, playStyle: style ?? 'indepth', careerLimitYears: limit, player: { ...p, name: p.name.trim().slice(0, 40) }, podcast: { ...pc, name: pc.name.trim().slice(0, 60) }, contentPacks: pack?.check.pack ? [pack.check.pack] : [] }
     start(input)
   }
   return (
@@ -171,12 +175,8 @@ export function NewCareer() {
           <div className="flex max-h-40 flex-wrap gap-1 overflow-auto">
             {THEMES.map((t) => { const on = p.interests.includes(t.id); return <button key={t.id} aria-pressed={on} onClick={() => setP({ interests: on ? p.interests.filter((x) => x !== t.id) : [...p.interests, t.id].slice(-5) })} className={cx('rounded-full border px-2 py-0.5 text-xs', on ? 'border-accent bg-accent text-on-accent' : 'border-line text-muted hover:text-ink')}>{t.name}</button> })}
           </div>
-          <h3 className="mb-2 mt-4 text-sm font-semibold">Challenge</h3>
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Challenge">
-            {([['beginner', '🙂 Relaxed'], ['normal', '😎 Normal'], ['professional', '🔥 Tough']] as [Difficulty, string][]).map(([d, l]) => (
-              <button key={d} role="radio" aria-checked={difficulty === d} onClick={() => setDifficulty(d)} className={cx('rounded-xl border px-4 py-2 text-sm', difficulty === d ? 'border-accent bg-panel2 font-semibold' : 'border-line text-muted')}>{l}</button>
-            ))}
-          </div>
+          <h3 className="mb-2 mt-4 text-sm font-semibold">Who is your ultimate interview?</h3>
+          <TargetPicker level={level} target={targetId} onChange={pickTarget} />
           <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
             <div className="flex gap-2"><Button onClick={() => setStyle(null)}>Back</Button><Button variant="ghost" onClick={() => setFull(true)}>Customise everything…</Button></div>
             <Button variant="primary" disabled={!valid} onClick={begin}>🎙️ Launch the podcast</Button>
@@ -291,12 +291,9 @@ export function NewCareer() {
       )}
       {step === 3 && (
         <Card>
+          <h3 className="mb-2 text-sm font-semibold">Career level and ultimate interview</h3>
+          <div className="mb-4"><TargetPicker level={level} target={targetId} onChange={pickTarget} /></div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Difficulty" hint="Affects money, time, competition, booking difficulty, costs and the endgame threshold.">
-              <select className={inputCls} value={difficulty} onChange={(e) => setDifficulty(e.target.value as Difficulty)}>
-                {['beginner', 'normal', 'professional', 'expert', 'legendary'].map((d) => <option key={d} value={d}>{d[0].toUpperCase() + d.slice(1)}</option>)}
-              </select>
-            </Field>
             <Field label="Career time limit">
               <select className={inputCls} value={limit ?? 0} onChange={(e) => setLimit(Number(e.target.value) || null)}>
                 <option value={10}>10 years</option><option value={20}>20 years (recommended)</option><option value={30}>30 years</option><option value={0}>No limit</option>

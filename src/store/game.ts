@@ -9,7 +9,7 @@ import { deserialize, listSlots, loadSlot, saveSlot, deleteSlot, serialize, type
 export type Screen =
   | 'dashboard' | 'planner' | 'guests' | 'studio' | 'interview' | 'publish' | 'episodes' | 'audience' | 'reputation'
   | 'competitors' | 'news' | 'finance' | 'sponsors' | 'equipment' | 'company' | 'personal' | 'crisis' | 'objective' | 'achievements'
-  | 'history' | 'saves' | 'settings' | 'help'
+  | 'history' | 'saves' | 'settings' | 'help' | 'social'
 
 export interface Toast { id: number; text: string; kind: 'info' | 'good' | 'bad' }
 

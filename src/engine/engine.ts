@@ -8,7 +8,7 @@ import { weeklySocial } from './systems/social'
  * which clones, runs the deterministic systems, and returns { state, message }.
  * Batch simulations call the mutable `*Mut` functions directly for speed.
  */
-import type { CampaignKind, GameState, Skill, TimeAllocation, WorldMode } from './types'
+import type { CampaignKind, GameState, Skill, SocialReply, TimeAllocation, WorldMode } from './types'
 import { HOURS_PER_EPISODE } from './config'
 import { audienceSummary, weeklyAudience } from './systems/audience'
 import { acceptCounter, inviteGuest, weeklyBids, weeklyBookings, type InvitationInput } from './systems/booking'
@@ -28,6 +28,7 @@ import { acceptSponsor, borrow, buyEquipment, declineSponsor, dropSponsor, findD
 import { availableCash, moveProperty, toggleSublet, togglePerk } from './systems/assets'
 import { improveBid, withdrawBid } from './systems/bidding'
 import { respondToPoach, weeklyRivalBusiness } from './systems/rivalry'
+import { promoteBooking, releaseClip, replyToPost, socialStatement, startPoll, weeklySocialMedia } from './systems/socialMedia'
 import { startInterview, startSolo, takeTurn, type InterviewAction } from './systems/interview'
 import { setPlan, setTrainingFocus, weeklyPersonal } from './systems/personal'
 import { resolveDecision, resolveTip, weeklyDecisions, weeklyWorld } from './systems/world'
@@ -93,6 +94,12 @@ export type Action =
   | { type: 'improveBid'; bidId: string; fee?: number; travel?: boolean; editApproval?: boolean }
   | { type: 'withdrawBid'; bidId: string }
   | { type: 'poachResponse'; match: boolean }
+  /** 2.0 Phase 9: social media */
+  | { type: 'socialReply'; postId: string; reply: SocialReply }
+  | { type: 'releaseClip'; episodeId: string }
+  | { type: 'promoteBooking'; bookingId: string }
+  | { type: 'startPoll'; options: string[] }
+  | { type: 'socialStatement'; kind: 'correction' | 'address' }
   | { type: 'borrow'; amount: number }
   | { type: 'repay'; amount: number }
   | { type: 'acceptSponsor'; sponsorId: string }
@@ -260,6 +267,11 @@ export function applyMut(state: GameState, action: Action): { message: string | 
     case 'improveBid': { err(improveBid(state, action.bidId, { fee: action.fee, travel: action.travel, editApproval: action.editApproval }, availableCash(state))); break }
     case 'withdrawBid': err(withdrawBid(state, action.bidId)); break
     case 'poachResponse': err(respondToPoach(state, action.match)); break
+    case 'socialReply': err(replyToPost(state, action.postId, action.reply)); break
+    case 'releaseClip': err(releaseClip(state, action.episodeId)); break
+    case 'promoteBooking': err(promoteBooking(state, action.bookingId)); break
+    case 'startPoll': err(startPoll(state, action.options)); break
+    case 'socialStatement': err(socialStatement(state, action.kind)); break
     case 'sellEquipment': err(sellEquipment(state, action.id)); break
     case 'upgradeStudio': err(upgradeStudio(state)); break
     case 'borrow': err(borrow(state, action.amount)); if (ok) state.flags.hadDebt = true; break
@@ -351,6 +363,7 @@ function advanceWeekMut(state: GameState, rng: ReturnType<typeof rngOf>): string
   weeklyCrises(state, rng)
   weeklyPress(state, rng)
   weeklySocial(state, rng)
+  weeklySocialMedia(state)
   weeklyDecisions(state, rng)
   generateSponsorOffers(state, rng)
   // fame and influence drift toward targets implied by reach and credibility

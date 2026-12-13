@@ -2,8 +2,9 @@ import { VisualArt } from '../components/VisualArt'
 import { useState } from 'react'
 import { useGame } from '../../store/game'
 import { Button, Card, Confirm, Field, Meter, Pill, Ring, cx, inputCls } from '../components/kit'
-import { legendAccess, legendProgressPct, type LegendTerms } from '../../engine/systems/endgame'
-import { legendDisplay } from '../../engine/licensing'
+import { finalRequirements, legendAccess, legendProgressPct, type LegendTerms } from '../../engine/systems/endgame'
+import { careerDisplay, targetEpisodes, targetFor } from '../../engine/content/careerTargets'
+import { TargetArt } from '../components/targets'
 import { guestById, themeName } from '../../engine/systems/util'
 import { weekLabel } from '../../engine/systems/booking'
 import { LEGACY_GOALS } from '../../engine/systems/legacy'
@@ -11,7 +12,10 @@ import { LEGACY_GOALS } from '../../engine/systems/legacy'
 export function ObjectiveScreen() {
   const { game, dispatch, toast, go, selectGuest } = useGame()
   const g = game!
-  const legend = legendDisplay(g.config.realPersonContent)
+  const legend = careerDisplay(g)
+  const t = targetFor(g)
+  const known = g.endgame.arc.noticedWeek !== null
+  const pref = t?.prefers ?? { location: 'theirStudio' as const, length: 'three' as const, editorial: 'noEdits' as const }
   const lg = guestById(g, g.endgame.legendGuestId)!
   const acc = legendAccess(g)
   const booking = g.bookings.find((b) => b.isLegend && b.status === 'scheduled')
@@ -25,8 +29,8 @@ export function ObjectiveScreen() {
   const arc = g.endgame.arc
   const spot = { great: 'went really well', fine: 'went fine', rough: 'was rough', declined: 'declined' } as const
   const arcSteps: [string, boolean, string][] = [
-    ['Noticed', arc.noticedWeek !== null, arc.noticedWeek !== null ? `${legend.name} mentioned your show (${weekLabel(g, arc.noticedWeek)}).` : 'Reach 100,000 listeners and an access score within 14 of the threshold.'],
-    ['Guest spot', arc.guestSpotResult !== null, arc.guestSpotResult ? `Invitation to their show: ${spot[arc.guestSpotResult]}.` : 'After being noticed, with fame 40+, an invitation to appear on their show may come. Optional.'],
+    ['Noticed', arc.noticedWeek !== null, arc.noticedWeek !== null ? `${legend.name} noticed your show (${weekLabel(g, arc.noticedWeek)}).` : `Reach ${(t ? Math.max(2_000, Math.round(t.listeners * 0.4)) : 100_000).toLocaleString('en-US')} listeners and an access score within 14 of the threshold.`],
+    ['Invitation', arc.guestSpotResult !== null, arc.guestSpotResult ? `${t && t.id !== 'broadcast' ? t.event : 'Invitation to their show'}: ${spot[arc.guestSpotResult]}.` : `After being noticed, with fame 40+, ${t && t.id !== 'broadcast' ? t.event.toLowerCase() : 'an invitation to appear on their show'} may come. Optional.`],
     ['Booked', !!booking || g.endgame.completed, booking ? `Recording ${weekLabel(g, booking.week)}.` : 'Meet the requirements and send a request.'],
     ['The interview', g.endgame.completed, g.endgame.completed ? 'Done. Career victory.' : 'Complete it, keep them happy, publish it.'],
   ]
@@ -34,10 +38,19 @@ export function ObjectiveScreen() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-4">
         <Ring value={legendProgressPct(g)} size={84} label="Progress toward the interview" hideLabel color="var(--accent)">{legendProgressPct(g)}%</Ring>
-        <div><h1 className="text-2xl font-bold">🏆 Interview {legend.name}</h1><p className="text-sm text-muted">{acc.eligible ? 'You can send your request now!' : 'Grow these to earn the booking.'}</p></div>
+        {t && <TargetArt id={t.id} size={84} />}
+        <div><h1 className="text-2xl font-bold">🏆 Interview {legend.name}</h1>{t && <p className="text-sm font-semibold text-accent">{t.title} · {t.profession} · {t.level === 'beginner' ? 'Beginner' : 'Expert'} career</p>}<p className="text-sm text-muted">{acc.eligible ? 'You can send your request now!' : 'Grow these to earn the booking.'}</p></div>
       </div>
       {(acc.eligible || !!g.endgame.bookingId) && <VisualArt category="career-events" id={g.endgame.completed ? 'victory' : 'legend-invite'} className="aspect-video w-full max-w-xl rounded-xl" />}
       <p className="rounded-lg border border-line bg-panel p-3 text-xs text-muted">{legend.disclaimer}</p>
+      {t && !pv && (
+        <Card title={`${t.name}’s story`}>
+          <p className="mb-2 text-sm">{t.description}</p>
+          <ol className="space-y-1 text-sm" aria-label="Story so far">
+            {t.story.map((beat, i) => { const wk = g.flags[`story-${i}`]; return <li key={i} className={cx(wk !== undefined ? 'text-good' : 'text-muted')}>{wk !== undefined ? `✓ ${beat}` : `○ ${['Your first strong episode in their field', 'Halfway to the episodes they look for', 'All the episodes they look for'][i]} (${Math.min(targetEpisodes(g, t), [1, Math.ceil(t.episodes / 2), t.episodes][i])}/${[1, Math.ceil(t.episodes / 2), t.episodes][i]})`}</li> })}
+          </ol>
+        </Card>
+      )}
       {pv && (
         <Card title="Legacy mode">
           <p className="text-sm">You already won ({weekLabel(g, pv.victoryWeek)}). Keep building, or retire whenever you like. A second great interview with {legend.name} counts as a legacy goal.</p>
@@ -64,12 +77,13 @@ export function ObjectiveScreen() {
         </Card>
         <Card title="Requirements">
           <ul className="space-y-1 text-sm">{acc.gates.map((gt, i) => <li key={i} className={cx(gt.met ? 'text-good' : 'text-muted')}>{gt.met ? '✓' : '○'} {gt.label}</li>)}</ul>
-          <p className="mt-2 text-xs text-muted">You need the first six requirements, plus at least one of the four paths.</p>
+          <p className="mt-2 text-xs text-muted">You need every requirement above the paths, plus at least one path.</p>
+          <p className="mt-1 text-xs text-muted">Final interview: satisfaction {finalRequirements(g).satisfaction}+ and quality {finalRequirements(g).quality}+{t ? `, and it has to cover ${t.profession.toLowerCase()}` : ''}.</p>
           {g.endgame.lastResponse && <p className="mt-3 rounded bg-panel2 p-2 text-sm">Last response: {g.endgame.lastResponse}</p>}
           {g.endgame.failedInterviews > 0 && <p className="mt-2 text-sm text-warn">Previous interviews that didn’t land: {g.endgame.failedInterviews}. Recovery is possible.</p>}
         </Card>
       </div>}
-      <Card title="The inner circle (people the Legend trusts)">
+      <Card title={t && t.id !== 'broadcast' ? `${legend.name}’s network (people they trust)` : 'The inner circle (people the Legend trusts)'}>
         <p className="mb-2 text-sm text-muted">Great interviews with these people may earn a referral. Referrals so far: {g.endgame.referralsFromCircle.map((id) => guestById(g, id)?.name).join(', ') || 'none'}.</p>
         <div className="flex flex-wrap gap-2">{circle.map((c) => {
           const tr = g.relationships[c.id]?.trust ?? 0
@@ -86,9 +100,9 @@ export function ObjectiveScreen() {
         quick ? (
           <Card title="Make your request">
             {g.endgame.lastResponse && <p className="mb-2 rounded bg-panel2 p-2 text-sm">Last response: {g.endgame.lastResponse}</p>}
-            <p className="mb-3 text-sm text-muted">Your producer drafts respectful terms: you travel to their studio, a long-form conversation on topics they love, no edits.</p>
+            <p className="mb-3 text-sm text-muted">Your producer drafts {known ? 'the terms their team hinted at' : 'respectful terms'}: {(known ? pref.location : 'theirStudio') === 'theirStudio' ? 'you travel to them' : 'they come to your studio'}, {(known ? pref.length : 'three') === 'three' ? 'a long-form conversation' : 'one focused hour'} on topics they love{(known ? pref.editorial : 'noEdits') === 'noEdits' ? ', no edits' : ', properly edited'}.</p>
             <div className="flex flex-wrap items-center gap-3">
-              <Button variant="primary" disabled={!acc.eligible} onClick={() => { const r = dispatch({ type: 'legendRequest', terms: { location: 'theirStudio', length: 'three', topics: lg.interests.slice(0, 3), editorial: 'noEdits' } }); toast(r.message ?? '', r.ok ? 'good' : 'bad') }}>📨 Send the request</Button>
+              <Button variant="primary" disabled={!acc.eligible} onClick={() => { const p = known ? pref : { location: 'theirStudio' as const, length: 'three' as const, editorial: 'noEdits' as const }; const r = dispatch({ type: 'legendRequest', terms: { location: p.location, length: p.length, topics: lg.interests.slice(0, 3), editorial: p.editorial } }); toast(r.message ?? '', r.ok ? 'good' : 'bad') }}>📨 Send the request</Button>
               {!acc.eligible && <Pill>Not yet eligible</Pill>}
               {g.week < g.endgame.cooldownUntil && <Pill tone="warn">Cooldown until {weekLabel(g, g.endgame.cooldownUntil)}</Pill>}
             </div>
@@ -100,6 +114,7 @@ export function ObjectiveScreen() {
             <Field label="Length"><select className={inputCls} value={terms.length} onChange={(e) => setTerms({ ...terms, length: e.target.value as LegendTerms['length'] })}><option value="three">Long-form (three hours)</option><option value="one">One hour</option></select></Field>
             <Field label="Editorial"><select className={inputCls} value={terms.editorial} onChange={(e) => setTerms({ ...terms, editorial: e.target.value as LegendTerms['editorial'] })}><option value="standard">Standard edit</option><option value="noEdits">Promise no edits</option></select></Field>
           </div>
+          <p className="mt-2 text-xs text-muted">{known ? `Their team has hinted: ${pref.location === 'theirStudio' ? 'come to them' : 'they’d rather come to you'}, ${pref.length === 'three' ? 'long-form' : 'one hour'}, ${pref.editorial === 'noEdits' ? 'no edits' : 'a proper edit'}.` : 'Once they notice your show, their team will hint at what they prefer.'}</p>
           <div className="mt-3">
             <div className="mb-1 text-xs text-muted">Topics (publicly known interests: pick up to 3)</div>
             <div className="flex flex-wrap gap-1">{Array.from(new Set([...lg.interests, ...g.player.interests])).map((t) => { const on = terms.topics.includes(t); return <button key={t} aria-pressed={on} onClick={() => setTerms({ ...terms, topics: on ? terms.topics.filter((x) => x !== t) : [...terms.topics, t].slice(-3) })} className={cx('rounded-full border px-2 py-0.5 text-xs', on ? 'border-accent bg-accent text-on-accent' : 'border-line text-muted')}>{themeName(t)}</button> })}</div>

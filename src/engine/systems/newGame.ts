@@ -1,3 +1,5 @@
+import { configureTarget, STARTING_CASH, TARGET_BY_ID, type CareerTargetId } from '../content/careerTargets'
+import { emptySocial } from './socialMedia'
 import { emptyArc } from './legacy'
 import { initWorld } from './livingWorld'
 import { type ContentPack, addPackGuests } from '../content/packs'
@@ -29,6 +31,8 @@ export { DIFFICULTY }
 export interface NewGameInput {
   seed: number
   difficulty: Difficulty
+  /** v3: the chosen ultimate interview (must match the level). Absent for old careers and the classic bots. */
+  careerTargetId?: CareerTargetId
   mode?: GameConfig['mode']
   playStyle?: GameConfig['playStyle']
   careerLimitYears?: number | null
@@ -107,8 +111,11 @@ export function newGame(input: NewGameInput): GameState {
   const traits = {} as GameState['traits']
   for (const t of REPUTATION_TRAITS) traits[t] = 50
 
+  const target = input.careerTargetId ? TARGET_BY_ID.get(input.careerTargetId) : undefined
+  if (input.careerTargetId && (!target || target.level !== input.difficulty)) throw new Error('Choose one of the five targets for this career level.')
   const config: GameConfig = {
     difficulty: input.difficulty,
+    ...(target ? { careerTargetId: target.id } : {}),
     mode: input.mode ?? 'career',
     playStyle: input.playStyle ?? 'indepth',
     careerLimitYears: input.careerLimitYears === undefined ? 20 : input.careerLimitYears,
@@ -116,7 +123,7 @@ export function newGame(input: NewGameInput): GameState {
     weeklyHours: diff.hours,
     startingCashMultiplier: diff.cash,
   }
-  const cash = input.sandbox?.startingCash ?? startingCapital(input.difficulty, bg.startingCash)
+  const cash = input.sandbox?.startingCash ?? (target ? scaledCapital(STARTING_CASH[target.level], bg.startingCash) : startingCapital(input.difficulty, bg.startingCash))
 
   const themes: GameState['themes'] = {}
   for (const t of THEMES) themes[t.id] = { popularity: clamp(t.basePopularity + rng.normal() * 8, 5, 95), saturation: rng.range(10, 40) }
@@ -178,6 +185,7 @@ export function newGame(input: NewGameInput): GameState {
     perks: [],
     bids: [],
     poach: null,
+    social: emptySocial(0),
     studioLevel: 1,
     productionQuality: 0,
     timePlan: defaultTimePlan(bg.dayJobHours, diff.hours),
@@ -197,6 +205,7 @@ export function newGame(input: NewGameInput): GameState {
     held: [],
   }
   for (const pack of input.contentPacks ?? []) state.contentPacks.push(addPackGuests(state.guests, pack, input.seed))
+  if (target) configureTarget(state.guests, target, input.seed)
   state.ties = generateTies(state.guests, input.seed)
   addPersonas(state.guests, input.seed)
   // a few stories to start with (own stream, so the main game stream is unchanged by them)
@@ -279,7 +288,10 @@ export function randomPlayerInput(seed: number): Pick<NewGameInput, 'player' | '
  * a background's savings scale it up or down (square root, so wealth helps but never decides).
  */
 export function startingCapital(difficulty: string, backgroundCash: number): number {
-  const base = STARTING_CAPITAL[difficulty] ?? 5_000
+  return scaledCapital(STARTING_CAPITAL[difficulty] ?? 5_000, backgroundCash)
+}
+
+export function scaledCapital(base: number, backgroundCash: number): number {
   const f = Math.min(6, Math.max(0.4, Math.sqrt(backgroundCash / 5_000)))
   return Math.round((base * f) / 50) * 50
 }

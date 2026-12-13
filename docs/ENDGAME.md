@@ -24,6 +24,31 @@ Top-25 show · a referral from the Legend's circle · fame 75+ · credibility 80
 ## After a yes
 Negotiate location, length, topics and editorial terms. Each week before recording the booking can be cancelled or rescheduled (risk rises with scandals, cancellation risk and weak rapport). The final episode must reach guest satisfaction ≥65 and quality ≥66 (raised on harder difficulties). A failed attempt costs reputation and starts a cooldown; the player can recover and try again.
 
+## Career Expansion v3 — two levels, ten ultimate interviews (`content/careerTargets.ts`)
+A new career picks a **level** (Beginner, $5,000 start; Expert, $500 start; both scaled by background) and one of five **ultimate interview targets** for that level. The target replaces the Legend for that career: the same access score, road, booking and final-episode rules apply, with the target's own numbers. Careers started before v3 (and the bots' classic runs) keep the original Legend path above.
+
+All ten targets are **fictional gameplay profiles**. The owner's list of the real people they stand in for is held privately, outside this public repository, and no real name, likeness or biography appears in playable content. Real-person versions would need a granted license record (see LICENSING.md); none exist.
+
+| Level | Target | Access threshold | Listeners | Relevant episodes | Credibility | Skill | Referrals | Final sat/quality | Score focus | Lead weeks |
+|---|---|---|---|---|---|---|---|---|---|---|
+| beginner | Mira Sterling — The Venture Builder | 57 | 15,000 | 4 | 48 | businessManagement 25 | 0 | 58/58 | credibility | 2–4 |
+| beginner | Mateo Solís — The Culinary Icon | 57 | 20,000 | 4 | 46 | storytelling 25 | 0 | 60/58 | satisfaction | 2–5 |
+| beginner | Dr. Leila Haddad — The Cosmic Guide | 59 | 12,000 | 5 | 59 | factChecking 28 | 0 | 59/61 | credibility | 2–4 |
+| beginner | Jun Park — The Action Sports Pioneer | 58 | 22,000 | 4 | 47 | networking 26 | 1 | 59/58 | circle | 2–5 |
+| beginner | Rex Calloway — The Broadcast Titan | 64 | 75,000 | 6 | 55 | interviewing 30 | 1 | 62/63 | reach | 3–6 |
+| expert | Celia Rourke — The Improvisation Legend | 70 | 65,000 | 8 | 68 | humour 47 | 2 | 73/70 | satisfaction | 2–4 |
+| expert | Darius Okafor — The Court Legend | 72 | 220,000 | 9 | 70 | interviewing 50 | 2 | 73/73 | reach | 4–8 |
+| expert | MOSAIC — The Invisible Artist | 73 | 35,000 | 10 | 80 | listening 50 | 2 | 78/75 | conduct | 3–7 |
+| expert | August Vale — The Screen Icon | 72 | 125,000 | 10 | 75 | research 52 | 2 | 75/76 | circle | 5–9 |
+| expert | Inez Marlowe — The Timeless Songwriter | 73 | 80,000 | 12 | 78 | research 55 | 2 | 77/78 | interviewing | 4–8 |
+
+- **Relevant episodes** are guest episodes of quality 55+ on the target's themes. Three story beats fire as you reach 1, half, and all of them.
+- **Professional network:** each target gets its own 10-person circle drawn from its fields (fame 30+, never real people). Booking suggestions favour guests who share the target's themes.
+- **Score focus:** 24% of the access score is moved onto the part the target cares about most.
+- **Terms:** each target prefers a location, length and editorial arrangement, revealed once they notice you. Matching them helps the yes; the wrong terms or a known dealbreaker (hostile hosting, poor audio, recent controversy, partisan show) cost points.
+- **Victory:** the target's episode must cover one of its themes and reach its satisfaction and quality bar.
+- Balance results for all ten paths are in PROGRESS.md.
+
 ## Losses
 Bankruptcy (10 weeks insolvent), health reaching 0, average reputation < 6 after week 26, escalated crisis with no platforms, or the career deadline.
 

@@ -1,4 +1,7 @@
-import { conversationAftermath } from './conversation'
+import { conversationAftermath, factCheckCost } from './conversation'
+import { availableCash } from './assets'
+import { cashFlow } from './ledger'
+import { onEpisodeSocial, promotionBoost } from './socialMedia'
 import { clashingDrop, noveltyMultiplier } from './market'
 import { applyEpisodeToBlocs } from './blocs'
 import { recordAppearance } from './guestLife'
@@ -23,6 +26,8 @@ export interface PublishOptions {
   headlineStyle: Episode['headlineStyle']
   clips: number
   cutControversy: boolean
+  /** 2.0 Phase 9: pay for a fact-check before release (unchallenged claims get an editor's note). */
+  factCheck?: boolean
 }
 
 export function episodesThisWeek(state: GameState): number {
@@ -58,6 +63,9 @@ export function publishDraft(state: GameState, opts: PublishOptions, rng: Rng): 
   const s = state.activeInterview
   if (!s || !s.ended) return 'Nothing to publish.'
   const g = s.guestId ? guestById(state, s.guestId) : undefined
+  const factCheck = !!opts.factCheck && !!g
+  if (factCheck && availableCash(state) < factCheckCost(state)) return `A fact-check costs $${factCheckCost(state).toLocaleString()}; you don’t have that much uncommitted.`
+  if (factCheck) { cashFlow(state, 'production', -factCheckCost(state)); state.player.energy = clamp(state.player.energy - 3, 0, 100) }
   // contract checks happen before anything is released
   const breaches = g ? publishBreaches(state, s, opts) : []
   for (const b of breaches) breach(state, g!.id, b.kind, b.text, rng, s.bookingId)
@@ -83,6 +91,9 @@ export function publishDraft(state: GameState, opts: PublishOptions, rng: Rng): 
   // a news story you are covering: speed matters, accuracy matters more
   const coverage = boostForStory(state, s.themes, m)
   if (state.market?.feudBoostWeek === state.week) { m.viral = clamp(m.viral + 8, 0, 100); m.controversy = clamp(m.controversy + 5, 0, 100); delete state.market.feudBoostWeek }
+  const promo = promotionBoost(state, s.bookingId)
+  if (promo) m.viral = clamp(m.viral + promo, 0, 100)
+  if (s.audienceAsked) { m.engagement = clamp(m.engagement + 1, 0, 100); for (const seg of state.audience.segments) seg.loyal = Math.min(seg.listeners, seg.loyal * 1.002) }
   if (state.perks?.includes('social')) m.viral = clamp(Math.round(m.viral * 1.1), 0, 100)
   const clips = clamp(Math.round(opts.clips), 0, 6)
   const editor = staffSkill(state, 'editor')
@@ -158,9 +169,10 @@ export function publishDraft(state: GameState, opts: PublishOptions, rng: Rng): 
   if (!g) applyEpisodeToBlocs(state, ep, undefined)
   // Guest relationship & memory
   if (g) {
-    const conv = conversationAftermath(state, s, rng)
+    const conv = conversationAftermath(state, s, rng, factCheck)
     if (conv.factChecks) ep.factChecks = conv.factChecks
     if (conv.misinformation) ep.misinformation = conv.misinformation
+    if (conv.editorNotes) ep.editorNotes = conv.editorNotes
     applyEpisodeToBlocs(state, ep, g, conv)
     recordAppearance(state, g)
     g.timesOnPlayerShow++
@@ -182,7 +194,9 @@ export function publishDraft(state: GameState, opts: PublishOptions, rng: Rng): 
     const b = state.bookings.find((x) => x.id === s.bookingId)
     if (b) b.status = 'completed'
   }
+  if (s.audienceAsked) ep.audienceQuestion = true
   onEpisodePublished(state, ep, s.ended, rng)
+  onEpisodeSocial(state, ep)
   onPublishPress(state, ep, rng)
   log(state, q >= 60 ? 'good' : 'info', `Published #${ep.number} “${ep.title}”. ${ep.summary}`)
   void before

@@ -4,6 +4,7 @@
 import type { GameState, Guest, Podcast } from '../engine/types'
 import { EQUIPMENT_BY_ID } from '../engine/content/economy'
 import { LEGEND, legendDisplay } from '../engine/licensing'
+import { targetArt, targetFor } from '../engine/content/careerTargets'
 import { portraitPath, studioLayers, visualPath } from './visualAssets'
 
 export function hash(s: string): number {
@@ -197,6 +198,9 @@ export function StudioScene({ g, className }: { g: Pick<GameState, 'studioLevel'
 /** Portrait for a guest in the current game, handling the Legend and licensed display names. */
 export function GuestFace({ g, guest, size = 40, mood }: { g: Pick<GameState, 'config'>; guest: Guest; size?: number; mood?: 'good' | 'ok' | 'bad' }) {
   const isLegend = guest.id === 'legend'
+  const t = isLegend ? targetFor(g) : undefined
+  // v3 careers: the chosen character is shown by their career emblem, never a face
+  if (t && t.id !== 'broadcast') return <span className="inline-flex shrink-0 overflow-hidden rounded-full" style={{ width: size, height: size, outline: '2px solid #f5b301' }}><img alt={t.name} src={targetArt(t.id)} width={size} height={size} className="h-full w-full object-cover" /></span>
   const shown = isLegend ? legendDisplay(g.config.realPersonContent) : null
   const licensed = isLegend && shown!.name !== LEGEND.fictionalName
   return <GuestPortrait guest={{ ...guest, name: shown?.name ?? guest.name, isReal: guest.isReal || licensed }} size={size} legend={isLegend} mood={mood} />

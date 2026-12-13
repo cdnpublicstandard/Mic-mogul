@@ -1,4 +1,5 @@
-import { claimById, claimHint, contradictionKnown } from '../systems/conversation'
+import { targetFor, type CareerTargetId } from '../content/careerTargets'
+import { claimById, claimHint, contradictionKnown, factCheckCost } from '../systems/conversation'
 import { pitchWorthTaking } from '../systems/market'
 import { campaignTargets } from '../systems/influence'
 import { cohostEligible, maxStaff, MERCH_LEVELS, TOUR_MIN_LISTENERS } from '../systems/business'
@@ -18,6 +19,8 @@ import { SPONSOR_BY_ID } from '../content/economy'
 import { THEMES } from '../content/themes'
 import { newsTarget, readyStory } from '../systems/newsroom'
 import { applyMut } from '../engine'
+import { socialChores, type SocialStyle } from './socialBot'
+import { audienceQuestionAvailable } from '../systems/interview'
 import { legacyTimePlan, newGame, randomPlayerInput } from '../systems/newGame'
 import { suggestedGuests, upcomingBookings } from '../systems/booking'
 import { suggestedQuestions } from '../systems/interview'
@@ -59,12 +62,12 @@ export interface CareerResult {
   bankrupt: boolean
 }
 
-export function runCareer(seed: number, strategy: Strategy, difficulty: Difficulty = 'normal', maxWeeks = 1040, backgroundId?: string): { result: CareerResult; state: GameState } {
+export function runCareer(seed: number, strategy: Strategy, difficulty: Difficulty = 'normal', maxWeeks = 1040, backgroundId?: string, careerTargetId?: CareerTargetId): { result: CareerResult; state: GameState } {
   const base = randomPlayerInput(seed)
   if (backgroundId) base.player.backgroundId = backgroundId
   if (strategy === 'leftLean') { base.player.outlook.economic = -0.6; base.player.outlook.social = -0.6 }
   if (strategy === 'rightLean') { base.player.outlook.economic = 0.6; base.player.outlook.social = 0.6 }
-  const state = newGame({ seed, difficulty, player: base.player, podcast: base.podcast })
+  const state = newGame({ seed, difficulty, player: base.player, podcast: base.podcast, careerTargetId })
   state.timePlan = legacyTimePlan(BACKGROUND_BY_ID[state.player.backgroundId]?.dayJobHours ?? 0)
   const rng = new Rng(seed ^ 0x777)
   let maxDebt = 0
@@ -118,7 +121,8 @@ export function botWeek(state: GameState, strategy: Strategy, rng: Rng): void {
   if (!state.player.hasDayJob && state.finance.cash < 500 && r.profit < 0) applyMut(state, { type: 'findDayJob' })
   applyMut(state, { type: 'setPlan', plan: plan(state, strategy) })
   const weakest = (['interviewing', 'research', 'charisma', 'humour', 'listening', 'networking', 'marketing'] as Skill[]).sort((a, b) => state.player.skills[a] - state.player.skills[b])[0]
-  applyMut(state, { type: 'setTrainingFocus', skill: weakest })
+  const tgt = targetFor(state)
+  applyMut(state, { type: 'setTrainingFocus', skill: tgt && state.player.skills[tgt.skill] < tgt.skillMin + 3 ? tgt.skill : weakest })
   if (!state.flags.membershipsEnabled && state.audience.totalListeners > 2_000) applyMut(state, { type: 'toggleMemberships' })
 
   for (const d of [...state.decisions]) applyMut(state, { type: 'resolveDecision', decisionId: d.id, optionId: rng.pick(d.options).id })
@@ -163,6 +167,7 @@ export function botWeek(state: GameState, strategy: Strategy, rng: Rng): void {
   if (target && strategy === 'credible' && !target.commissioned && state.finance.cash > 8_000) applyMut(state, { type: 'commissionResearch', storyId: target.id })
   // invitations
   const upcoming = upcomingBookings(state)
+  const careerTarget = targetFor(state)
   if (upcoming.length < 3) {
     let cands = suggestedGuests(state, 12)
     if (strategy === 'leftLean') cands = cands.filter((g) => g.politics.economic < 0.2)
@@ -176,7 +181,8 @@ export function botWeek(state: GameState, strategy: Strategy, rng: Rng): void {
       const rr = state.relationships[g.id]
       if (rr?.lastInviteWeek != null && state.week - rr.lastInviteWeek < 8) continue
       sent++
-      const input = { guestId: g.id, themes: g.interests.slice(0, 2), fee: Math.min(g.appearanceCost, Math.max(0, state.finance.cash - 2_000)) }
+      const field = careerTarget ? g.interests.filter((t) => careerTarget.themes.includes(t)) : []
+      const input = { guestId: g.id, themes: [...new Set([...field, ...g.interests])].slice(0, 2), fee: Math.min(g.appearanceCost, Math.max(0, state.finance.cash - 2_000)) }
       const res = applyMut(state, { type: 'invite', input })
       const br = res.data as { outcome: string; counterFee?: number } | undefined
       if (br?.outcome === 'counter' && (br.counterFee ?? 0) < state.finance.cash * 0.25) applyMut(state, { type: 'acceptCounter', input, result: res.data as never })
@@ -212,7 +218,7 @@ export function botWeek(state: GameState, strategy: Strategy, rng: Rng): void {
     }
     conductInterview(state, strategy, rng)
     if (mustHold(state, state.activeInterview) && applyMut(state, { type: 'holdRecording' }).ok) continue
-    applyMut(state, { type: 'publish', options: compliantOptions(state.activeInterview, { title: '', editLevel: strategy === 'grinder' ? 'light' : 'tight', headlineStyle: strategy === 'sensational' ? 'sensational' : 'curious', clips: strategy === 'grinder' || strategy === 'sensational' ? 4 : 2, cutControversy: strategy === 'credible' }) })
+    applyMut(state, { type: 'publish', options: compliantOptions(state.activeInterview, { title: '', editLevel: strategy === 'grinder' ? 'light' : 'tight', headlineStyle: strategy === 'sensational' ? 'sensational' : 'curious', clips: strategy === 'grinder' || strategy === 'sensational' ? 4 : 2, cutControversy: strategy === 'credible', factCheck: (strategy === 'credible' || strategy === 'balanced') && availableCash(state) > factCheckCost(state) * 8 }) })
   }
 
   // equipment & studio
@@ -240,6 +246,7 @@ export function botWeek(state: GameState, strategy: Strategy, rng: Rng): void {
     const e = state.business.staff.find((x) => x.id === state.poach!.employeeId)
     applyMut(state, { type: 'poachResponse', match: !!e && r.profit / 4 > (state.poach.salary - e.salary) * 6 })
   }
+  socialChores(state, SOCIAL_STYLE[strategy] ?? 'balanced')
   // services: each strategy signs up for what suits it once the profit can carry the fee, and drops them when money is tight
   const wanted = ['insurance', ...(BOT_PERKS[strategy] ?? [])]
   for (const id of wanted) {
@@ -255,12 +262,15 @@ export function botWeek(state: GameState, strategy: Strategy, rng: Rng): void {
   // the endgame
   if (legendAccess(state).eligible && !state.bookings.some((b) => b.isLegend && b.status === 'scheduled')) {
     const legend = state.guests.find((g) => g.id === state.endgame.legendGuestId)!
-    applyMut(state, { type: 'legendRequest', terms: { location: 'theirStudio', length: 'three', topics: legend.interests.slice(0, 3), editorial: 'noEdits' } })
+    const pref = targetFor(state)?.prefers ?? { location: 'theirStudio' as const, length: 'three' as const, editorial: 'noEdits' as const }
+    applyMut(state, { type: 'legendRequest', terms: { location: pref.location, length: pref.length, topics: legend.interests.slice(0, 3), editorial: pref.editorial } })
   }
   applyMut(state, { type: 'advanceWeek' })
 }
 
 /** Heuristic interviewer that adapts to visible signals: the trust meter and per-turn reactions. */
+const SOCIAL_STYLE: Record<string, SocialStyle> = { balanced: 'balanced', grinder: 'grinder', sensational: 'sensational', credible: 'credible', networker: 'networker', leftLean: 'balanced', rightLean: 'balanced', idle: 'quiet' }
+
 export function conductInterview(state: GameState, strategy: Strategy, rng: Rng): void {
   let guard = 0
   while (state.activeInterview && !state.activeInterview.ended && guard++ < 20) {
@@ -284,6 +294,7 @@ export function conductInterview(state: GameState, strategy: Strategy, rng: Rng)
       if (strategy === 'sensational' && !credibleOk && s.trust > 30) { applyMut(state, { type: 'turn', action: { kind: 'challengeClaim' } }); continue }
       if ((strategy === 'balanced' || strategy === 'leftLean' || strategy === 'rightLean') && (doubtful || rng.chance(0.5)) && !credibleOk) { applyMut(state, { type: 'turn', action: { kind: 'evidence' } }); continue }
     }
+    if (audienceQuestionAvailable(state, s) && s.round === 3 && strategy !== 'idle') { applyMut(state, { type: 'turn', action: { kind: 'audienceQuestion' } }); continue }
     if (s.thread && strategy !== 'idle' && strategy !== 'grinder') { applyMut(state, { type: 'turn', action: { kind: 'followup' } }); continue }
     // aim for the hidden story when the dossier revealed it and trust is high
     const b = state.bookings.find((x) => x.id === s.bookingId)

@@ -22,7 +22,9 @@ import { settlementCost } from './press'
 import { recordingCapacity } from './episodes'
 import { MERCH_LEVELS, maxStaff } from './business'
 import { conductInterview } from '../sim/bot'
+import { socialChores } from '../sim/socialBot'
 import { newsTarget } from './newsroom'
+import { targetFor } from '../content/careerTargets'
 
 /** Recommended packaging used by Quick mode's one-tap publish. */
 export const QUICK_PUBLISH: PublishOptions = { title: '', editLevel: 'tight', headlineStyle: 'curious', clips: 2, cutControversy: false }
@@ -85,7 +87,8 @@ export function runAutopilot(state: GameState): string[] {
 
   const plan = quickPlan(state)
   if (JSON.stringify(plan) !== JSON.stringify(state.timePlan)) applyMut(state, { type: 'setPlan', plan })
-  const weakest = [...TRAIN].sort((a, b) => state.player.skills[a] - state.player.skills[b])[0]
+  const tgt = targetFor(state)
+  const weakest = tgt && state.player.skills[tgt.skill] < tgt.skillMin + 3 ? tgt.skill : [...TRAIN].sort((a, b) => state.player.skills[a] - state.player.skills[b])[0]
   if (state.flags.trainingFocus !== weakest) applyMut(state, { type: 'setTrainingFocus', skill: weakest })
   if (!state.flags.membershipsEnabled && state.audience.totalListeners > 2_000) did(applyMut(state, { type: 'toggleMemberships' }), 'Opened paid memberships')
 
@@ -150,6 +153,7 @@ export function runAutopilot(state: GameState): string[] {
     const e = state.business.staff.find((x) => x.id === state.poach!.employeeId)
     applyMut(state, { type: 'poachResponse', match: !!e && r4.profit / 4 > (state.poach.salary - e.salary) * 6 })
   }
+  socialChores(state, 'balanced', notes)
   for (const id of state.equipment) if ((state.gear[id]?.condition ?? 100) < 50 && repairCost(state, id) < state.finance.cash * 0.1) did(applyMut(state, { type: 'repairGear', id }), 'Serviced worn gear')
   if (state.finance.debt > 0 && state.finance.cash > 5_000) did(applyMut(state, { type: 'repay', amount: state.finance.cash - 3_000 }), 'Paid down debt')
   state.finance.marketingBudget = clamp(Math.round((Math.max(0, r4.profit) / 4) * 0.15), 0, 50_000)

@@ -3,7 +3,7 @@
  * so the whole GameState is JSON-serializable for saves.
  */
 
-export const SAVE_VERSION = 16
+export const SAVE_VERSION = 17
 
 export type Difficulty = 'beginner' | 'normal' | 'professional' | 'expert' | 'legendary'
 export type GameMode = 'career' | 'alternate' | 'sandbox'
@@ -351,7 +351,7 @@ export interface BookingResult {
 
 export interface InterviewTurn {
   question: string
-  category: QuestionCategory | 'followup' | 'evidence' | 'changeTopic' | 'letTalk' | 'interrupt' | 'endorse' | 'promote' | 'plug' | 'overtime'
+  category: QuestionCategory | 'followup' | 'evidence' | 'changeTopic' | 'letTalk' | 'interrupt' | 'endorse' | 'promote' | 'plug' | 'overtime' | 'audience'
   answer: string
   deltas: Partial<InterviewMetrics>
   clip?: boolean // a clip-worthy moment
@@ -413,6 +413,8 @@ export interface InterviewSession {
   threadsPursued?: number
   /** Opening callback to a previous appearance. */
   opener?: string
+  /** 2.0 Phase 9: a listener's question was used */
+  audienceAsked?: boolean
 }
 
 export interface Episode {
@@ -442,6 +444,10 @@ export interface Episode {
   /** 2.0: claims tested on air that did not hold up, and false claims left unchallenged. */
   factChecks?: number
   misinformation?: number
+  /** 2.0 Phase 9: doubtful claims flagged by an editor's note before release */
+  editorNotes?: number
+  /** 2.0 Phase 9: a fan's question was asked on air */
+  audienceQuestion?: boolean
   topicPhase?: TopicPhase
   breaches?: number
   /** 2.0 Phase 5: the news story this episode covered, and how that went. */
@@ -502,6 +508,48 @@ export interface BidWar {
   winnerId?: string
 }
 export interface PoachAttempt { rivalId: string; employeeId: string; salary: number; week: number }
+
+/** 2.0 Phase 9: the show's (simulated) social media. Every author is fictional. */
+export type FeedKind = 'fan' | 'critic' | 'troll' | 'clip' | 'trend' | 'rival' | 'sponsor' | 'guest' | 'dm' | 'community' | 'poll'
+export type SocialReply = 'thank' | 'engage' | 'clarify' | 'apologize' | 'ignore' | 'accept' | 'decline'
+export interface FeedPost {
+  id: string
+  week: number
+  kind: FeedKind
+  /** a fictional display name and handle; never a real person */
+  author: string
+  handle: string
+  text: string
+  tone: 'positive' | 'neutral' | 'negative'
+  /** how far it travelled (0..100) */
+  reach: number
+  /** a critic with a fair point (from what actually happened) */
+  valid?: boolean
+  episodeId?: string
+  guestId?: string
+  competitorId?: string
+  sponsorId?: string
+  /** a DM offer: what accepting it does */
+  offer?: 'meetup' | 'collab' | 'panel' | 'tip'
+  replied?: SocialReply
+  expires: number
+}
+export interface SocialPoll { week: number; closes: number; options: string[]; votes: number[]; result?: string }
+export interface SocialState {
+  followers: number
+  /** how the online crowd feels about the show (−100..100) */
+  sentiment: number
+  /** strength of the fan community (0..100) */
+  community: number
+  feed: FeedPost[]
+  repliesThisWeek: number
+  clippedEpisodes: string[]
+  promoted: string[]
+  poll: SocialPoll | null
+  /** theme the audience voted for, and until when it counts */
+  pollTheme: { id: string; until: number } | null
+  lastStatementWeek: number
+}
 
 /** 2.0 Phase 4: influence campaigns (see systems/influence.ts). */
 export type CampaignKind = 'candidate' | 'cause' | 'charity' | 'product' | 'investigation'
@@ -881,6 +929,8 @@ export interface PostVictoryState {
 
 export interface GameConfig {
   difficulty: Difficulty
+  /** v3: the chosen ultimate interview. Absent on older careers, which keep the original Legend objective. */
+  careerTargetId?: import('./content/careerTargets').CareerTargetId
   mode: GameMode
   playStyle: PlayStyle
   careerLimitYears: number | null
@@ -971,6 +1021,8 @@ export interface GameState {
   bids: BidWar[]
   /** 2.0 Phase 8: a rival trying to hire one of your staff. */
   poach: PoachAttempt | null
+  /** 2.0 Phase 9: the show's social media */
+  social: SocialState
   researchBank: Record<string, number> // guestId -> research points
   usedEventIds: Record<string, number> // template id -> last week used (anti-repeat)
 }
