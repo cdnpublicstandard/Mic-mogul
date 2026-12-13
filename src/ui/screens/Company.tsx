@@ -1,3 +1,4 @@
+import { EventsCard, StageLadderCard, VenturesCard } from '../components/empire'
 import { useState } from 'react'
 import { useGame } from '../../store/game'
 import { Button, Card, Empty, Field, Meter, Pill, Stat, inputCls, money } from '../components/kit'
@@ -23,6 +24,10 @@ export function CompanyScreen() {
         <Stat label="Weekly payroll" value={money(b.staff.reduce((s, e) => s + e.salary, 0))} />
         <Stat label="Network" value={b.network.kind === 'none' ? 'Independent' : b.network.name} />
         <Stat label="Network value" value={money(networkValuation(g))} />
+      </div>
+      <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
+        <VenturesCard g={g} />
+        <div className="space-y-4"><StageLadderCard g={g} /><EventsCard g={g} /></div>
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Your team">

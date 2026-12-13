@@ -137,7 +137,9 @@ export function resolvePressDecision(state: GameState, templateId: string, optio
 export const LEGAL_FEE_WEEKLY = 600
 
 export function fileLawsuit(state: GameState, opts: { title: string; againstPlayer: boolean; claim: number; merit: number; weeks: number; crisisId?: string }): Lawsuit {
-  const l: Lawsuit = { id: newId(state, 'l'), title: opts.title, againstPlayer: opts.againstPlayer, claim: Math.round(opts.claim), merit: clamp(opts.merit, 0.05, 0.95), weeksLeft: opts.weeks, startWeek: state.week, status: 'active', crisisId: opts.crisisId ?? null, feesPaid: 0 }
+  // a legal retainer gets claims against you knocked down before they reach court
+  const claim = opts.againstPlayer && state.perks?.includes('legal') ? opts.claim * 0.5 : opts.claim
+  const l: Lawsuit = { id: newId(state, 'l'), title: opts.title, againstPlayer: opts.againstPlayer, claim: Math.round(claim), merit: clamp(opts.merit, 0.05, 0.95), weeksLeft: opts.weeks, startWeek: state.week, status: 'active', crisisId: opts.crisisId ?? null, feesPaid: 0 }
   state.lawsuits.push(l)
   log(state, opts.againstPlayer ? 'bad' : 'info', opts.againstPlayer ? `Lawsuit filed against you: ${l.title} (claim $${l.claim.toLocaleString()}).` : `You filed a lawsuit: ${l.title}.`)
   return l
@@ -167,8 +169,9 @@ export function settleLawsuit(state: GameState, id: string): string | null {
 function weeklyLawsuits(state: GameState, rng: Rng): void {
   for (const l of state.lawsuits) {
     if (l.status !== 'active') continue
-    cashFlow(state, 'legalFees', -LEGAL_FEE_WEEKLY)
-    l.feesPaid += LEGAL_FEE_WEEKLY
+    const fee = state.perks?.includes('legal') ? LEGAL_FEE_WEEKLY / 2 : LEGAL_FEE_WEEKLY
+    cashFlow(state, 'legalFees', -fee)
+    l.feesPaid += fee
     state.player.stress = clamp(state.player.stress + 1, 0, 100)
     l.weeksLeft--
     if (l.weeksLeft > 0) continue

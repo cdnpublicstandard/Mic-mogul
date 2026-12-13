@@ -1,0 +1,112 @@
+[
+  {
+    "id": "venture",
+    "level": "Beginner",
+    "title": "The Venture Builder",
+    "fictionalName": "Mira Sterling",
+    "professionalCategory": "Entrepreneurship",
+    "path": "assets/mic-mogul/careers-v3/venture.svg",
+    "width": 384,
+    "height": 384,
+    "sha256": "04cfea4328aef226985f42786179386739bd39f51f126b34d2fd28ae91698744"
+  },
+  {
+    "id": "kitchen",
+    "level": "Beginner",
+    "title": "The Culinary Icon",
+    "fictionalName": "Mateo Sol\u00eds",
+    "professionalCategory": "Food & entertainment",
+    "path": "assets/mic-mogul/careers-v3/kitchen.svg",
+    "width": 384,
+    "height": 384,
+    "sha256": "9fc132029d37463f1060c0b1026046bc9d711dfdca59d4d1f7d1bd86709d66ee"
+  },
+  {
+    "id": "cosmos",
+    "level": "Beginner",
+    "title": "The Cosmic Guide",
+    "fictionalName": "Dr. Leila Haddad",
+    "professionalCategory": "Science & education",
+    "path": "assets/mic-mogul/careers-v3/cosmos.svg",
+    "width": 384,
+    "height": 384,
+    "sha256": "20d43ecd7bd161e21849c127d523bd0d4a21750256857b3ca01dd74c8b9edeab"
+  },
+  {
+    "id": "skate",
+    "level": "Beginner",
+    "title": "The Action Sports Pioneer",
+    "fictionalName": "Jun Park",
+    "professionalCategory": "Action sports",
+    "path": "assets/mic-mogul/careers-v3/skate.svg",
+    "width": 384,
+    "height": 384,
+    "sha256": "a3fbb35c4a763d63919867919c394a193c10178698ba958a613e1f57d49ab974"
+  },
+  {
+    "id": "broadcast",
+    "level": "Beginner",
+    "title": "The Broadcast Titan",
+    "fictionalName": "Rex Calloway",
+    "professionalCategory": "Podcasting & comedy",
+    "path": "assets/mic-mogul/careers-v3/broadcast.svg",
+    "width": 384,
+    "height": 384,
+    "sha256": "fa13edcc6ab04cc6d516ecb61a7f7b2394dced299592af270a639c75c5b9a19f"
+  },
+  {
+    "id": "improv",
+    "level": "Expert",
+    "title": "The Improvisation Legend",
+    "fictionalName": "Celia Rourke",
+    "professionalCategory": "Comedy & performance",
+    "path": "assets/mic-mogul/careers-v3/improv.svg",
+    "width": 384,
+    "height": 384,
+    "sha256": "102cf44ed30024f01c22917c2719999526d0cf57a7e8342e26beeab2af642cfd"
+  },
+  {
+    "id": "court",
+    "level": "Expert",
+    "title": "The Court Legend",
+    "fictionalName": "Darius Okafor",
+    "professionalCategory": "Sports & business",
+    "path": "assets/mic-mogul/careers-v3/court.svg",
+    "width": 384,
+    "height": 384,
+    "sha256": "1383669df76ecf29d7d1736b3ed9477fcacbc41984925a61e9f3bddfe2b061d4"
+  },
+  {
+    "id": "street-art",
+    "level": "Expert",
+    "title": "The Invisible Artist",
+    "fictionalName": "MOSAIC",
+    "professionalCategory": "Anonymous visual art",
+    "path": "assets/mic-mogul/careers-v3/street-art.svg",
+    "width": 384,
+    "height": 384,
+    "sha256": "9bc7b1fbdb4ebee8885837979aff0ccfa17fa8130b5891f91e872721b3d5a3b3"
+  },
+  {
+    "id": "cinema",
+    "level": "Expert",
+    "title": "The Screen Icon",
+    "fictionalName": "August Vale",
+    "professionalCategory": "Film & theatre",
+    "path": "assets/mic-mogul/careers-v3/cinema.svg",
+    "width": 384,
+    "height": 384,
+    "sha256": "ca44353d56ecd9609ab1b83e1601a69557b2c1e74ce9873daec549cc32a054a9"
+  },
+  {
+    "id": "songwriter",
+    "level": "Expert",
+    "title": "The Timeless Songwriter",
+    "fictionalName": "Inez Marlowe",
+    "professionalCategory": "Music & literature",
+    "path": "assets/mic-mogul/careers-v3/songwriter.svg",
+    "width": 384,
+    "height": 384,
+    "sha256": "791771c17fe134c10e377cdb272bafb6b650fbeef57d8bf3eb5f5c52eb9d88cf"
+  }
+]

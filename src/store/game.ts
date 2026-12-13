@@ -9,12 +9,14 @@ import { deserialize, listSlots, loadSlot, saveSlot, deleteSlot, serialize, type
 export type Screen =
   | 'dashboard' | 'planner' | 'guests' | 'studio' | 'interview' | 'publish' | 'episodes' | 'audience' | 'reputation'
   | 'competitors' | 'news' | 'finance' | 'sponsors' | 'equipment' | 'company' | 'personal' | 'crisis' | 'objective' | 'achievements'
-  | 'history' | 'saves' | 'settings' | 'help'
+  | 'history' | 'saves' | 'settings' | 'help' | 'social'
 
 export interface Toast { id: number; text: string; kind: 'info' | 'good' | 'bad' }
 
 interface Store {
   game: GameState | null
+  /** The game as it stood when the current week began (career moments compare against it). */
+  weekStart: GameState | null
   screen: Screen
   menu: 'main' | 'new' | 'load' | null
   toasts: Toast[]
@@ -39,9 +41,14 @@ interface Store {
   exportSave: () => string
   importSave: (text: string) => string | null
   quit: () => void
+  /** Open a game that came from somewhere other than a local slot (e.g. a cloud save). */
+  loadState: (g: GameState) => void
 }
 
 const AUTOSAVE = 'autosave'
+/** Called after every local save, so the account layer can copy it to the cloud. */
+export const persistHooks: { saved: ((state: GameState, label: string, manual: boolean, slot: string) => void) | null } = { saved: null }
+const persisted = (state: GameState, label: string, manual: boolean, slot: string) => { try { persistHooks.saved?.(state, label, manual, slot) } catch { /* cloud copy is best effort */ } }
 let toastId = 0
 /** In-memory fallback when the browser blocks storage (private modes, sandboxed frames). */
 class MemoryStorage implements Storage {
@@ -55,6 +62,7 @@ class MemoryStorage implements Storage {
 }
 let resolvedStorage: Storage | null | undefined
 export let storageIsPersistent = true
+export const gameStorage = (): Storage | null => storage()
 const storage = (): Storage | null => {
   if (resolvedStorage !== undefined) return resolvedStorage
   try {
@@ -79,7 +87,7 @@ function soundFor(a: Action, before: GameState, after: GameState): Sfx | null {
       return t.revelation ? 'reveal' : t.clip ? 'clip' : null
     }
     case 'publish': return after.episodes.length > before.episodes.length ? 'publish' : null
-    case 'buyEquipment': case 'upgradeStudio': case 'acceptSponsor': return 'cash'
+    case 'buyEquipment': case 'upgradeStudio': case 'moveProperty': case 'acceptSponsor': return 'cash'
     case 'advanceWeek': return after.audience.totalListeners >= before.audience.totalListeners ? 'weekUp' : 'weekDown'
     default: return null
   }
@@ -100,6 +108,7 @@ function writeCoach(g: GameState | null, visited: Screen[], hidden: boolean) {
 
 export const useGame = create<Store>((set, get) => ({
   game: null,
+  weekStart: null,
   screen: 'dashboard',
   menu: 'main',
   toasts: [],
@@ -111,20 +120,22 @@ export const useGame = create<Store>((set, get) => ({
   start: (input) => {
     let g = newGame(input)
     if (g.config.playStyle === 'quick') g = apply(g, { type: 'autopilot' }).state
-    set({ game: g, menu: null, screen: 'help', coachVisited: [], coachHidden: false })
+    set({ game: g, weekStart: g, menu: null, screen: 'help', coachVisited: [], coachHidden: false })
     const s = storage()
     if (s) saveSlot(s, AUTOSAVE, g, 'Autosave')
+    persisted(g, 'Autosave', true, AUTOSAVE)
   },
   dispatch: (a) => {
     const g = get().game
     if (!g) return { ok: false, message: 'No game loaded.' }
     try {
       const r = apply(g, a)
-      set({ game: r.state })
+      set({ game: r.state, weekStart: r.state.week !== g.week ? r.state : get().weekStart ?? g })
       if (r.ok) { const fx = soundFor(a, g, r.state); if (fx) play(fx) }
       if (a.type === 'advanceWeek' || a.type === 'publish') {
         const s = storage()
         try { if (s) saveSlot(s, AUTOSAVE, r.state, 'Autosave') } catch { get().toast('Autosave failed: browser storage is full.', 'bad') }
+        persisted(r.state, 'Autosave', r.state.status !== 'active', AUTOSAVE)
       }
       return { ok: r.ok, message: r.message, data: r.data }
     } catch (e) {
@@ -160,13 +171,14 @@ export const useGame = create<Store>((set, get) => ({
     if (!g || !s) return
     saveSlot(s, slot, g, label)
     get().toast(`Saved “${label}”.`, 'good')
+    persisted(g, label, true, slot)
   },
   load: (slot) => {
     const s = storage()
     if (!s) return 'Storage unavailable.'
     try {
       const g = loadSlot(s, slot)
-      set({ game: g, menu: null, screen: 'dashboard', ...readCoach(g) })
+      set({ game: g, weekStart: g, menu: null, screen: 'dashboard', ...readCoach(g) })
       return null
     } catch (e) {
       return e instanceof Error ? e.message : String(e)
@@ -178,11 +190,12 @@ export const useGame = create<Store>((set, get) => ({
   importSave: (text) => {
     try {
       const g = deserialize(text)
-      set({ game: g, menu: null, screen: 'dashboard', ...readCoach(g) })
+      set({ game: g, weekStart: g, menu: null, screen: 'dashboard', ...readCoach(g) })
       return null
     } catch (e) {
       return e instanceof Error ? e.message : String(e)
     }
   },
-  quit: () => set({ game: null, menu: 'main' }),
+  quit: () => { const g = get().game; if (g) persisted(g, 'Autosave', true, AUTOSAVE); set({ game: null, weekStart: null, menu: 'main' }) },
+  loadState: (g) => set({ game: g, weekStart: g, menu: null, screen: 'dashboard', ...readCoach(g) }),
 }))

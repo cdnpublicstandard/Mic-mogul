@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { RelationshipMap } from '../components/maps'
 import { GuestFace } from '../art'
 import { useGame } from '../../store/game'
 import { Button, Card, Delta, Empty, Field, Modal, Pill, Stars, cx, fmt, inputCls, money, NumberInput } from '../components/kit'
@@ -6,10 +7,17 @@ import { inviteOdds, recommendedGuests } from '../../engine/systems/autopilot'
 import { play } from '../sfx'
 import { GUEST_ARCHETYPES } from '../../engine/content/guests'
 import { guestById, themeName } from '../../engine/systems/util'
-import { mutualConnections } from '../../engine/systems/booking'
+import { expectedFee, mutualConnections } from '../../engine/systems/booking'
+import { travelCost } from '../../engine/systems/contracts'
+import { TermsList, TopicBadge } from '../components/v2'
 import { TIE_WINDOW, tiesOf } from '../../engine/systems/social'
 import type { BookingResult, Guest, GameState } from '../../engine/types'
-import { legendDisplay } from '../../engine/licensing'
+import { careerDisplay } from '../../engine/content/careerTargets'
+import { PitchesCard } from '../components/market'
+import { BiddingCard } from '../components/bidding'
+import { GROUP_ICON, GROUP_LABEL, priorities } from '../../engine/systems/guestDecision'
+import { GOAL_LABEL, NEGOTIATION_LABEL, STRATEGY_LABEL, personaTraits } from '../../engine/content/personas'
+import { earlySupport, unavailableReason } from '../../engine/systems/guestLife'
 
 const ARCH_LABEL: Record<string, string> = Object.fromEntries(GUEST_ARCHETYPES.map((a) => [a.id, a.label]))
 
@@ -37,7 +45,7 @@ function GuestCard({ guest, quick, result, onInvite }: { guest: Guest; quick: bo
       <div className="flex items-center gap-3">
         <GuestFace g={g} guest={guest} size={52} />
         <div className="min-w-0">
-          <div className="truncate font-semibold">{guest.name}{guest.isLegendCircle && <span title={`Knows ${legendDisplay(g.config.realPersonContent).name}`}> 🏆</span>}</div>
+          <div className="truncate font-semibold">{guest.name}{guest.isLegendCircle && <span title={`Knows ${careerDisplay(g).name}`}> 🏆</span>}</div>
           <div className="truncate text-xs text-muted">{guest.title}</div>
           <div className="text-xs"><Stars value={guest.fame} label="Fame" />{r && r.trust > 10 ? <span className="ml-1 text-good" title="You get on well">🤝</span> : null}</div>
         </div>
@@ -85,7 +93,9 @@ function QuickGuests() {
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Guests</h1>
-      <p className="text-sm text-muted">Tap <b>Invite</b>: topics and fee are picked for you. 🏆 marks people who know {legendDisplay(g.config.realPersonContent).name}; befriending them opens doors.</p>
+      <p className="text-sm text-muted">Tap <b>Invite</b>: topics and fee are picked for you. 🏆 marks people who know {careerDisplay(g).name}; befriending them opens doors.</p>
+      <BiddingCard />
+      <PitchesCard />
       <Card title="⭐ Good fits right now">
         {recommended.length === 0 ? <Empty>You have asked everyone within reach recently. Grow your audience, or try again in a few weeks.</Empty> : (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{recommended.map((x) => <GuestCard key={x.id} guest={x} quick result={results[x.id]} onInvite={() => invite(x.id)} />)}</div>
@@ -113,7 +123,7 @@ function DetailedGuests() {
   const [sort, setSort] = useState<'fame' | 'name' | 'relationship' | 'expertise'>('fame')
   const [onlyKnown, setOnlyKnown] = useState(false)
   const [maxFame, setMaxFame] = useState(100)
-  const legend = legendDisplay(g.config.realPersonContent)
+  const legend = careerDisplay(g)
   const list = useMemo(() => {
     const needle = q.trim().toLowerCase()
     return g.guests
@@ -130,6 +140,8 @@ function DetailedGuests() {
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Guest directory <span className="text-base font-normal text-muted">({g.guests.length - 1} fictional people)</span></h1>
+      <BiddingCard />
+      <PitchesCard />
       <Card>
         <div className="grid gap-2 sm:grid-cols-5">
           <Field label="Search"><input className={inputCls} placeholder="Name, title or topic" value={q} onChange={(e) => { setQ(e.target.value); setPage(0) }} /></Field>
@@ -145,6 +157,7 @@ function DetailedGuests() {
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{recommended.map((x) => <GuestCard key={x.id} guest={x} quick={false} onInvite={() => selectGuest(x.id)} />)}</div>
         </div>
       )}
+      <RelationshipMap g={g} />
       <p className="text-xs text-muted">{legend.name} is not in the directory: approach them through the objective screen once you have earned it.</p>
       <div className="grid gap-4 xl:grid-cols-[1fr_420px]">
         <Card title={`${list.length} results`}>
@@ -209,6 +222,29 @@ export function GuestProfile({ guest }: { guest: Guest }) {
       {known > 40 && guest.sensitiveTopics.length > 0 && <div className="mt-1 text-sm"><span className="text-muted">Avoids:</span> {guest.sensitiveTopics.map((t) => <Pill key={t} tone="bad">{themeName(t)}</Pill>)}</div>}
       {known > 60 && <div className="mt-1 text-xs text-muted">Your research suggests they {guest.debateAppetite > 0.6 ? 'enjoy a sparring match' : guest.prefersFriendly > 0.6 ? 'prefer a warm, friendly conversation' : 'like a balanced conversation'}.</div>}
       {guest.agentId && <p className="mt-1 text-xs text-muted">Represented by an agent.</p>}
+      {unavailableReason(g, guest) && <p role="status" className="mt-2 rounded bg-panel2 p-2 text-sm text-warn"><span aria-hidden>⏸️ </span>{unavailableReason(g, guest)}</p>}
+      {guest.persona && (
+        <div className="mt-3">
+          <h3 className="mb-1 text-sm font-semibold">Personality</h3>
+          {known > 25 ? (
+            <div className="flex flex-wrap gap-1 text-xs">
+              <Pill>Now: {guest.persona.career}</Pill>
+              <Pill tone="info">{GOAL_LABEL[guest.persona.goal].replace(/^./, (c) => c.toUpperCase())}</Pill>
+              <Pill>{STRATEGY_LABEL[guest.persona.mediaStrategy]}</Pill>
+              {known > 45 && <Pill>{NEGOTIATION_LABEL[guest.persona.negotiation]}</Pill>}
+              {known > 45 && personaTraits(guest.persona).map((t) => <Pill key={t}>{t}</Pill>)}
+            </div>
+          ) : <p className="text-xs text-muted">Research them or have them on to learn what they are like.</p>}
+          {known > 35 && <Priorities guest={guest} />}
+          {earlySupport(guest) >= 15 && <p className="mt-1 text-xs text-good">You had them on before they were famous. They remember.</p>}
+          {guest.persona.history.length > 0 && (
+            <>
+              <h3 className="mb-1 mt-3 text-sm font-semibold">In the news</h3>
+              <ul className="max-h-28 space-y-0.5 overflow-auto text-xs text-muted">{[...guest.persona.history].reverse().slice(0, 10).map((h, i) => <li key={i}>wk {h.week % 52 + 1}, yr {Math.floor(h.week / 52) + 1}: {h.text}</li>)}</ul>
+            </>
+          )}
+        </div>
+      )}
       <h3 className="mb-1 mt-4 text-sm font-semibold">Your relationship</h3>
       {r ? (
         <div className="text-sm">
@@ -218,7 +254,7 @@ export function GuestProfile({ guest }: { guest: Guest }) {
       ) : <p className="text-sm text-muted">You have never interacted.</p>}
       {mutual.length > 0 && <p className="mt-2 text-sm">Mutual connections: {mutual.map((m) => <button key={m.id} className="mr-1 underline" onClick={() => selectGuest(m.id)}>{m.name}</button>)}</p>}
       <h3 className="mb-1 mt-3 text-sm font-semibold">Known associates</h3>
-      <div className="flex flex-wrap gap-1 text-xs">{guest.connections.slice(0, 10).map((id) => { const c = guestById(g, id); if (!c) return null; return id === g.endgame.legendGuestId ? <Pill key={id} tone="warn">Knows {legendDisplay(g.config.realPersonContent).name}</Pill> : <button key={id} className="rounded border border-line px-1.5 py-0.5 hover:border-accent" onClick={() => selectGuest(id)}>{c.name}</button> })}</div>
+      <div className="flex flex-wrap gap-1 text-xs">{guest.connections.slice(0, 10).map((id) => { const c = guestById(g, id); if (!c) return null; return id === g.endgame.legendGuestId ? <Pill key={id} tone="warn">Knows {careerDisplay(g).name}</Pill> : <button key={id} className="rounded border border-line px-1.5 py-0.5 hover:border-accent" onClick={() => selectGuest(id)}>{c.name}</button> })}</div>
       {publicTies.length > 0 && (
         <>
           <h3 className="mb-1 mt-3 text-sm font-semibold">Public allies and rivals</h3>
@@ -244,9 +280,11 @@ function InviteModal({ guest, onClose }: { guest: Guest; onClose: () => void }) 
   const [themes, setThemes] = useState<string[]>(guest.interests.slice(0, 1))
   const [fee, setFee] = useState(guest.appearanceCost)
   const [weeksOut, setWeeksOut] = useState(2)
+  const [sweet, setSweet] = useState<{ editApproval?: boolean; travel?: boolean; exclusive?: boolean }>({})
   const [result, setResult] = useState<BookingResult | null>(null)
   const pool = Array.from(new Set([...guest.interests, ...g.player.interests]))
-  const input = { guestId: guest.id, themes, fee, weeksOut }
+  const input = { guestId: guest.id, themes, fee, weeksOut, sweeteners: sweet }
+  const want = expectedFee(g, guest)
   const send = () => {
     const r = dispatch({ type: 'invite', input })
     setResult((r.data as BookingResult) ?? null)
@@ -258,9 +296,15 @@ function InviteModal({ guest, onClose }: { guest: Guest; onClose: () => void }) 
         <div className="space-y-3">
           <div>
             <div className="mb-1 text-xs text-muted">Proposed topics (up to 3)</div>
-            <div className="flex flex-wrap gap-1">{pool.map((t) => { const on = themes.includes(t); return <button key={t} aria-pressed={on} onClick={() => setThemes(on ? themes.filter((x) => x !== t) : [...themes, t].slice(-3))} className={cx('rounded-full border px-2 py-0.5 text-xs', on ? 'border-accent bg-accent text-on-accent' : 'border-line text-muted')}>{themeName(t)}</button> })}</div>
+            <div className="flex flex-wrap gap-1">{pool.map((t) => { const on = themes.includes(t); return <button key={t} aria-pressed={on} onClick={() => setThemes(on ? themes.filter((x) => x !== t) : [...themes, t].slice(-3))} className={cx('rounded-full border px-2 py-0.5 text-xs', on ? 'border-accent bg-accent text-on-accent' : 'border-line text-muted')}>{themeName(t)}<TopicBadge g={g} themeId={t} /></button> })}</div>
           </div>
-          <Field label="Appearance fee / honorarium ($)" hint={guest.appearanceCost ? `Their usual fee is ${money(guest.appearanceCost)}.` : 'Most guests appear for free.'}><NumberInput min={0} max={1_000_000} value={fee} onValue={setFee} /></Field>
+          <fieldset className="space-y-1 text-sm">
+            <legend className="mb-1 text-xs text-muted">Offer something (optional)</legend>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={!!sweet.editApproval} onChange={(e) => setSweet({ ...sweet, editApproval: e.target.checked })} /> Edit approval <span className="text-xs text-muted">(no sensational headline)</span></label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={!!sweet.travel} onChange={(e) => setSweet({ ...sweet, travel: e.target.checked })} /> Come to them <span className="text-xs text-muted">(you pay about {money(travelCost(guest))} travel)</span></label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={!!sweet.exclusive} onChange={(e) => setSweet({ ...sweet, exclusive: e.target.checked })} /> Ask for an exclusive <span className="text-xs text-muted">(harder yes; they skip rival shows; more buzz)</span></label>
+          </fieldset>
+          <Field label="Appearance fee / honorarium ($)" hint={want ? `They expect about ${money(want)} right now${want > guest.appearanceCost ? ' (more than usual: their field is in the news)' : ''}.` : 'Most guests appear for free.'}><NumberInput min={0} max={1_000_000} value={fee} onValue={setFee} /></Field>
           <Field label="Preferred recording week"><select className={inputCls} value={weeksOut} onChange={(e) => setWeeksOut(Number(e.target.value))}>{[1, 2, 3, 4, 6, 8].map((w) => <option key={w} value={w}>In {w} week{w > 1 ? 's' : ''}</option>)}</select></Field>
           {fee > g.finance.cash && <p className="text-sm text-bad">You can’t currently afford that fee.</p>}
           <p className="text-xs text-muted">Repeatedly inviting the same person, or blasting invitations to everyone, hurts your chances.</p>
@@ -276,6 +320,7 @@ function InviteModal({ guest, onClose }: { guest: Guest; onClose: () => void }) 
               {result.factors.some((f) => !f.visible) && <li className="text-xs text-muted">…plus factors you can’t see (their private preferences and schedule).</li>}
             </ul>
           </div>
+          {result.outcome === 'accepted' && (() => { const b = [...g.bookings].reverse().find((x) => x.guestId === guest.id && x.status === 'scheduled'); return b ? <div className="rounded-lg border border-line p-2"><div className="mb-1 text-xs font-semibold text-muted">Their terms</div><TermsList terms={b.terms} week={g.week} /></div> : null })()}
           {result.referralGuestId && <p className="text-sm">Referral: <span className="font-semibold">{guestById(g, result.referralGuestId)?.name}</span></p>}
           <div className="flex justify-end gap-2">
             {result.outcome === 'counter' && <Button variant="primary" disabled={(result.counterFee ?? 0) > g.finance.cash} onClick={() => { const r = dispatch({ type: 'acceptCounter', input, result }); toast(r.message ?? '', r.ok ? 'good' : 'bad'); onClose() }}>Accept their terms{result.counterFee ? ` (${money(result.counterFee)})` : ''}</Button>}
@@ -285,5 +330,17 @@ function InviteModal({ guest, onClose }: { guest: Guest; onClose: () => void }) 
         </div>
       )}
     </Modal>
+  )
+}
+
+/** What this guest weighs most and least when deciding on an invitation. */
+function Priorities({ guest }: { guest: Guest }) {
+  const p = priorities(guest)
+  if (!p.most.length && !p.least.length) return null
+  return (
+    <div className="mt-2 text-xs" aria-label="What matters to them">
+      {p.most.length > 0 && <p><span className="text-muted">Cares most about:</span> {p.most.map((k) => <Pill key={k} tone="good"><span aria-hidden>{GROUP_ICON[k]} </span>{GROUP_LABEL[k]}</Pill>)}</p>}
+      {p.least.length > 0 && <p className="mt-1"><span className="text-muted">Cares less about:</span> {p.least.map((k) => <Pill key={k}><span aria-hidden>{GROUP_ICON[k]} </span>{GROUP_LABEL[k]}</Pill>)}</p>}
+    </div>
   )
 }

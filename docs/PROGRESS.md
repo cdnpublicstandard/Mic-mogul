@@ -1,5 +1,163 @@
 # Progress
 
+## 2.0 Phase 13 checks (actually executed on 2026-12-13)
+| Check | Command | Result |
+|---|---|---|
+| Unit tests | `npm test` | **279 / 279 passed** (6 new in `phase13.test.ts`: top tax bracket; cash upkeep; venture revenue past 500k listeners; final interview bar and pressure; access bar rises per miss; every save version 1–18 migrates and validates) |
+| Browser tests | `npx playwright test` | **50 / 50 passed** (desktop, phone, tablet) after the retune |
+| Sim speed-up check | 80 careers as 4 shards, before and after the rival-booking optimisation | all 80 results identical; one 20-year career 11.6 s → 3.0 s |
+| Standard sim | `npm run simulate -- 80 1040` (as 4 shards) | first retune 56.3%; after the per-miss access bar **52.5%**, bankruptcy 0% |
+| Ten career targets | `.scratch/targets.ts`, 14 per target | Beginner 86–93%, Expert 29–50% |
+| Political symmetry | `npm run lean-check -- 40 0` | left 19 vs right 11, discordant 14 vs 6 (p ≈ 0.12, noise) |
+| **10,000 careers** | `scripts/sim-shards.sh 10000 250` + merge | **46.9% wins**, 0.06% bankruptcy, first final-interview attempt succeeds 61%, left 41.6% vs right 42.1%; full numbers in `docs/BALANCE_REPORT.md` |
+
+## 2.0 Phase 12 checks (actually executed on 2026-12-13)
+| Check | Command | Result |
+|---|---|---|
+| Type check / lint / build | `npx tsc -b`, `npx oxlint src/ui`, `npm run build` | clean; lint 0 errors (existing warnings only) |
+| Unit tests | `npm test` | **273 / 273 passed** (no engine change) |
+| Browser tests | `npx playwright test` | **50 / 50 passed** on desktop, phone (Pixel 7) and the new tablet project (iPad gen 7: contrast in both themes, every screen renders, first career, Quick mode, visual dashboards). The new visual-dashboards test first failed on all three because the preview build was stale; after a rebuild it passed 3 / 3 |
+
+## 2.0 Phase 10 + 11 checks (actually executed on 2026-12-13)
+| Check | Command | Result |
+|---|---|---|
+| Type check / lint / build | `npm run typecheck`, `npm run lint`, `npm run build` | clean; lint 0 errors (existing warnings only) |
+| Unit tests | `npm test` | **273 / 273 passed** (14 new in `phase10.test.ts`: stages rise and never fall, celebrate once; ventures gated by stage and cash, buy-in, ledger lines, health needed to expand, sale value; tax brackets; investors need 100k listeners and cap at 49%; refinancing once a year; life arcs remember choices and survive a save round trip; debates pair only fictional unprotected guests from opposite sides; second guests need stage 2 and never join the final interview; fair airtime beats ignoring a guest, clashing without moderating raises controversy; delegation records routine bookings but never the final interview; multi-week skip gated and pauses on a decision; v17→v18 migration; determinism. 8 new in `phase11.test.ts`: twelve road steps follow the career; pitch only when eligible, a real strength can win, skipping loses; the final interview opens from your history and blocks until you answer; honest beats deflecting; the question comes from your record and the political version is identical for either side; four prep sessions for the final interview, two otherwise; consequences on win and miss; v18→v19 migration and determinism) |
+| Browser tests | `npm run test:e2e` | **final full run 42 / 42 passed** (desktop and phone). Earlier: first full run 36 / 40: the 4 colour-contrast runs failed on the new ventures list (locked ventures were faded to 2.78:1). Fixed (dashed outline instead of fading); contrast 4 / 4. New tests: business empire (stage celebration, start a venture, investors card, delegation, add a second guest, panel controls, axe) 2 / 2; simulate a month 2 / 2; road to the Legend (12 steps, cold open, the turn, answer honestly, axe) first failed on an unfocusable transcript scroll area, fixed, then 2 / 2 |
+| Standard sim, Phase 10 | `npm run simulate -- 80 1040 reports/sim.json` | **55.0% wins** (Phase 9: 58.8%), bankruptcy **0%**; balanced 83.3, grinder 33.3, sensational 16.7, credible 54.5, networker 100, left 36.4, right 63.6; beginner 81, normal 58.8, professional 42.9, expert 35.7, legendary 42.9. End-of-career cash: median **$3.4M** (Phase 9: $7.2M), top 10% $24.6M, max $160M (Phase 9: $388M) |
+| Political symmetry | `npm run lean-check -- 40 0` | left 18 vs right 13 wins; discordant pairs 10 vs 5 (same as Phase 9; within noise) |
+| Standard sim, Phase 11 | same | **55.0% wins**, bankruptcy 0%, by strategy and difficulty identical to Phase 10 within one career. Every bot that booked the final interview won it (booked 55% = won 55%), so the final interview is not yet hard for bots; retune in Phase 13 |
+| Bot use of new systems | `.scratch/p10check.ts` (7 careers) | every bot reached stage 3–4, ran 1–3 ventures, paid $0.4–9.6M tax over its career, saw 8–40 events, 6–31 finished life arcs, 1–7 panel episodes |
+
+## Player accounts checks (on hold, actually executed on 2026-12-13)
+| Check | Command | Result |
+|---|---|---|
+| Unit tests | `npx vitest run src/account` | **10 / 10 passed** (credentials; sign up/in/out; one player cannot see another's saves or achievements; compressed save round-trips to the same game; achievements recorded once; 25-slot limit; autosave throttle; account deletion; every table has row level security; no secret key in browser code) |
+| Browser test | `npx playwright test -g accounts` | **2 / 2 passed** (desktop, phone): sign-in required with `?accounts=test`, sign-up validation, local save added to the account, loaded back from the cloud, sign out, Google stand-in; axe clean |
+| All unit tests | `npm test` | **251 / 251 passed** |
+| All browser tests | `npm run test:e2e` | 35 / 36 first run: the social media axe check failed intermittently (a filter button measured mid colour fade, 4.45:1). Fixed by letting the fade finish; that test then passed 15 / 15 in a row. Full re-run below. |
+| Real service | — | **not tested**: no Supabase project (owner put login on hold) |
+
+## Career Expansion v3 checks (actually executed on 2026-12-12/13)
+| Check | Command | Result |
+|---|---|---|
+| Package | `git apply --check` on the three supplied patches | none applied to the current code (they target 1.2.x / visual v2); merged by hand. Real-name roster and Canva export kept out of the repo |
+| Unit tests | `npx vitest run src/engine/careerTargets.test.ts` | **18 / 18 passed** (data validation; level mismatch refused; no owner reference names in content; classic and broadcast careers keep the license path; for each of the ten targets: identity, network, starting money, gates, preferred terms, lead time, final evaluation (wrong guest, off-topic, low quality, walkout, then a win); wrong terms are harder; story beats; determinism) |
+| Ten-path sim, first run | `.scratch/targets.ts`, 21 careers per target (3 per bot strategy), 1,040 weeks | Beginner 67–86% (Venture median win week 648, others 104–282); Expert 10–62%; the sensational bot won **0 of 15** Beginner careers; 0 bankruptcies |
+| Diagnosis | `.scratch/tgdiag.ts` (failed gates at the deadline) | losses were the credibility gate, the target's key skill (bots and Quick mode trained only the 7 core skills, never e.g. Business Management or Humour), and MOSAIC's referrals |
+| Fixes | | bots and Quick-mode autopilot train the target's key skill until 3 above its minimum; credibility gates lowered (Beginner 48/46/59/47/55 → 40/36/50/38/45; Expert 68/70/80/75/78 → 64/70/70/72/73); MOSAIC referrals 2 → 1 |
+| Ten-path sim, after fixes | same | **Beginner:** Venture 90, Culinary 95, Cosmic 86, Action Sports 90, Broadcast 81 (median win week 113–166). **Expert:** Improv 43, Court 52, Street Art 29, Screen 29, Songwriter 24 (median win week 310–612). Sensational bot 27% on Beginner, 0% on Expert. 0 bankruptcies; 3 health retirements in 210 |
+| Unit tests (all) | `npm test` | **241 / 241 passed** |
+| Browser + accessibility | `npm run test:e2e` | **34 / 34 passed** (desktop and phone; axe WCAG AA on every main screen in both themes) |
+| Lint / build | `npm run lint`, `npm run build` | 0 errors (12 existing warnings); build OK |
+
+Open balance notes: Expert median final cash is $3–9M (late-game money, spec §21, is Phase 10 work). The sensational style cannot win an Expert target (credibility gates 64+); that is by design for now.
+
+## 2.0 Phase 9 checks (actually executed on 2026-12-12/13)
+| Check | Command | Result |
+|---|---|---|
+| Type check / lint / build | `npm run typecheck`, `npm run lint`, `npm run build` | clean; lint 0 errors |
+| Unit tests | `npx vitest run src/engine/phase9.test.ts` | **15 / 15 passed** (feed posts are fictional and never from protected guests; replies, clips, polls, statements; reply limits and energy; listener question once per session and needs 200 listeners; fact-check cost, refusal without cash, editor's notes; soft-only interviews penalised; repetition fatigue; v16→v17 migration; determinism) |
+| Dominance check | `.scratch/dominance.ts`, 200 interviews per policy | quality: varied 68.1, friendly/let-talk 53.3, let-talk only 52.1, humour only 57.7 |
+| Ablation | `.scratch/abl.ts`, 49 normal careers each | all features 63.3%; without social 63.3; without fact-check 59.2; **without listener question 53.1** → listener question weakened (engagement +1, loyalty ×1.002, smaller interview effects); all features after: **49.0%** |
+| Standard sim | `npm run simulate -- 80 1040 reports/sim.json` | first **67.5%**; final **58.8%**, bankruptcy 0%; balanced 66.7, grinder 41.7, sensational 25, credible 81.8, networker 100, left 36.4, right 63.6; beginner 85.7, normal 64.7, professional 50, expert 57.1, legendary 21.4 |
+| Political symmetry | `npm run lean-check -- 40 0` | left 18 vs right 13 wins; discordant pairs 10 vs 5 (two-sided sign test p≈0.30, within noise; the standard sim leaned the other way, 36 vs 64) |
+
+## 2.0 Phase 8 checks (actually executed on 2026-12-12)
+| Check | Command | Result |
+|---|---|---|
+| Type check / lint / build | `npm run typecheck`, `npm run lint`, `npm run build` | clean; lint 0 errors |
+| Unit tests | `npm test` | **208 / 208 passed** (14 new in `phase8.test.ts`: only fame-45+ fictional guests contested, never real/licensed/Legend/circle; 10× the fee adds at most 6; a rival offering 20× the fee loses to a better fit; a 20k-listener show beats a 3M rival with strong ties, and a 4M rival beats a tiny show; rival offers use the guest's weights and the same bar; winning books the guest, losing gives the rival the appearance; offers are held from available cash, can be raised but not lowered, withdrawing frees them; intel level controls what you learn; rival politics labelled by distance only (mirror-tested); an invitation can open a war; poaching: matching raises pay, ignoring loses the employee; rivals track revenue/costs/sponsors/studio; v15→v16 migration; determinism) |
+| Browser tests | `npm run test:e2e` | **28 / 28 passed** |
+| UI (scripted) | `.scratch/p8ui.mjs` with a prepared save, desktop 1280 and phone 412 | Dashboard shows the poach card and an open bidding war; raising the fee and offering travel log correctly; matching the poach clears it; Guests shows the war; Rankings shows 6 rows of rival intelligence; after 3 weeks the war resolved (the rival won in this save); axe 0 violations; no console errors or failed requests |
+| Bot contest check | `.scratch/bidcount.ts` (4 careers, 520 weeks) | 51 wars opened; bots won most, lost 7; rivals withdrew in most others |
+| Standard sim | `npm run simulate -- 80 1040 reports/sim.json` | **52.5% wins** (Phase 7: 57.5%), bankruptcy 1.3%; balanced 83.3, grinder 33.3, sensational 33.3, credible 54.5, networker 100, left 27.3, right 36.4; beginner 90.5, normal 52.9, professional 35.7, expert 35.7, legendary 28.6 |
+| Political symmetry | `npm run lean-check -- 40 0` | left 17 vs right 15 wins; discordant pairs 7 vs 5 |
+
+## 2.0 Phase 7 checks (actually executed on 2026-12-12)
+| Check | Command | Result |
+|---|---|---|
+| Type check / lint / build | `npm run typecheck`, `npm run lint`, `npm run build` | clean; lint 0 errors |
+| Unit tests | `npm test` | **194 / 194 passed** (18 new in `phase7.test.ts`: capital table and background scaling; ten mics don't stack; used/lease prices, condition and resale; wear lowers production and servicing restores it; insurance $50 excess; property levels and art; rent/lease/buy costs, deposits back, lease break penalty; mortgage paid down; renting cheaper to start; audience and cash gates; sublet income; booked fees held back from purchases and new fee offers; perk gates and weekly costs; studio and perks help famous guests by at most a little; analytics reveals hidden factors; money, property and perks don't change Legend access; v14→v15 migration; determinism) |
+| Browser tests | `npm run test:e2e` | **28 / 28 passed** (new: lease gear, sign up for insurance, see both in commitments, axe clean; visual test updated for the new Buy button) |
+| UI (scripted) | `.scratch/p7ui.mjs`, desktop 1280 and phone 412 | 10 attribute bars, 10 listings with art, 12 perks; renting the storefront shows a confirmation with up-front, weekly and level change, then moves you; used and leased gear show condition; finance lists the held guest fee and four weeks of costs; axe 0 violations; no console errors or failed requests |
+| Standard sim | `npm run simulate -- 80 1040 reports/sim.json` | first run **58.8%**; after raising the Legend bar on Beginner (−6→−3) and Normal (1→2): **57.5% wins**, bankruptcy **1.3%** (first bankruptcies since 1.x); balanced 66.7, grinder 41.7, sensational 33.3, credible 72.7, networker 100, left 45.5, right 45.5; beginner 95.2, normal 58.8, professional 35.7, expert 50, legendary 28.6 |
+| Political symmetry | `npm run lean-check -- 40 0` | left 14 vs right 10 wins; discordant pairs 8 vs 4 (two-sided sign test p≈0.39, within noise; Phase 6 was 15 vs 14). Nothing added in Phase 7 reads politics. Watch in the Phase 13 large batch. |
+
+## 2.0 Phase 6 checks (actually executed on 2026-12-12)
+| Check | Command | Result |
+|---|---|---|
+| Type check / lint / build | `npm run typecheck`, `npm run lint`, `npm run build` | clean; lint 0 errors |
+| Unit tests | `npm test` | **176 / 176 passed** (11 new in `phase6.test.ts`: weights deterministic, bounded and neutral for real/licensed/Legend guests; goals weigh the same offer differently; weights ignore politics; main factors tagged; money alone cannot buy a famous guest (1000× the fee adds at most ~11 and still gets a no); cash has no effect on Legend access; research database ships empty; only sourced facts from two sites pass; allegations, beliefs, health and quotations refused; untrusted text cleaned; a profile is usable only with flag + approved source + granted license) |
+| Browser tests | `npm run test:e2e` | **26 / 26 passed** |
+| UI (scripted) | `.scratch/p6ui.mjs`, `.scratch/p6ui2.mjs`, desktop 1280 and phone 412 | research checker reports 1 pass / 1 rejected with the reason and adds nothing; guest profiles show "Cares most / less about"; axe WCAG 2 AA 0 violations; no console errors |
+| Standard sim | `npm run simulate -- 80 1040 reports/sim.json` | **55.0% wins** (Phase 5: 61.3%), bankruptcy 0%; balanced 83.3, grinder 33.3, sensational 16.7, credible 72.7, networker 100, left 36.4, right 45.5 |
+| Political symmetry | `npm run lean-check -- 40 0` | left 15 vs right 14 wins; discordant pairs 6 vs 5 |
+
+## Visual library v2 integration (actually executed on 2026-12-12)
+Merge: neither `apply-from-v1.2.0.patch` nor `apply-from-v1.2.1.patch` passed `git apply --check`; the visual layer was merged by hand (see `docs/VISUAL_ASSETS.md`). Changed files: `public/assets/mic-mogul/visual-v2/**` (493 SVGs + manifest), `src/ui/visualAssets.ts`, `src/ui/visualAssets.test.ts`, `src/ui/careerEvents.ts`, `src/ui/components/VisualArt.tsx`, `src/ui/art.tsx`, `src/ui/Shell.tsx`, `src/store/game.ts`, `src/ui/screens/{Business,World,Meta,Objective}.tsx`, `src/ui/components/market.tsx`, `tests/e2e/career.spec.ts`, docs.
+| Check | Command | Result |
+|---|---|---|
+| Type check | `npm run typecheck` | clean |
+| Lint | `npm run lint` | 0 errors, 12 warnings (all pre-existing style warnings) |
+| Build | `npm run build` | clean; dist 3.9 MB including art |
+| Unit tests | `npm test` | **165 / 165 passed** (6 new in `visualAssets.test.ts`: 493 hashes and no scripts; every equipment item, sponsor, studio level and achievement has art; no portraits for real, licensed or Legend guests; studio layering follows owned gear; hostile ids return nothing; career moments only from real changes) |
+| Browser tests | `npm run test:e2e` | **26 / 26 passed** (desktop + Pixel 7), including the new test: buy a mic → it appears in the studio and its label; publish the first episode → the recap shows the first-episode art and it loads; badges load; no failed art requests |
+| Scripted visual check | `.scratch/visui.mjs`, desktop 1280 and phone 412 | studio + gear layer after purchase, 44 guest portraits, 2 sponsor logos, rival marks, 31 badges, news art; axe WCAG 2 AA 0 violations on Studio & gear and Rankings; 0 console errors; 0 failed requests; 0 broken images (12 badges on phone were lazy, and all loaded after scrolling) |
+| Defects found and fixed | | (1) the week recap compared against the state when you pressed Next week, so things done mid-week (first episode, signing a sponsor, hiring) never showed; the store now keeps the start-of-week state. (2) "Inspect your studio" buttons did not show which area was selected. (3) Phone store table squeezed gear names; the name column now has a minimum width |
+
+## 2.0 Phase 5 checks (actually executed on 2026-12-12)
+| Check | Command | Result |
+|---|---|---|
+| Type check / build | `npm run build` | clean |
+| Unit tests | `npm test` | **159 / 159 passed** before the visual work (20 new in `phase5.test.ts`: even regional spread, templates valid, offline fallback, every trend bucket reachable, sanitising untrusted headlines, real imports invent no summaries or numbers, historical mode never shows future stories, scoop vs late, unverified stories risk corrections, correction gating, coverage recorded on publish, emergency episode, story guests never protected people, source registry and owner approval gate, GDELT parse and clustering on a fixture, v13→v14 migration, determinism with imports, credible bots cover stories) |
+| Browser tests | `npm run test:e2e` | 22 / 24 at first: light-theme warning colour failed contrast (4.31:1); `--warn` darkened to #8f5206 (5.45:1); then 24 / 24 |
+| Newsroom UI | `.scratch/newsui.mjs`, desktop and phone, In-depth and Quick | real headlines with GDELT attribution and links, unconfirmed labels, brief with fictional guests, correction, "Cover it now" opens the recording on that topic, Home story card in both modes; axe 0; no console errors |
+| Standard sim | `npm run simulate -- 80 1040 reports/sim.json` | **61.3% wins** (Phase 4: 65.0%), bankruptcy 0%; balanced 83.3, grinder 33.3, sensational 33.3, credible 72.7, networker 100, left 72.7, right 36.4 |
+| Political symmetry | `npm run lean-check -- 40 0` | left 17 vs right 16 wins; discordant pairs 6 vs 5 |
+| Live source | GDELT | approved by the owner (Brendan) on 2026-12-12; adapter tested on fixtures only (the build environment cannot reach api.gdeltproject.org) |
+
+## 2.0 Phase 4 checks (actually executed on 2026-12-12)
+| Check | Command | Result |
+|---|---|---|
+| Type check / build | `npm run build` | clean |
+| Unit tests | `npm test` | **139 / 139 passed** (10 new in `phase4.test.ts`, including: partisan blocs are exact mirror pairs, mirrored episodes give mirrored bloc readings, centrists/independents/apolitical judge behaviour only, bloc booking factor, campaign limits and costs, candidate campaigns only during an election, investigations, v12→v13 migration, determinism). First run found unequal shares for the libertarian/populist pair (0.08 vs 0.10); fixed to 0.09 each |
+| Browser tests | `npm run test:e2e` | **24 / 24 passed** |
+| Politics UI (scripted browser check) | `.scratch/politicsui.mjs`, desktop 1280 and phone 412, In-depth and Quick | blocs and campaigns cards on Reputation & politics; starting and stopping a campaign works; candidate campaign disabled with a reason outside elections; Quick Home shows the 5 non-neutral blocs; axe WCAG 2 AA 0 violations; no console errors |
+| Standard sim | `npm run simulate -- 80 1040 reports/sim.json` | **65.0% wins** (Phase 3: 58.8%), bankruptcy 0%; balanced 91.7, grinder 25, sensational 50, credible 90.9, networker 90.9, left 45.5, right 63.6. Upward drift noted in KNOWN_ISSUES; retune planned with the Phase 7 economy |
+| Political symmetry | `npm run lean-check -- 40 0` | left 15 vs right 14 wins; discordant pairs 6 vs 5. The slight left lean seen after Phases 2–3 is gone |
+
+## 2.0 Phase 3 checks (actually executed on 2026-12-12)
+| Check | Command | Result |
+|---|---|---|
+| Type check / build | `npm run build` | clean |
+| Unit tests | `npm test` | **129 / 129 passed** (10 new in `phase3.test.ts`: rival exclusives block booking and expire, competing offers as visible factors, media-tour factor and novelty penalty, pitches arrive and become bookings with terms, stand-ins for a late cancellation, protected people never pitch or sign exclusives, rivalry builds and feud responses, topic clashes, v11→v12 migration, determinism) |
+| Browser tests | `npx playwright test` | **24 / 24 passed** |
+| Market UI (scripted browser check) | `.scratch/marketui.mjs`, desktop 1280 and phone 412 | feud card and pitches on the Dashboard, truce and "Book them" work, rival-release warning on Record; axe WCAG 2 AA 0 violations on Dashboard, Record and Rankings; no console errors |
+| Balance fix | 56-career batches | first build 96.4% wins (pitches handed bots free guests, including the Legend's circle). Ablation: no pitches 51.8%, no feud responses 73.2%. Fix: the Legend's circle never pitch, pitchers are a step below your reach, pitches rarer, lean bots filter pitches by politics. After: 57.1% |
+| Standard sim | `npm run simulate -- 80 1040 reports/sim.json` | **58.8% wins** (Phase 2: 55.0%), bankruptcy 0%; balanced 75, grinder 41.7, sensational 25, credible 63.6, networker 90.9, left 54.5, right 63.6 |
+| Political symmetry | `npm run lean-check -- 40 0` | left 16 vs right 11; discordant pairs 9 vs 4 (p≈0.27). Three runs since Phase 2 lean slightly left; to be examined with the Phase 4 bloc work |
+
+## 2.0 Phase 2 checks (actually executed on 2026-12-12)
+| Check | Command | Result |
+|---|---|---|
+| Type check / build | `npm run build` | clean |
+| Unit tests | `npm test` | **119 / 119 passed** (16 new in `phase2.test.ts`: deterministic personas, none for protected people, claim truth mix, evidence walks back an exaggeration and raises accuracy, unchallenged false claim costs accuracy, unfair challenge costs fairness, contradiction needs research then exposes, no test without a claim, thread bonus, returning-guest opener, a year of life events, away/retired guests cannot be booked, early-support gratitude and booking factor, v10→v11 migration, career and weekly determinism) |
+| Browser tests | `npx playwright test` | **24 / 24 passed** |
+| Claim UI (scripted browser check) | `.scratch/claimui.mjs` on desktop 1280 and phone 412 | claim card, "Confront with the record" and "Chase that" shown; confront resolves the claim; axe WCAG 2 AA: 0 violations; no console errors |
+| Sensational strategy | 40 careers, Phase 1 code vs Phase 2 | first Phase 2 build 6/40 (15%) vs Phase 1 11/40; unfair challenges now still make lively radio (engagement, viral) while costing fairness and credibility; after the fix 12/40 (30%) |
+| Standard sim | `npm run simulate -- 80 1040 reports/sim.json` | 55.0% wins (80 careers; Phase 1 small batch 51.8%), bankruptcy 0%; balanced 75, grinder 41.7, sensational 41.7, credible 72.7, networker 90.9, left 36.4, right 27.3 |
+| Political symmetry | `npm run lean-check -- 40 0` and `-- 40 40` | offset 0: left 16 vs right 10 (discordant 11 vs 5, p≈0.21); offset 40: left 19 vs right 16 (discordant 8 vs 5). Not significant either way |
+
+## 2.0 Phase 1 checks (actually executed on 2026-12-12)
+| Check | Command | Result |
+|---|---|---|
+| Baseline before 2.0 | build, `npm test`, `npx playwright test` | clean, 85/85, 24/24 (see AUDIT_2.0.md) |
+| Type check / build | `npm run build` | clean |
+| Unit tests | `npm test` | **103 / 103 passed** (18 new in `phase1.test.ts`: breaking vs saturated topics (>1.4× listeners), cold vs steady, guest demand and fees, framing signs and symmetry, endorse vs challenge on publish, every contract term and breach, held recordings, exclusives, living world over 330 weeks, coverage-dependent storyline ending, symmetric election candidates, v9→v10 migration, determinism) |
+| Browser tests | `npx playwright test` | **24 / 24 passed** (first run found one new axe issue on the economy bar; fixed) |
+| Small batch | `scripts/simulate.ts 56` | 51.8% wins (56 careers; v1.2.0 runs were 49–61% at this size), bankruptcy 0% |
+
 _Last updated: 2026-12-12. Current release: **1.2.0 (more visual screens, Quick and In-depth play styles, sponsor-renewal fix). Remaining gaps are in KNOWN_ISSUES.md.**_
 
 ## 1.2.0 checks (actually executed on 2026-12-12)
@@ -156,6 +314,18 @@ _Last updated: 2026-12-12. Current release: **1.2.0 (more visual screens, Quick 
 - Colour contrast: light theme uses white text on amber/red fills (new `--on-accent` colour); locked achievements no longer fade below contrast. All 21 screens pass axe WCAG 2 A/AA, colour contrast included, in both themes on desktop and mobile.
 - Keyboard: scrollable tables, lists and the main area are focusable so keyboard users can scroll them.
 - Simulation speed: a 20-year bot career went from ~4.1 s to ~1.0 s by removing quadratic scans (rival guest booking, suggestions, tie lookups). Results are identical before and after (3-career fingerprint check).
+
+## Completed in Phase 10
+- Career stages, ventures, tax, investors, refinancing, lifestyle creep, life storylines, industry events, two-guest panels and live debates, delegation, multi-week simulation with auto-pauses (docs/BUSINESS_EMPIRE.md).
+
+## Completed in Phase 11
+- The twelve-step road to the final interview, the pitch meeting, extended preparation, the final interview as a unique event, and its consequences (docs/ENDGAME.md).
+
+## Completed in Phase 12
+- Relationship map, career timeline, booking calendar, breaking-news alert; tablet browser tests; screen map in docs/UI_DESIGN.md.
+
+## Completed in Phase 13
+- Retune (final interview, late money), 10,000-career batch, balance report, save migration guide, human playtest plan, release readiness, project ZIP and ChatGPT export.
 
 ## Partial
 - Influence engine: tracked and shown, few mechanics depend on it yet.

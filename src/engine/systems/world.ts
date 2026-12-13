@@ -1,3 +1,6 @@
+import { isPitchDecision, resolvePitch } from './legendRoad'
+import { isLifeDecision, resolveLifeDecision } from './lifeStories'
+import { isEventDecision, resolveEventDecision } from './industryEvents'
 import { isArcDecision, resolveArcDecision } from './legacy'
 import { cashFlow } from './ledger'
 import { fileLawsuit, resolvePressDecision } from './press'
@@ -8,9 +11,12 @@ import { DECISIONS, WORLD_EVENTS, type Effect } from '../content/events'
 import { THEMES } from '../content/themes'
 import { audienceShock } from './audience'
 import { addRep, addTrait, log, newId } from './util'
+import { weeklyLivingWorld } from './livingWorld'
+import { popularitySnapshot, updateMomentum } from './topics'
 
 /** World-event engine. All events are simulated/fictional. See docs/WORLD_EVENTS.md. */
 export function weeklyWorld(state: GameState, rng: Rng): void {
+  const before = popularitySnapshot(state)
   // theme popularity drifts toward base and decays saturation
   for (const t of THEMES) {
     const ts = state.themes[t.id]
@@ -18,10 +24,9 @@ export function weeklyWorld(state: GameState, rng: Rng): void {
     ts.popularity = clamp(ts.popularity + (t.basePopularity - ts.popularity) * 0.05 + rng.normal() * 1.2, 2, 100)
     ts.saturation = clamp(ts.saturation - 0.6, 0, 100)
   }
-  // slow ad-market cycle (simulated; not real data)
-  const mk = (state.flags.adMarket as number | undefined) ?? 1
-  state.flags.adMarket = clamp(mk + (1 - mk) * 0.03 + rng.normal() * 0.012, 0.75, 1.25)
-  if (rng.chance(0.22)) {
+  // 2.0: economy, election and connected storylines (the ad market now follows the economy)
+  weeklyLivingWorld(state, rng)
+  if (rng.chance(0.12)) {
     const eligible = WORLD_EVENTS.filter((e) => state.week - (state.usedEventIds[e.id] ?? -999) > 40 && (e.minWeek ?? 0) <= state.week)
     if (eligible.length) {
       const e = rng.pick(eligible)
@@ -40,6 +45,7 @@ export function weeklyWorld(state: GameState, rng: Rng): void {
     state.flags.pendingTip = JSON.stringify({ themeId: theme.id, verified, week: state.week })
     state.news.push({ id: newId(state, 'n'), week: state.week, headline: `Tip: a source claims to have a scoop about ${theme.name.toLowerCase()}`, body: 'You can investigate, publish now, or pass. (Fictional.)', kind: 'tip', themeId: theme.id })
   }
+  updateMomentum(state, before)
 }
 
 export function resolveTip(state: GameState, choice: 'investigate' | 'publish' | 'pass', rng: Rng): string {
@@ -102,6 +108,18 @@ export function resolveDecision(state: GameState, decisionId: string, optionId: 
     state.decisions = state.decisions.filter((x) => x !== d)
     const text = resolvePressDecision(state, d.templateId, optionId, rng)
     log(state, 'info', `${d.title}: ${text}`)
+    return text
+  }
+  if (isLifeDecision(d.templateId) || isEventDecision(d.templateId)) {
+    state.decisions = state.decisions.filter((x) => x !== d)
+    const text = isLifeDecision(d.templateId) ? resolveLifeDecision(state, d.templateId, optionId) : resolveEventDecision(state, d.templateId, optionId)
+    log(state, 'info', `${d.title.replace(/^\S+ /, '')}: ${text}`)
+    return text
+  }
+  if (isPitchDecision(d.templateId)) {
+    state.decisions = state.decisions.filter((x) => x !== d)
+    const text = resolvePitch(state, optionId, rng)
+    log(state, 'info', `${d.title.replace(/^\S+ /, '')}: ${text}`)
     return text
   }
   if (isArcDecision(d.templateId)) {

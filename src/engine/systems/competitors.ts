@@ -4,6 +4,9 @@ import { DIFFICULTY } from '../config'
 import { CATEGORIES } from '../content/categories'
 import { generateCompetitors } from '../content/competitors'
 import { isProtected, log, newId } from './util'
+import { THEMES } from '../content/themes'
+import { readTopic } from './topics'
+import { offerStandIns, recordRivalAppearance } from './market'
 
 /** Upper bound for a non-Legend competitor's simulated audience. */
 export const COMPETITOR_CAP = 9_000_000
@@ -16,6 +19,13 @@ export const COMPETITOR_CAP = 9_000_000
 export function weeklyCompetitors(state: GameState, rng: Rng): void {
   const diff = DIFFICULTY[state.config.difficulty]
   const L = state.audience.totalListeners
+  // 2.0: which categories have a hot story right now (rivals ride the wave)
+  const catHeat: Record<string, number> = {}
+  for (const t of THEMES) {
+    const r = readTopic(state, t.id)
+    const h = r.phase === 'breaking' ? 1 : r.phase === 'hot' ? 0.5 : 0
+    if (h > (catHeat[t.categoryId] ?? 0)) catHeat[t.categoryId] = h
+  }
   for (const c of state.competitors) {
     if (c.status !== 'active') {
       if (c.status === 'hiatus' && rng.chance(0.08)) { c.status = 'active'; news(state, `${c.name} returns from hiatus.`) }
@@ -27,7 +37,7 @@ export function weeklyCompetitors(state: GameState, rng: Rng): void {
       continue
     }
     // trend mean-reverts; quality pulls trend up
-    c.trend = clamp(c.trend * 0.85 + rng.normal() * 0.0025 + (c.quality - 60) / 40000, -0.02, 0.02)
+    c.trend = clamp(c.trend * 0.85 + rng.normal() * 0.0025 + (c.quality - 60) / 40000 + (catHeat[c.categoryId] ?? 0) * 0.0006, -0.02, 0.02)
     // logistic growth toward a bounded share of the simulated market (no runaway shows)
     const cap = COMPETITOR_CAP * (0.4 + c.quality / 166)
     const growth = c.trend > 0 ? c.trend * diff.competitorGrowth * (1 - c.listeners / cap) : c.trend
@@ -35,6 +45,9 @@ export function weeklyCompetitors(state: GameState, rng: Rng): void {
     const weeklyRevenue = c.listeners * 0.02
     const weeklyCost = c.staff * 900 + 300
     c.cash = Math.round(c.cash + weeklyRevenue - weeklyCost)
+    c.revenue = Math.round(weeklyRevenue)
+    c.costs = weeklyCost
+    c.lossWeeks = weeklyRevenue < weeklyCost ? (c.lossWeeks ?? 0) + 1 : 0
     switch (c.strategy) {
       case 'bigGuests': if (rng.chance(0.25)) bookGuest(state, c, rng, 50); break
       case 'quality': if (rng.chance(0.03) && c.cash > 20_000) { c.quality = clamp(c.quality + 2, 0, 99); c.cash -= 10_000 } break
@@ -57,6 +70,8 @@ export function weeklyCompetitors(state: GameState, rng: Rng): void {
         target.status = 'cancelled'
         const g = state.guests.find((x) => x.id === target.guestId)
         news(state, `${c.name} poached ${g?.name ?? 'your guest'} with a bigger offer. Your booking is off.`, 'competitor')
+        c.rivalry = clamp((c.rivalry ?? 0) + 10, -100, 100)
+        if (g && target.week <= state.week + 3) offerStandIns(state, target.week, g, rng)
         state.flags.guestsPoached = ((state.flags.guestsPoached as number) ?? 0) + 1
       }
     }
@@ -87,12 +102,22 @@ export function weeklyCompetitors(state: GameState, rng: Rng): void {
 }
 
 function bookGuest(state: GameState, c: Competitor, rng: Rng, minFame: number): void {
+  // one pass over bookings and exclusives (same rules as underExclusive / rivalExclusive, without rescanning per guest)
   const busy = new Set<string>()
-  for (const b of state.bookings) if (b.status === 'scheduled') busy.add(b.guestId)
-  const pool = state.guests.filter((g) => g.fame >= minFame - 20 && !isProtected(g) && !busy.has(g.id))
+  const exclusive = new Set<string>()
+  for (const b of state.bookings) {
+    if (b.status === 'scheduled') busy.add(b.guestId)
+    if (b.terms?.exclusiveUntil != null && b.terms.exclusiveUntil >= state.week && b.status !== 'cancelled') exclusive.add(b.guestId)
+  }
+  const rivalHeld = new Map<string, string>()
+  for (const x of state.market?.exclusives ?? []) if (x.until > state.week && !rivalHeld.has(x.guestId)) rivalHeld.set(x.guestId, x.rivalId)
+  const pool = state.guests.filter((g) => g.fame >= minFame - 20 && !isProtected(g) && !busy.has(g.id) && !exclusive.has(g.id) && g.persona?.status !== 'retired' && (!rivalHeld.has(g.id) || rivalHeld.get(g.id) === c.id))
   if (!pool.length) return
-  const g = rng.pick(pool)
+  // guests on a promo push do the rounds
+  const promo = pool.filter((g) => (g.promoUntil ?? -1) >= state.week)
+  const g = promo.length && rng.chance(0.4) ? rng.pick(promo) : rng.pick(pool)
   g.lastAppearanceWeek = state.week
+  recordRivalAppearance(state, c, g, rng)
   c.recentGuests.unshift(g.id)
   if (c.recentGuests.length > 6) c.recentGuests.pop()
   if (g.fame > 70 && rng.chance(0.3)) news(state, `${g.name} appears on ${c.name}.`, 'competitor')

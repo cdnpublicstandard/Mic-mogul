@@ -4,6 +4,8 @@
 import type { GameState, Guest, Podcast } from '../engine/types'
 import { EQUIPMENT_BY_ID } from '../engine/content/economy'
 import { LEGEND, legendDisplay } from '../engine/licensing'
+import { targetArt, targetFor } from '../engine/content/careerTargets'
+import { portraitPath, studioLayers, visualPath } from './visualAssets'
 
 export function hash(s: string): number {
   let h = 2166136261
@@ -44,6 +46,12 @@ export function GuestPortrait({ guest, size = 48, legend = false, label, mood }:
         <text x="32" y="39" textAnchor="middle" fontSize="20" fontWeight="700" fill="#fff" fontFamily="system-ui, sans-serif">{initials(guest.name)}</text>
       </svg>
     )
+  }
+  // original illustrated portrait (fictional guests only; never real people or the Legend)
+  const illustration = portraitPath(guest)
+  if (illustration) {
+    const outline = legend ? '#f5b301' : mood === 'good' ? 'var(--good)' : mood === 'bad' ? 'var(--bad)' : undefined
+    return <span className="inline-flex shrink-0 overflow-hidden rounded-full" style={{ width: size, height: size, outline: outline ? `2px solid ${outline}` : undefined, background: bg }}><img alt={title} src={illustration} width={size} height={size} className="h-full w-full object-cover" loading="lazy" decoding="async" /></span>
   }
   const skin = SKIN[h % SKIN.length]
   const hair = HAIR[(h >>> 4) % HAIR.length]
@@ -123,7 +131,7 @@ function bestOf(owned: string[], kind: Kind) {
 }
 
 /** The player's studio as a room: what you own appears in it. */
-export function StudioScene({ g, className }: { g: Pick<GameState, 'studioLevel' | 'equipment' | 'podcast'>; className?: string }) {
+function ClassicStudioScene({ g, className }: { g: Pick<GameState, 'studioLevel' | 'equipment' | 'podcast'>; className?: string }) {
   const own = new Set(g.equipment)
   const lvl = g.studioLevel
   const accent = /^#[0-9a-f]{6}$/i.test(g.podcast.logoColor) ? g.podcast.logoColor : '#f59e0b'
@@ -174,9 +182,25 @@ export function StudioScene({ g, className }: { g: Pick<GameState, 'studioLevel'
   )
 }
 
+/** The player's studio: the illustrated room for their tier, with the best owned piece of each kind of gear layered in. */
+export function StudioScene({ g, className }: { g: Pick<GameState, 'studioLevel' | 'equipment' | 'podcast'>; className?: string }) {
+  const room = visualPath('studios', `level-${g.studioLevel}`)
+  if (!room) return <ClassicStudioScene g={g} className={className} />
+  const layers = studioLayers(g.equipment)
+  return (
+    <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" role="img" aria-label={`Your studio: level ${g.studioLevel}, ${g.equipment.length} piece${g.equipment.length === 1 ? '' : 's'} of gear${layers.length ? `, showing ${layers.map((l) => EQUIPMENT_BY_ID[l.id]?.name ?? l.id).join(', ')}` : ''}`} className={className} data-studio-art={g.studioLevel}>
+      <image href={room} width="1600" height="900" />
+      {layers.map((l) => <image data-owned-gear={l.id} key={l.id} href={l.path} x={l.x} y={l.y} width={l.size} height={l.size} />)}
+    </svg>
+  )
+}
+
 /** Portrait for a guest in the current game, handling the Legend and licensed display names. */
 export function GuestFace({ g, guest, size = 40, mood }: { g: Pick<GameState, 'config'>; guest: Guest; size?: number; mood?: 'good' | 'ok' | 'bad' }) {
   const isLegend = guest.id === 'legend'
+  const t = isLegend ? targetFor(g) : undefined
+  // v3 careers: the chosen character is shown by their career emblem, never a face
+  if (t && t.id !== 'broadcast') return <span className="inline-flex shrink-0 overflow-hidden rounded-full" style={{ width: size, height: size, outline: '2px solid #f5b301' }}><img alt={t.name} src={targetArt(t.id)} width={size} height={size} className="h-full w-full object-cover" /></span>
   const shown = isLegend ? legendDisplay(g.config.realPersonContent) : null
   const licensed = isLegend && shown!.name !== LEGEND.fictionalName
   return <GuestPortrait guest={{ ...guest, name: shown?.name ?? guest.name, isReal: guest.isReal || licensed }} size={size} legend={isLegend} mood={mood} />

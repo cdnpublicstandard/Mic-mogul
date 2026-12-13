@@ -5,6 +5,8 @@ import type { AudienceSegment, Episode, GameState } from '../types'
 import { THEME_BY_ID } from '../content/themes'
 import { PLATFORMS } from '../content/categories'
 import { guestById, playerRank, politicalDistance } from './util'
+import { episodeHeat } from './topics'
+import { segmentBlocAppeal } from './blocs'
 
 /**
  * Audience engine. See docs/AUDIENCE_ENGINE.md.
@@ -18,7 +20,8 @@ export function segmentAppeal(state: GameState, seg: AudienceSegment, ep: Episod
   const themeAff = ep.themes.length
     ? ep.themes.reduce((s, id) => s + (seg.categoryAffinity[THEME_BY_ID[id]?.categoryId ?? ''] ?? 0.15), 0) / ep.themes.length
     : catAff
-  const interest = catAff * 0.45 + themeAff * 0.55
+  const heat = episodeHeat(state, ep.themes)
+  const interest = clamp((catAff * 0.45 + themeAff * 0.55) * heat.appeal, 0, 1.2)
   const dist = politicalDistance(seg.politics, ep.slant) // 0..2
   const engaged = 0.4 + Math.abs(seg.politics.engagement) * 0.6
   const alignment = clamp(1 - dist * engaged, 0, 1)
@@ -30,12 +33,17 @@ export function segmentAppeal(state: GameState, seg: AudienceSegment, ep: Episod
   const guest = ep.guestId ? guestById(state, ep.guestId) : undefined
   const guestPull = guest ? (guest.fame / 100) * 0.12 * (seg.categoryAffinity[guestCategoryToCat(guest.category)] ?? 0.3) : 0
   const headline = ep.headlineStyle === 'sensational' ? 0.04 - seg.controversySensitivity * 0.06 : ep.headlineStyle === 'curious' ? 0.02 : 0
-  const appeal = clamp(interest * 0.32 + alignment * 0.18 + quality * 0.22 + value * 0.16 + contro * 0.35 + guestPull + headline - fatigue * 0.25 + 0.04, 0, 1)
+  const blocs = segmentBlocAppeal(state, seg) // 2.0: what this segment's groups think of your show
+  const appeal = clamp(interest * 0.32 + alignment * 0.18 + quality * 0.22 + value * 0.16 + contro * 0.35 + guestPull + headline + blocs - fatigue * 0.25 + 0.04, 0, 1)
   if (interest > 0.6) reasons.push('topic fit')
   if (alignment < 0.45) reasons.push('ideological mismatch')
   if (contro < -0.1) reasons.push('put off by controversy')
   if (contro > 0.05) reasons.push('enjoyed the edge')
   if (fatigue > 0.4) reasons.push('topic fatigue')
+  if (heat.phase === 'breaking' || heat.phase === 'hot') reasons.push('timely topic')
+  if (heat.phase === 'saturated') reasons.push('heard it everywhere already')
+  if (blocs > 0.025) reasons.push('likes your show')
+  if (blocs < -0.025) reasons.push('distrusts your show')
   return { appeal, reasons }
 }
 
@@ -67,7 +75,10 @@ export function applyEpisode(state: GameState, ep: Episode, rng: Rng): { gained:
   const chartReach = rank <= 100 ? Math.pow(101 - rank, 1.6) * 25 : 0
   const viral = ep.metrics.viral / 100
   const clipBoost = 1 + effectiveClips(ep.clips, ep.clipMoments ?? ep.clips) * 0.12 * (state.podcast.platforms.includes('shorts') ? 1.5 : 1)
-  const cold = (40 + marketingReach + guestReach + chartReach) * (0.6 + platformReach * 0.5) * clipBoost * reachMultiplier(state) * (1 + viral * viral * 6)
+  const heat = episodeHeat(state, ep.themes)
+  // a crowded topic splits attention with every rival covering it
+  const crowd = 1 - heat.crowding * 0.3
+  const cold = (40 + marketingReach + guestReach + chartReach) * (0.6 + platformReach * 0.5) * clipBoost * reachMultiplier(state) * (1 + viral * viral * 6) * heat.reach * crowd * (state.week < ((state.flags.exclusiveDealUntil as number | undefined) ?? 0) ? 0.8 : 1)
   const warm = total * 0.05 * (0.5 + viral)
   let gained = 0
   let lost = 0

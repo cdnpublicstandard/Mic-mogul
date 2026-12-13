@@ -32,7 +32,7 @@ export function setPlan(state: GameState, plan: TimeAllocation): string | null {
   return null
 }
 
-function gainXp(state: GameState, skill: Skill, xp: number): void {
+export function gainXp(state: GameState, skill: Skill, xp: number): void {
   const p = state.player
   p.skillXp[skill] += xp
   // diminishing returns: each point costs more XP the higher the skill

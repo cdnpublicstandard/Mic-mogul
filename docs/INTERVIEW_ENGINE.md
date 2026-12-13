@@ -23,3 +23,18 @@ Each turn the player asks a question from a category (friendly, personal, invest
 - **Protected guests** (licensed real people and the Legend) get only neutral, behaviour-free lines: no persona asides and no invented quotes. Their portraits are initials, not drawn faces.
 
 All numbers come from the engine. Any future AI text may only rewrite the wording of questions and answers.
+
+## 2.0: conversation layer (`systems/conversation.ts`)
+- **Claims.** Every fictional guest has up to three public claims about their topics (from `content/personas.ts`). Each is true, exaggerated or false; dishonest guests make more weak claims. The truth is hidden. When a guest makes a claim mid-answer, a "claim on the table" card appears with a clue: your fact sheet may flag it, strong research may say it sounds right, and research of 40+ or opposition research may turn up an earlier statement that contradicts it.
+- **Testing a claim.** 📑 *Ask for evidence* is fair: a true claim holds up (information and credibility), an exaggeration is walked back, a false claim is exposed. ⚔️ *Challenge it* is a gamble: great against a weak claim (viral, credibility), but against a true claim it is *unfair* (credibility down, fairness down on publish, the guest resents it). 🗂️ *Confront with the record* appears only when your research found a contradiction; it exposes a false claim dramatically, or gives a thoughtful answer if they genuinely changed their mind.
+- **Letting it pass.** If you ask something else, the claim stands on the record. False claims aired unchallenged cost accuracy and journalist standing at publish, and with a large audience can become a misinformation crisis about your show. Exposed claims raise accuracy and journalist standing; egotistical guests resent being tested, humble ones respect it.
+- **Threads.** A good answer may open a thread ("hints at a falling-out nobody has written about"). Following up on the next turn pays a large information and engagement bonus; it fades after that.
+- **Personality.** Humour, ego, intelligence, emotional intelligence, controversy tolerance and media strategy scale how each question type lands (`personaMods`).
+- **Memory.** Returning guests open with a line that remembers last time (warmly, coolly, or warily if you fact-checked them).
+- Bots and Quick mode's "Finish it for me" use only what the player can see (the clue), never the hidden truth.
+- Protected guests (licensed real people and the Legend) make no claims and get no persona.
+
+## 2.0 Phase 9 additions
+- **Listener question** (`audienceQuestion`): once per recording with 200+ listeners. A fictional listener's question (text from its own stream). Effect: engagement +6, entertainment +3, information, guest satisfaction +3, trust; on publish a small engagement and loyalty lift.
+- **Repetition:** the multiplier for reusing a move is 1, 1, 0.78, 0.62, then 0.5, and the same move twice in a row is capped at 0.55. If more than 60% of turns (after three) are soft moves (friendly, let them talk, agree, promote, plug), each further soft turn loses engagement, information and credibility. Check (`.scratch/dominance.ts`, 200 interviews per policy, skills 50): varied interview quality 68; friendly/let-them-talk alternation 53; best single move 58 (humorous).
+- **Fact-check before release** (`PublishOptions.factCheck`): costs $150 + 0.2% of listeners (max $2,500) and 3 energy. Unchallenged doubtful claims become editor's notes (small accuracy and journalist gain) instead of misinformation; proud guests lose a little respect.

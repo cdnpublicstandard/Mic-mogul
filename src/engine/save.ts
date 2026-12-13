@@ -1,6 +1,17 @@
+import { emptyRoad } from './systems/legendRoad'
+import { DEFAULT_LISTING } from './content/property'
+import type { GearMeta, PropertyState } from './types'
 import { emptyArc } from './systems/legacy'
+import { initWorld } from './systems/livingWorld'
+import { addPersonas } from './content/personas'
+import { emptyMarket } from './systems/market'
+import { emptyBlocs } from './systems/blocs'
+import { emptyNewsroom } from './systems/newsroom'
 import { emptyBusiness } from './systems/business'
 import { generateTies } from './systems/social'
+import { emptyCareer } from './systems/stages'
+import { emptyLife } from './systems/lifeStories'
+import { emptySocial } from './systems/socialMedia'
 import type { Guest } from './types'
 import type { GameState } from './types'
 import { SAVE_VERSION } from './types'
@@ -35,6 +46,33 @@ export const MIGRATIONS: Record<number, Migration> = {
   7: (s) => s,
   // 8 -> 9: play style (In-depth or Quick); older careers are In-depth
   8: (s) => ({ ...s, config: { ...(s.config as object), playStyle: 'indepth' } }),
+  // 9 -> 10: 2.0 living world, held recordings. Bookings made before 2.0 keep no terms.
+  9: (s) => ({ ...s, world: initWorld(s.seed as number), held: [] }),
+  // 10 -> 11: guest personalities (claims, goals, life history). Existing guests get one.
+  10: (s) => {
+    const guests = (s.guests as Guest[]).map((g) => ({ ...g }))
+    addPersonas(guests, s.seed as number)
+    return { ...s, guests }
+  },
+  // 11 -> 12: the booking market (pitches, rival exclusives, rival moves)
+  11: (s) => ({ ...s, market: emptyMarket() }),
+  // 12 -> 13: audience blocs and influence campaigns (standing starts neutral)
+  12: (s) => ({ ...s, blocs: emptyBlocs(), influenceBank: 0, campaigns: [] }),
+  13: (s) => ({ ...s, newsroom: emptyNewsroom(), config: { ...(s.config as object), worldMode: 'simulated' } }),
+  14: (s) => {
+    const level = (s.studioLevel as number) ?? 1
+    const id = DEFAULT_LISTING[level] ?? 'bedroom'
+    const gear: Record<string, GearMeta> = {}
+    for (const e of (s.equipment as string[]) ?? []) gear[e] = { bought: 0, condition: 85 }
+    const property: PropertyState = { id, tenure: level <= 2 ? 'home' : 'rent', since: (s.week as number) ?? 0, deposit: 0, fitted: [id] }
+    return { ...s, gear, property, perks: [] }
+  },
+  // 15 -> 16: bidding wars and staff poaching start empty
+  15: (s) => ({ ...s, bids: [], poach: null }),
+  // 16 -> 17: social media starts with followers in line with the audience
+  18: (s) => ({ ...s, endgame: { ...(s.endgame as object), road: emptyRoad() } }),
+  17: (s) => ({ ...s, career: emptyCareer(((s.audience as { totalListeners?: number })?.totalListeners) ?? 0), ventures: [], life: emptyLife(), events: [] }),
+  16: (s) => ({ ...s, social: emptySocial(Math.round((((s.audience as { totalListeners?: number })?.totalListeners) ?? 0) * 0.3)) }),
 }
 
 export function migrate(raw: Record<string, unknown>): GameState {
@@ -102,6 +140,10 @@ export function loadSlot(storage: Storage, slot: string): GameState {
   const t = storage.getItem(PREFIX + slot)
   if (!t) throw new Error('Empty slot.')
   return deserialize(t)
+}
+/** The raw save file text in a slot (for copying to the cloud). */
+export function readSlotText(storage: Storage, slot: string): string | null {
+  return storage.getItem(PREFIX + slot)
 }
 export function deleteSlot(storage: Storage, slot: string): void {
   storage.removeItem(PREFIX + slot)

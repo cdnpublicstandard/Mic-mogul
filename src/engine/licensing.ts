@@ -82,7 +82,16 @@ export interface DataSourceRecord {
   status: 'proposed' | 'approved' | 'revoked'
 }
 
-export const DATA_SOURCE_RECORDS: DataSourceRecord[] = []
+export const DATA_SOURCE_RECORDS: DataSourceRecord[] = [
+  // Live news mode: headlines only (title, outlet, link, counts). Free; terms require citation and a link.
+  // Approved by the owner on 2026-12-12 (decision in the project thread).
+  { id: 'gdelt', name: 'The GDELT Project (DOC 2.0 API)', license: 'Unlimited and unrestricted use without fee; citation and link required', terms: 'https://www.gdeltproject.org/about.html', approvedBy: 'Brendan', approvedOn: '2026-12-12', status: 'approved' },
+]
+
+/** True when a data source has an approved record. Live news fetching checks this as well as the news registry. */
+export function dataSourceApproved(id: string, sources: DataSourceRecord[] = DATA_SOURCE_RECORDS): boolean {
+  return sources.some((s) => s.id === id && s.status === 'approved' && !!s.approvedBy && !!s.approvedOn)
+}
 
 export interface RealContentGate {
   flag: boolean

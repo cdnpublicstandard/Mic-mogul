@@ -11,6 +11,7 @@
 import { Rng, clamp } from '../rng'
 import type { GameState, PendingDecision } from '../types'
 import { accessThreshold, legendAccess } from './endgame'
+import { targetEpisodes, targetFor } from '../content/careerTargets'
 import { audienceShock } from './audience'
 import { companyValuation } from './finance'
 import { viewpointDiversity } from './social'
@@ -21,6 +22,7 @@ export function emptyArc(): GameState['endgame']['arc'] {
 }
 
 const GUEST_SPOT_ID = 'endgame:guestspot'
+const skillWord = (k: string) => k.replace(/([A-Z])/g, ' $1').toLowerCase()
 
 /** Weekly, before victory: the Legend notices you, then invites you on as a guest. */
 export function weeklyArc(state: GameState, rng: Rng): void {
@@ -29,12 +31,29 @@ export function weeklyArc(state: GameState, rng: Rng): void {
   const legend = guestById(state, state.endgame.legendGuestId)
   if (!legend) return
   const acc = legendAccess(state)
+  const target = targetFor(state)
+  // v3: the chosen career's own story, told in three fictional beats as you work in their field
+  if (target) {
+    const done = targetEpisodes(state, target)
+    const steps = [1, Math.ceil(target.episodes / 2), target.episodes]
+    for (let i = 0; i < 3; i++) {
+      const key = `story-${i}`
+      if (state.flags[key] || done < steps[i]) continue
+      state.flags[key] = state.week
+      rel(state, legend.id).trust += 3
+      state.news.push({ id: newId(state, 'n'), week: state.week, headline: target.story[i], body: 'A step on your road to the interview. (Fictional.)', kind: 'player' })
+      log(state, 'milestone', target.story[i])
+      break
+    }
+  }
   if (arc.noticedWeek === null) {
-    if (state.audience.totalListeners >= 100_000 && acc.score >= accessThreshold(state) - 14) {
+    const noticeAt = target ? Math.max(2_000, Math.round(target.listeners * 0.4)) : 100_000
+    if (state.audience.totalListeners >= noticeAt && acc.score >= accessThreshold(state) - 14) {
       arc.noticedWeek = state.week
       rel(state, legend.id).trust += 5
-      state.news.push({ id: newId(state, 'n'), week: state.week, headline: `${legend.name} mentions your show on air`, body: 'A passing mention, but people noticed. (Fictional.)', kind: 'player' })
-      log(state, 'milestone', `${legend.name} mentioned your show on air. You’re on their radar.`)
+      const headline = target ? `${legend.name} notices your show` : `${legend.name} mentions your show on air`
+      state.news.push({ id: newId(state, 'n'), week: state.week, headline, body: 'A passing mention, but people noticed. (Fictional.)', kind: 'player' })
+      log(state, 'milestone', `${headline}. You’re on their radar.`)
     }
     return
   }
@@ -43,12 +62,14 @@ export function weeklyArc(state: GameState, rng: Rng): void {
     const d: PendingDecision = {
       id: newId(state, 'd'),
       templateId: GUEST_SPOT_ID,
-      title: `An invitation to appear on ${state.competitors.find((c) => c.isLegendShow)?.name ?? 'the Legend’s show'}`,
-      body: `${legend.name}’s team asks you to come on as a guest. It won’t count as your interview, but it’s a chance to build rapport. Your charisma, humour and storytelling decide how it goes. (Fictional.)`,
+      title: target && target.id !== 'broadcast' ? target.event : `An invitation to appear on ${state.competitors.find((c) => c.isLegendShow)?.name ?? 'the Legend’s show'}`,
+      body: target && target.id !== 'broadcast'
+        ? `A chance to be seen in ${legend.name}’s world. It won’t count as your interview, but it builds rapport. Your ${skillWord(target.skill)} and charisma decide how it goes. (Fictional.)`
+        : `${legend.name}’s team asks you to come on as a guest. It won’t count as your interview, but it’s a chance to build rapport. Your charisma, humour and storytelling decide how it goes. (Fictional.)`,
       week: state.week,
       expiresWeek: state.week + 3,
       options: [
-        { id: 'accept', label: 'Accept and go on the show', hint: 'Takes a few days of energy; can go well or badly' },
+        { id: 'accept', label: target && target.id !== 'broadcast' ? 'Accept the invitation' : 'Accept and go on the show', hint: 'Takes a few days of energy; can go well or badly' },
         { id: 'decline', label: 'Politely decline for now', hint: 'No harm done; the invitation won’t come again' },
       ],
     }
@@ -69,7 +90,8 @@ export function resolveArcDecision(state: GameState, optionId: string, rng: Rng)
     return 'They understand. Maybe your own show is the better stage anyway.'
   }
   const sk = state.player.skills
-  const perf = (sk.charisma + sk.humour + sk.storytelling) / 3 + (state.player.energy - 50) / 5 + rng.normal() * 12
+  const t = targetFor(state)
+  const perf = (t && t.id !== 'broadcast' ? (sk[t.skill] * 2 + sk.charisma) / 3 : (sk.charisma + sk.humour + sk.storytelling) / 3) + (state.player.energy - 50) / 5 + rng.normal() * 12
   state.player.energy = clamp(state.player.energy - 15, 0, 100)
   if (perf >= 55) {
     arc.guestSpotResult = 'great'
@@ -77,7 +99,7 @@ export function resolveArcDecision(state: GameState, optionId: string, rng: Rng)
     state.fame = clamp(state.fame + 4, 0, 100)
     addRep(state, 'podcastIndustry', 3)
     audienceShock(state, 0.08, 0)
-    log(state, 'milestone', 'Your guest spot on the Legend’s show went really well. Their audience found you.')
+    log(state, 'milestone', t && t.id !== 'broadcast' ? `Your appearance at ${t.venue} went really well. People in ${guestById(state, id)?.name ?? 'their'}’s world noticed.` : 'Your guest spot on the Legend’s show went really well. Their audience found you.')
     return 'It went really well. Lots of new listeners, and real rapport.'
   }
   if (perf >= 35) {

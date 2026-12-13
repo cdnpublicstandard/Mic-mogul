@@ -13,6 +13,9 @@ Even then the engine changes only display names. Rules that always apply:
 - Behaviour of any real person in the game is fiction and labelled as such.
 - No license is purchased or requested without the owner's explicit approval.
 
+## Career Expansion v3 targets
+The ten ultimate interview targets (`content/careerTargets.ts`) are fictional gameplay profiles. The owner supplied a reference list pairing them with real public figures; that list, and the Canva design export that names them, are kept **outside this public repository** (in the owner's private project files). A unit test fails if any of those reference names appears in game content. Enabling a real-person version of any target would need its own license record and the flag above; none exists, so every player sees the fictional profile.
+
 ## Protected people (Phase 7)
 `isProtected(guest)` in `systems/util.ts` is true for the Legend and for any guest with `isReal: true`. For protected people the engine never creates feuds or alliances, public praise or criticism, hidden "revelation" stories, guest-driven scandals, rival poaching, or co-host offers. A unit test (`packs.test.ts`) runs a 300-week career with a test-only real guest and checks all of these.
 

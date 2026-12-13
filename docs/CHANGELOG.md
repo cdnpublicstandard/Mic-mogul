@@ -1,5 +1,115 @@
 # Changelog
 
+## 2.0.0 — 2026-12-13 (2.0 Phase 13: balance, testing and release documents)
+- **A harder final interview.** The final guest has heard every question before, so good moves earn less; the bar is higher (satisfaction 75, quality 79 on Normal); a miss means a 39-week wait and a higher access bar next time. In bot runs about half of first attempts now miss (before: none).
+- **Less runaway money.** A top tax bracket above $100,000 weekly profit, adviser and admin costs on cash above $1M, and side businesses earn less per listener past 500,000. In the 80-career run the top 10% of careers ended with $18.5M instead of $24.6M, and the richest with $52.9M instead of $160M.
+- **Faster simulation.** Rival shows pick guests without rescanning every booking, so a 20-year bot career runs about 3× faster with identical results.
+- 10,000-career balance report (`docs/BALANCE_REPORT.md`), save migration guide (`docs/SAVE_MIGRATIONS.md`), human playtest plan (`docs/PLAYTEST_PLAN.md`) and release readiness assessment (`docs/RELEASE_READINESS.md`).
+- No save change (version 19).
+
+## 2.0.0-alpha.15 — 2026-12-13 (2.0 Phase 12: interface pass)
+- **Relationship map** on the Guests screen: you in the middle, the people you know around you, closer the more they trust you, with a gold ring for people close to the final guest. Works with mouse, keyboard and touch, with a plain list beside it.
+- **Career timeline** at the top of the career log: first episode, stage-ups, ventures, best episode, milestones and crises.
+- **Booking calendar** on the Record screen: the next eight weeks of guests, panels, the final interview and accepted events.
+- **Breaking news alert** under the header when a hot story arrives this week, clearly marked as simulated or from a listed source (In-depth mode).
+- Browser tests now also run on a tablet (iPad) viewport, including the full accessibility and contrast scan in both themes.
+- No save change (version 19).
+
+## 2.0.0-alpha.14 — 2026-12-13 (2.0 Phase 11: the road to the Legend)
+- **A twelve-step road** to the final interview on the Objective screen, from being noticed to living with the consequences.
+- **Pitch meeting.** Once you are eligible, a rival show also wants the interview. Lead with your audience, your interviews or your relationships; the strongest case wins the edge.
+- **Prepare more.** Up to four preparation sessions for the final interview.
+- **A final interview like no other.** Named segments, an opening built from your own career, a room that remembers who vouched for you, and one moment where the conversation turns to you with a question from your own record.
+- **Consequences.** Winning (or missing) now changes your standing, your relationships and your rivals, and the end screen says what changed.
+- Accessibility: the interview transcript can now be scrolled with the keyboard.
+- Save version 19.
+
+## 2.0.0-alpha.13 — 2026-12-13 (2.0 Phase 10: business empire, life, events, career stages)
+- **Six career stages** (Unknown creator → Industry leader, 0 to 2M listeners). Each stage-up is celebrated once and opens new opportunities. Stages are never victory requirements.
+- **Business ventures.** Seven ventures beyond the show (research department, video production, live events, publishing, ad sales, international studio, documentary unit). Each costs a buy-in and weekly running costs, needs business hours (or a producer) to stay healthy, can be expanded twice or sold, and has one lasting effect.
+- **Late-game money.** Simulated tax on show profit (0% / 20% / 32%), living costs that creep up with wealth, outside investors (sell 10% or 20% of profit, buy them back later) and yearly refinancing. In the 80-career balance run the median end-of-career cash fell from $7.2M to $3.4M.
+- **Life storylines.** Nine multi-step personal arcs (strain and reconciliation, health, classes, a friend's wedding, a family emergency, reinventing the show, mentoring) that remember your earlier choices.
+- **Industry events.** Conferences, award nominations, charity fundraisers, two-guest panels and live debates, and exclusive offers from big (fictional) media companies, each offered as a decision and resolved weeks later.
+- **Two-guest panels and live debates.** Address either guest, let them clash or moderate. Fair airtime and moderation are rewarded; ignoring a guest or letting a debate run wild costs credibility. Debates only ever feature fictional guests. From 10,000 listeners you can add a second guest to an ordinary booking.
+- **Delegation and multi-week play.** In-depth players can hand routine episodes, social media, sponsor offers and team upkeep to staff, and simulate a month (1,000+ listeners) or a quarter (10,000+) at once. The run stops early when something needs you.
+- Fixed: life storylines used a value (Infinity) that does not survive saving.
+- Save version 18.
+
+## 2.0.0-alpha.12 — 2026-12-13 (player accounts, switched off)
+- Account sign-in (email or Google), cloud saves, achievement records and a one-time "add this device's saves to my account" offer, built against Supabase. **Off by default and on hold:** with no Supabase settings the game plays and saves locally exactly as before. See docs/ACCOUNTS.md.
+- Fixed a flaky accessibility check on the social media screen (axe measured a button mid colour fade).
+
+## 2.0.0-alpha.11 — 2026-12-12 (Career Expansion v3)
+- **Two career levels, ten ultimate interviews.** New careers choose Beginner ($5,000 start) or Expert ($500 start) and one of five targets per level, each a fictional gameplay profile with its own emblem, three-part story, professional network, requirements (audience, relevant episodes, credibility, a key skill, referrals), preferred terms, dealbreakers, lead time and final-interview bar.
+- The Objective screen shows the target's story so far, requirements, preferences once noticed and the final-interview bar. The Dashboard goal button shows the target's emblem.
+- Older saves keep the classic Legend path and their difficulty.
+- The supplied code patches did not apply to the current game, so the package was merged by hand. Real names from the package are kept out of the game and this repository.
+
+
+## 2.0.0-alpha.10 — 2026-12-12 (2.0 Phase 9: social media and interview extras)
+- **Social media.** A simulated feed of fictional fans, critics, trolls, fan communities, rival shows, sponsors and guests reacting to what you actually do. Reply, post clips, announce guests, run audience polls, post corrections or address criticism. Followers, online mood and your fan community feed back into listeners, sponsors, booking and crises. No post ever comes from or speaks for a real person.
+- **Listener questions.** Once per recording, read out a question a (fictional) listener sent in.
+- **Fact-check before release.** Pay for a check before publishing: claims you didn't test on air go out with an editor's note instead of a free pass.
+- **No dominant interview move.** Fatigue now keeps growing each time you reuse a move, and an interview of nothing but soft questions turns into a puff piece. A varied interview beats any single move or soft pair (quality 68 vs 53 or less in a 200-interview check).
+- Save version 17.
+
+## 2.0.0-alpha.9 — 2026-12-12 (2.0 Phase 8: bidding wars and rival intelligence)
+- **Bidding wars.** When a bigger show wants the same well-known guest, you compete for them over a week or two. Rivals raise their offers, add exclusives, travel or promotion, and sometimes give up. The guest's team asks for a better fee or better terms. You can raise, sweeten or withdraw. The guest decides on what *they* care about, so the biggest cheque doesn't automatically win and a smaller show can come out ahead.
+- **Know your rivals.** A rival intelligence table on Rankings shows the shows closest to you: audience, revenue, cash, staff, studio, sponsors and approach. Better contacts give sharper estimates.
+- **Rivals act like businesses.** They struggle, find investors, buy each other and try to hire your staff away (match the offer or let them go).
+- Save version 16.
+
+## 2.0.0-alpha.8 — 2026-12-12 (2.0 Phase 7: money, gear, property and perks)
+- **Start with what your situation allows.** Starting cash now depends on difficulty ($15,000 Beginner down to $500 Legendary) and your background.
+- **Gear wears out.** Buy new, buy used for 60%, or lease by the week. Everything wears; service it before it breaks. Only your best item of each kind counts fully, so stacking gear doesn't help. Each item says what it improves, and your studio shows ten attribute bars.
+- **Property market.** Ten studios from your bedroom to a broadcast campus. Rent, lease or buy with a mortgage; sublet spare rooms; get your deposit back when you leave. Confirmations show the up-front cost, weekly cost and what you get back.
+- **Services and perks.** Twelve weekly services from insurance to a VIP green room, each with one measurable effect. They help a little with famous guests and never with the Legend.
+- **Money you've promised is held back.** Booked guest fees are reserved, so you can't spend the same money twice. New "Available cash and commitments" card on Finance.
+- Save version 15 (older saves get gear condition, a studio matching their level, and no perks).
+
+## 2.0.0-alpha.7 — 2026-12-12 (2.0 Phase 6: how guests decide, research database)
+- **Guests weigh offers their own way.** Every reason a guest gives is about money, your audience, your reputation, relationships, the topics, values, risk or timing, and each fictional guest weighs these differently depending on their goal, negotiation style, ego and appetite for controversy. Their profile shows what they care about most and least once you know them.
+- **Money is not everything.** Paying above a guest's asking fee helps only a little, so a lavish offer from a small show still gets a no. The Legend cannot be paid at all.
+- **Research database (empty by design).** A validated format for real public figures where every fact must be sourced and licensed, sensitive and private topics are refused, and profiles become guests only with a license. The shipped database has 0 profiles rather than invented ones. Settings can check a research file without adding it to your career.
+- No save change (weights come from existing guest data).
+
+## 2.0.0-alpha.6 — 2026-12-12 (visual library v2)
+- **Illustrated studio.** Your studio is drawn as a room for its level, and the gear you own appears in it (best piece per slot). Buy or sell gear and the room changes. "Inspect your studio" buttons filter the store by area; store rows show the gear.
+- **Art across the game.** Illustrated portraits for fictional guests (real and licensed people, and the Legend, keep their initials), fictional sponsor logos, rival show marks in the rankings, achievement badges, news art for simulated stories, navigation icons, feud art, the Legend invitation and end-of-career art.
+- **Big moments in the week recap.** Your first episode, listener milestones, reaching number one, a viral episode, a scoop, a walk-out, sponsors signing or leaving, hires, co-hosts, networks, tours, crises and the Legend saying yes each get an illustration when they really happen.
+- Details and what was left out: `docs/VISUAL_ASSETS.md`.
+
+## 2.0.0-alpha.5 — 2026-12-12 (2.0 Phase 5: the newsroom)
+- **Newsroom.** A trending dashboard of stories (Breaking, Rising, Worldwide, Established, Declining, Oversaturated, Emerging, Underreported, Upcoming), each with the reason for its trend, region, sources, timestamps and clear labels for what is measured and what is a gameplay score. Follow stories, commission research, put staff on them, make one your next episode, cover it now or go on air with an emergency episode, and issue corrections. Speed pays, but running unverified stories risks a correction.
+- **News to guests.** Each story has a brief: questions worth asking, the coverage window, business appeal, risks, rival shows on it, and fictional guests who could talk about the topic.
+- **World modes.** Simulated (default, fully fictional and offline, evenly spread across world regions), Live (real headlines from a permitted free source, with attribution and links; GDELT, approved by the owner) and Historical (replay a dated snapshot file with no future information).
+- Light theme: the amber warning colour is a little darker for contrast.
+- Save version 14.
+
+## 2.0.0-alpha.4 — 2026-12-12 (2.0 Phase 4: audience blocs and influence)
+- **Audience blocs.** Seven fictional groups (Progressives, Conservatives, Libertarians, Populists, Centrists, Independent sceptics, Not into politics) each decide how they feel about your show from what you publish and how you treat guests. Partisan groups are exact mirror pairs; the others judge behaviour, never direction. Standing shifts how much each audience segment enjoys your show and how guests from each side answer invitations. New "Who likes your show" card on Reputation & politics, and on Home in Quick mode.
+- **Influence campaigns.** Bank influence each week and spend it on up to two campaigns: back a candidate in the fictional election, champion a cause, run a charity fundraiser, promote a product, or investigate a fictional company (which may end in a scoop). Every campaign meets resistance, repeats get weaker, and none is needed to win.
+- Save version 13.
+
+## 2.0.0-alpha.3 — 2026-12-12 (2.0 Phase 3: booking market and rival shows)
+- **Booking market.** Guests weigh competing offers from bigger shows, rival shows sign guests to exclusives, guests on promo tours get overexposed, and guests and agents pitch themselves to you (📨 Pitches on the Dashboard and Guests screens). Cancellations give reasons, and late ones offer last-minute stand-ins.
+- **Rival shows as businesses.** Rivals of your size in your category become hostile over time, may call you out (🥊 fire back, offer a truce, or ignore it), or become allies who send listeners your way. Big rivals announce major releases on hot topics, and publishing on the same topic that week competes for attention. Rankings show rivals and allies.
+- Save version 12.
+
+## 2.0.0-alpha.2 — 2026-12-12 (2.0 Phase 2: guests and conversations)
+- **Guest personalities.** Every fictional guest now has a personality, a goal, a media strategy, a negotiation style, a career and public claims. Their profile shows what you have learned about them.
+- **Guests have lives.** Fame rises and falls, awards, new projects, fictional controversies (which reflect on shows that championed them), career changes, runs for office, feuds and reconciliations, time away, retirement, and guests starting rival podcasts. Away and retired guests cannot be booked. Guests you hosted early remember it once they are famous.
+- **Conversational interviews.** Guests make claims that may be true, exaggerated or false. Ask for evidence, challenge it, confront them with the record (if your research found it), or let it pass, with real consequences for accuracy, fairness, journalists and possible misinformation crises. Good answers open threads worth chasing. Personality changes how each question lands. Returning guests remember last time.
+- Save version 11 (older careers' guests get personalities on load).
+
+## 2.0.0-alpha.1 — 2026-12-12 (2.0 Phase 1: audit fixes and a living world)
+- **Audit** of v1.2.0 with baseline results and a roadmap: `docs/AUDIT_2.0.md`. Rollback tag `v1.2.0`.
+- **Trending topics now matter.** Topics are Breaking, Hot, Steady, Oversaturated or Cold. Heat changes listener appeal, reach, virality, crowding by rivals, guest demand and fees, sponsor odds, pay and mix, and rival growth. Badges on topic pickers, booking cards and the News screen.
+- **Interview framing.** Your political identity now follows what you do: neutral interviewing, challenging, endorsing (👍 Agree), investigating, or promoting (📣 Promote). The same guest handled differently sends different signals and changes independence, fairness and accuracy differently. A live "How it reads" panel shows the framing.
+- **Guest contracts.** Accepted bookings carry terms: off-limits topics, length, edit rights (no cuts / edit approval), embargo and deadline, a plug for their project, exclusivity, location and fee. You can offer edit approval, travel, or ask for an exclusive. Breaking terms (raising a banned topic, overrunning, cutting, sensational packaging, early or late release, no plug) hurts the guest relationship, their agent and friends, your reliability and industry standing, and can lead to a lawsuit. Embargoed recordings are held; hold up to three recordings for later. Quick mode and bots follow the terms automatically.
+- **Living world.** An economy cycle that drives the ad market and sponsors, a fictional election every four years whose candidates are guests (and whose race your interviews can move), and 17 connected multi-stage storylines that heat topics, change guests' careers and fame, move rivals, and sometimes end differently depending on your coverage. News screen shows the economy, the race and the stories in motion.
+- Save version 10 (older saves get a fresh living world; old bookings keep no terms).
+
 ## 1.2.0 — 2026-12-12 (more visual, Quick mode)
 - **Play styles.** A new career starts by picking ⚡ Quick or 🧠 In-depth (switch any time in Settings). Quick has a one-minute setup (name, show, background, interests, challenge), five tabs (Home, Guests, Record, Episodes, The Legend), one-tap invites with topics and fee picked for you and a likely/maybe/long-shot badge from the visible factors, one-tap solo and hot-topic episodes, "Finish it for me" during interviews (not the Legend interview, which you always host), and one-tap publishing with recommended packaging. A deterministic autopilot (`systems/autopilot.ts`) runs the weekly plan, training, day job, memberships, crises, lawsuits, news tips, sponsors (at most four, low trust cost), staff, merch, gear, studio, debt and marketing, and the week recap lists what it did. Save version 9 (older saves load as In-depth).
 - **More visual, fewer words** in both styles: icon tiles with 4-week trends, ring gauges for wellbeing, the live interview read and the Legend goal, question cards with icons, reaction faces on answers, guest cards with portraits, fame stars and odds, episode cards with quality stars, a picture-based recap (deltas, episode covers, money bars, team actions, key events with "show everything"), icon backgrounds in setup, and a visual Legend road.

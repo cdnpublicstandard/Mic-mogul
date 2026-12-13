@@ -1,9 +1,15 @@
+import { LegendEpilogue } from '../components/legendRoad'
+import { CareerTimeline } from '../components/maps'
+import { DelegationCard } from '../components/empire'
+import { careerDisplay } from '../../engine/content/careerTargets'
+import { VisualArt } from '../components/VisualArt'
+import { ResearchDbCard } from '../components/research'
 import { useRef, useState } from 'react'
 import { setSoundEnabled, soundEnabled } from '../sfx'
 import { storageIsPersistent, useGame } from '../../store/game'
 import { Button, Card, Confirm, Empty, Field, Pill, cx, fmt, inputCls, money } from '../components/kit'
 import { ACHIEVEMENTS } from '../../engine/systems/achievements'
-import { legendDisplay, DATA_SOURCE_RECORDS, LICENSE_RECORDS, realPersonContentAvailable } from '../../engine/licensing'
+import { DATA_SOURCE_RECORDS, LICENSE_RECORDS, realPersonContentAvailable } from '../../engine/licensing'
 import { careerYear, credibility, playerRank } from '../../engine/systems/util'
 import { HOURS_PER_EPISODE } from '../../engine/config'
 import { LEGACY_GOALS, canContinueAfterVictory, legacyScore } from '../../engine/systems/legacy'
@@ -18,7 +24,7 @@ export function AchievementsScreen() {
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {ACHIEVEMENTS.map((a) => (
           <div key={a.id} className={cx('rounded-lg border p-3', got.has(a.id) ? 'border-accent bg-panel' : 'border-dashed border-line bg-panel')}>
-            <div className={cx('font-semibold', !got.has(a.id) && 'text-muted')}><span aria-hidden>{got.has(a.id) ? '🏅' : '🔒'}</span> {a.name}{!got.has(a.id) && <span className="sr-only"> (locked)</span>}</div>
+            <div className={cx('flex items-center gap-2 font-semibold', !got.has(a.id) && 'text-muted')}><VisualArt category="badges" id={a.id} className={cx('h-12 w-12 shrink-0', !got.has(a.id) && 'opacity-50 grayscale')} /><span aria-hidden>{got.has(a.id) ? '' : '🔒'}</span>{a.name}{!got.has(a.id) && <span className="sr-only"> (locked)</span>}</div>
             <div className="text-xs text-muted">{a.description}{got.has(a.id) ? ` · week ${got.get(a.id)! + 1}` : ''}</div>
           </div>
         ))}
@@ -36,6 +42,7 @@ export function HistoryScreen() {
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Career log</h1>
+      <CareerTimeline g={g} />
       <div className="flex flex-wrap gap-2">
         <input className={inputCls} placeholder="Search the log" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search log" />
         <select className={inputCls} value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Filter log"><option value="">Everything</option><option value="milestone">Milestones</option><option value="good">Good news</option><option value="bad">Bad news</option><option value="money">Money</option><option value="info">Info</option></select>
@@ -113,6 +120,7 @@ export function SettingsScreen() {
         </div>
         <p className="mt-2 text-xs text-muted">Quick keeps the core loop (book, record, grow) and lets your team run your schedule, money, sponsors, staff and crises each week. In-depth gives you every screen. Your career carries over either way.</p>
       </Card>
+      <DelegationCard g={g} />
       <Card title="Display">
         <div className="flex gap-2"><Button variant={theme === 'dark' ? 'primary' : 'subtle'} onClick={() => setTheme('dark')}>Dark</Button><Button variant={theme === 'light' ? 'primary' : 'subtle'} onClick={() => setTheme('light')}>Light</Button></div>
         <p className="mt-2 text-xs text-muted">Keyboard: Alt+N advances the week. Tab through controls; Esc closes dialogs.</p>
@@ -130,9 +138,10 @@ export function SettingsScreen() {
       <Card title="Licensing & real-person content">
         <p className="text-sm">Real-person content: <Pill tone={realPersonContentAvailable() ? 'warn' : 'info'}>{realPersonContentAvailable() ? 'licensed build' : 'disabled (fictional stand-ins)'}</Pill></p>
         <ul className="mt-2 text-xs text-muted">{LICENSE_RECORDS.map((r) => <li key={r.subject}>{r.subject}: {r.status}</li>)}</ul>
-        <p className="mt-2 text-xs text-muted">Approved real-world data sources: {DATA_SOURCE_RECORDS.filter((d) => d.status === 'approved').length || 'none'}. This build uses only invented data.</p>
+        <p className="mt-2 text-xs text-muted">Approved real-world data sources: {DATA_SOURCE_RECORDS.filter((d) => d.status === 'approved').length || 'none'}. Live world mode can show real headlines from approved sources, with attribution; everything else in the game is invented.</p>
         <p className="mt-2 text-xs text-muted">Real names and likenesses are enabled only when a license is on record and the build flag is set. Simulated behaviour is always fictional.</p>
       </Card>
+      <ResearchDbCard />
       <Card title="Optional AI dialogue">
         <p className="text-sm text-muted">Not configured. The game is fully playable offline with procedural dialogue. An AI provider can only change dialogue text, never numbers (see INTERVIEW_ENGINE.md).</p>
       </Card>
@@ -144,7 +153,7 @@ export function SettingsScreen() {
 
 export function HelpScreen() {
   const { game, go, coachHidden, setCoachHidden } = useGame()
-  const legend = legendDisplay(game!.config.realPersonContent)
+  const legend = careerDisplay(game!)
   return (
     <div className="max-w-3xl space-y-4">
       <h1 className="text-2xl font-bold">How to play</h1>
@@ -185,14 +194,15 @@ export function EndScreen() {
   const g = game!
   const won = g.status === 'won'
   const legacy = legacyScore(g)
-  const legend = legendDisplay(g.config.realPersonContent)
+  const legend = careerDisplay(g)
   return (
     <div className="flex min-h-full items-center justify-center p-4">
       <div className="w-full max-w-2xl rounded-2xl border border-line bg-panel p-6 text-center">
-        <div className="text-6xl" aria-hidden>{won ? '🏆' : '📉'}</div>
+        <VisualArt category="career-events" id={won ? 'victory' : /bankrupt/i.test(g.outcome ?? '') ? 'bankruptcy' : 'career-retired'} className="mx-auto aspect-video w-full max-w-md rounded-xl" />
         <h1 className={cx('mt-2 text-3xl font-black', won ? 'text-accent' : 'text-bad')}>{won ? 'VICTORY' : 'CAREER OVER'}</h1>
         <p className="mt-2 text-sm">{g.outcome}</p>
         {won && <p className="mt-1 text-xs text-muted">You completed the {legend.name} interview on your own show. {legend.disclaimer}</p>}
+        <LegendEpilogue g={g} />
         <div className="mt-5 grid grid-cols-2 gap-2 text-left text-sm sm:grid-cols-4">
           <div className="rounded bg-panel2 p-2"><div className="text-xs text-muted">Career length</div>{careerYear(g)} yrs ({g.week} wks)</div>
           <div className="rounded bg-panel2 p-2"><div className="text-xs text-muted">Peak audience</div>{fmt(g.audience.peakListeners)}</div>

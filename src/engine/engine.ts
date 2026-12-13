@@ -1,4 +1,9 @@
-import { recomputeProduction } from './systems/finance'
+import { weeklyRoad } from './systems/legendRoad'
+import { buyBackInvestors, raiseInvestment, recomputeProduction, refinance } from './systems/finance'
+import { sellVenture, startVenture, upgradeVenture, weeklyVentures } from './systems/ventures'
+import { weeklyStages } from './systems/stages'
+import { weeklyLife } from './systems/lifeStories'
+import { weeklyEvents, addCoGuest } from './systems/industryEvents'
 import { acceptNetwork, fire, foundNetwork, giveRaise, hire, inviteCohost, leaveNetwork, partWithCohost, proposeCrossPromo, signShow, startTour, upgradeMerch, weeklyBusiness } from './systems/business'
 import { settleLawsuit, weeklyPress } from './systems/press'
 import { prepareBooking, type PrepFocus } from './systems/prep'
@@ -8,23 +13,34 @@ import { weeklySocial } from './systems/social'
  * which clones, runs the deterministic systems, and returns { state, message }.
  * Batch simulations call the mutable `*Mut` functions directly for speed.
  */
-import type { GameState, Skill, TimeAllocation } from './types'
+import type { CampaignKind, Delegation, GameState, Skill, SocialReply, TimeAllocation, VentureId, WorldMode } from './types'
 import { HOURS_PER_EPISODE } from './config'
 import { audienceSummary, weeklyAudience } from './systems/audience'
-import { acceptCounter, inviteGuest, weeklyBookings, type InvitationInput } from './systems/booking'
+import { acceptCounter, inviteGuest, weeklyBids, weeklyBookings, type InvitationInput } from './systems/booking'
 import { weeklyCompetitors } from './systems/competitors'
 import { discloseHistory, respondToCrisis, weeklyCrises, weeklyHistory, type CrisisResponseId } from './systems/crisis'
 import { checkAchievements } from './systems/achievements'
 import { continueAfterVictory, retire, weeklyArc, weeklyLegacy } from './systems/legacy'
 import { evaluateLegendEpisode, requestLegendBooking, weeklyEndgame, type LegendTerms } from './systems/endgame'
-import { discardRecording, episodesThisWeek, publishDraft, canRecord, type PublishOptions } from './systems/episodes'
-import { acceptSponsor, borrow, buyEquipment, declineSponsor, dropSponsor, findDayJob, generateSponsorOffers, quitDayJob, repay, sellEquipment, upgradeStudio, weeklyFinance } from './systems/finance'
+import { discardRecording, episodesThisWeek, holdRecording, publishDraft, resumeHeld, canRecord, type PublishOptions } from './systems/episodes'
+import { mustHold, weeklyContracts } from './systems/contracts'
+import { weeklyGuestLife } from './systems/guestLife'
+import { weeklyBlocs } from './systems/blocs'
+import { startCampaign, stopCampaign, weeklyInfluence } from './systems/influence'
+import { EMERGENCY_COST, EMERGENCY_ENERGY, assignResearcher, canEmergency, commissionResearch, followStory, importStories, issueCorrection, loadSnapshot, setFocus, storyById, weeklyNewsroom } from './systems/newsroom'
+import { acceptPitch, declinePitch, respondToFeud, weeklyMarket, type FeudResponse } from './systems/market'
+import { acceptSponsor, borrow, buyEquipment, declineSponsor, dropSponsor, findDayJob, generateSponsorOffers, quitDayJob, repairGear, repay, sellEquipment, upgradeStudio, weeklyFinance } from './systems/finance'
+import { availableCash, moveProperty, toggleSublet, togglePerk } from './systems/assets'
+import { improveBid, withdrawBid } from './systems/bidding'
+import { respondToPoach, weeklyRivalBusiness } from './systems/rivalry'
+import { promoteBooking, releaseClip, replyToPost, socialStatement, startPoll, weeklySocialMedia } from './systems/socialMedia'
 import { startInterview, startSolo, takeTurn, type InterviewAction } from './systems/interview'
 import { setPlan, setTrainingFocus, weeklyPersonal } from './systems/personal'
 import { resolveDecision, resolveTip, weeklyDecisions, weeklyWorld } from './systems/world'
 import { careerYear, credibility, fameFromListeners, guestById, log, overallReputation, playerRank, rngOf, saveRng } from './systems/util'
 import { clamp } from './rng'
-import { autoHost, quickInviteInput, runAutopilot } from './systems/autopilot'
+import { cashFlow } from './systems/ledger'
+import { autoHost, quickInviteInput, runAutopilot, runDelegation } from './systems/autopilot'
 import { ECONOMY } from './content/economy'
 import { POLITICAL_AXES, type BookingResult } from './types'
 
@@ -54,9 +70,51 @@ export type Action =
   | { type: 'startTour'; weeks: 4 | 8 }
   | { type: 'publish'; options: PublishOptions }
   | { type: 'discardRecording' }
-  | { type: 'buyEquipment'; id: string }
+  /** 2.0: keep a finished recording to publish later (embargoes). */
+  | { type: 'holdRecording' }
+  | { type: 'acceptPitch'; pitchId: string }
+  | { type: 'declinePitch'; pitchId: string }
+  | { type: 'feudResponse'; response: FeudResponse }
+  | { type: 'startCampaign'; kind: CampaignKind; target: string }
+  | { type: 'stopCampaign'; id: string }
+  /** 2.0 Phase 5: the newsroom */
+  | { type: 'followStory'; storyId: string; follow: boolean }
+  | { type: 'commissionResearch'; storyId: string }
+  | { type: 'assignResearcher'; storyId: string; staffId: string | null }
+  | { type: 'focusStory'; storyId: string | null }
+  | { type: 'emergencyEpisode'; storyId: string }
+  | { type: 'issueCorrection'; storyId: string }
+  /** real headlines from a permitted source adapter (data only; validated in the engine) */
+  | { type: 'importStories'; sourceId: string; at: string; items: unknown[] }
+  | { type: 'loadSnapshot'; snapshot: unknown }
+  | { type: 'setWorldMode'; mode: WorldMode }
+  | { type: 'resumeHeld'; bookingId: string }
+  | { type: 'buyEquipment'; id: string; mode?: 'new' | 'used' | 'lease' }
   | { type: 'sellEquipment'; id: string }
+  | { type: 'repairGear'; id: string }
   | { type: 'upgradeStudio' }
+  | { type: 'moveProperty'; id: string; tenure: 'home' | 'rent' | 'lease' | 'own' }
+  | { type: 'toggleSublet' }
+  | { type: 'togglePerk'; id: string }
+  | { type: 'improveBid'; bidId: string; fee?: number; travel?: boolean; editApproval?: boolean }
+  | { type: 'withdrawBid'; bidId: string }
+  | { type: 'poachResponse'; match: boolean }
+  /** 2.0 Phase 9: social media */
+  | { type: 'socialReply'; postId: string; reply: SocialReply }
+  | { type: 'releaseClip'; episodeId: string }
+  | { type: 'promoteBooking'; bookingId: string }
+  | { type: 'startPoll'; options: string[] }
+  | { type: 'socialStatement'; kind: 'correction' | 'address' }
+  /** 2.0 Phase 10: business empire, money, automation */
+  | { type: 'startVenture'; id: VentureId }
+  | { type: 'upgradeVenture'; id: VentureId }
+  | { type: 'sellVenture'; id: VentureId }
+  | { type: 'raiseInvestment'; pct: number }
+  | { type: 'buyBackInvestors' }
+  | { type: 'refinance' }
+  | { type: 'setDelegation'; delegation: Delegation }
+  | { type: 'ackStage' }
+  | { type: 'addCoGuest'; bookingId: string; guestId: string }
   | { type: 'borrow'; amount: number }
   | { type: 'repay'; amount: number }
   | { type: 'acceptSponsor'; sponsorId: string }
@@ -78,6 +136,7 @@ export type Action =
   | { type: 'setPlayStyle'; playStyle: GameState['config']['playStyle'] }
   /** Quick mode: the team handles this week's management chores. */
   | { type: 'autopilot' }
+  | { type: 'delegate' }
   /** Quick mode: let the autopilot host the rest of the open recording. */
   | { type: 'autoHost' }
   /** Quick mode: invite with default topics and fee; accept a counter-offer you can afford. */
@@ -102,6 +161,7 @@ export function applyMut(state: GameState, action: Action): { message: string | 
   if (state.status !== 'active' && action.type !== 'publish') return { message: 'This career has ended.', ok: false }
   // composite actions run other actions (each with its own rng load/save), so they sit outside the switch
   if (action.type === 'autopilot') { const notes = runAutopilot(state); return { message: notes.length ? notes.join(' · ') : null, ok: true, data: notes } }
+  if (action.type === 'delegate') { const notes = runDelegation(state); return { message: notes.length ? notes.join(' · ') : null, ok: true, data: notes } }
   if (action.type === 'autoHost') {
     if (!state.activeInterview || state.activeInterview.ended) return { message: 'No live recording to host.', ok: false }
     if (state.activeInterview.isLegend) return { message: 'This is the big one: you host it yourself.', ok: false }
@@ -122,7 +182,7 @@ export function applyMut(state: GameState, action: Action): { message: string | 
       const res = inviteGuest(state, action.input, rng)
       data = res
       message = res.message
-      ok = res.outcome === 'accepted' || res.outcome === 'counter'
+      ok = res.outcome === 'accepted' || res.outcome === 'counter' || res.outcome === 'contested'
       break
     }
     case 'acceptCounter': {
@@ -185,7 +245,59 @@ export function applyMut(state: GameState, action: Action): { message: string | 
       break
     }
     case 'discardRecording': discardRecording(state); break
-    case 'buyEquipment': err(buyEquipment(state, action.id)); break
+    case 'holdRecording': err(holdRecording(state)); break
+    case 'acceptPitch': err(acceptPitch(state, action.pitchId)); break
+    case 'declinePitch': declinePitch(state, action.pitchId); break
+    case 'feudResponse': err(respondToFeud(state, action.response)); break
+    case 'startCampaign': err(startCampaign(state, action.kind, action.target)); break
+    case 'stopCampaign': err(stopCampaign(state, action.id)); break
+    case 'followStory': err(followStory(state, action.storyId, action.follow)); break
+    case 'commissionResearch': err(commissionResearch(state, action.storyId)); break
+    case 'assignResearcher': err(assignResearcher(state, action.storyId, action.staffId)); break
+    case 'focusStory': err(setFocus(state, action.storyId)); break
+    case 'issueCorrection': err(issueCorrection(state, action.storyId)); break
+    case 'emergencyEpisode': {
+      const st = storyById(state, action.storyId)
+      if (!st) { err('Story not found.'); break }
+      const why = canEmergency(state, st)
+      if (why) { err(why); break }
+      cashFlow(state, 'production', -EMERGENCY_COST)
+      state.player.energy = clamp(state.player.energy - EMERGENCY_ENERGY, 0, 100)
+      state.flags.emergencyWeek = state.week
+      setFocus(state, st.id)
+      startSolo(state, [st.themeId])
+      break
+    }
+    case 'importStories': { const r = importStories(state, action.items, action.sourceId, action.at); message = `${r.added} new stor${r.added === 1 ? 'y' : 'ies'} from ${action.sourceId}.`; data = r; break }
+    case 'loadSnapshot': err(loadSnapshot(state, action.snapshot)); break
+    case 'setWorldMode': {
+      if (!['simulated', 'live', 'historical'].includes(action.mode)) { err('Unknown world mode.'); break }
+      state.config.worldMode = action.mode
+      break
+    }
+    case 'resumeHeld': err(resumeHeld(state, action.bookingId)); break
+    case 'buyEquipment': err(buyEquipment(state, action.id, action.mode ?? 'new')); break
+    case 'repairGear': err(repairGear(state, action.id)); break
+    case 'moveProperty': err(moveProperty(state, action.id, action.tenure)); break
+    case 'toggleSublet': err(toggleSublet(state)); break
+    case 'togglePerk': err(togglePerk(state, action.id)); break
+    case 'improveBid': { err(improveBid(state, action.bidId, { fee: action.fee, travel: action.travel, editApproval: action.editApproval }, availableCash(state))); break }
+    case 'withdrawBid': err(withdrawBid(state, action.bidId)); break
+    case 'poachResponse': err(respondToPoach(state, action.match)); break
+    case 'socialReply': err(replyToPost(state, action.postId, action.reply)); break
+    case 'releaseClip': err(releaseClip(state, action.episodeId)); break
+    case 'promoteBooking': err(promoteBooking(state, action.bookingId)); break
+    case 'startPoll': err(startPoll(state, action.options)); break
+    case 'socialStatement': err(socialStatement(state, action.kind)); break
+    case 'startVenture': err(startVenture(state, action.id)); break
+    case 'upgradeVenture': err(upgradeVenture(state, action.id)); break
+    case 'sellVenture': err(sellVenture(state, action.id)); break
+    case 'raiseInvestment': err(raiseInvestment(state, action.pct)); break
+    case 'buyBackInvestors': err(buyBackInvestors(state)); break
+    case 'refinance': err(refinance(state)); break
+    case 'setDelegation': state.config.delegation = { ...action.delegation }; break
+    case 'ackStage': state.career.celebrate = null; break
+    case 'addCoGuest': err(addCoGuest(state, action.bookingId, action.guestId)); break
     case 'sellEquipment': err(sellEquipment(state, action.id)); break
     case 'upgradeStudio': err(upgradeStudio(state)); break
     case 'borrow': err(borrow(state, action.amount)); if (ok) state.flags.hadDebt = true; break
@@ -251,24 +363,37 @@ export function applyMut(state: GameState, action: Action): { message: string | 
 /** The weekly simulation tick. Order matters and is documented in SIMULATION_ENGINE.md. */
 function advanceWeekMut(state: GameState, rng: ReturnType<typeof rngOf>): string {
   if (state.activeInterview && !state.activeInterview.ended) return 'Finish or end the current recording before advancing.'
-  if (state.activeInterview?.ended) discardRecording(state) // unpublished recordings are shelved
+  // unpublished recordings are shelved, unless an embargo means they must wait
+  if (state.activeInterview?.ended) { if (!(mustHold(state, state.activeInterview) && !holdRecording(state))) discardRecording(state) }
   if (state.player.hasDayJob) state.flags.hadDayJob = true
   const eps = episodesThisWeek(state)
   const fees = (state.flags.weekGuestFees as number) ?? 0
   weeklyAudience(state, eps)
+  weeklyVentures(state, rng)
   weeklyFinance(state, eps, fees, rng)
   weeklyPersonal(state, eps, rng)
   weeklyBusiness(state, rng)
   recomputeProduction(state)
   weeklyBookings(state, rng)
+  weeklyContracts(state, rng)
   weeklyEndgame(state, rng)
   weeklyArc(state, rng)
+  weeklyRoad(state, rng)
   weeklyCompetitors(state, rng)
   weeklyWorld(state, rng)
+  weeklyGuestLife(state, rng)
+  weeklyMarket(state, rng)
+  weeklyBids(state, rng)
+  weeklyRivalBusiness(state, rng)
+  weeklyBlocs(state)
+  weeklyInfluence(state)
   weeklyHistory(state, rng)
   weeklyCrises(state, rng)
   weeklyPress(state, rng)
   weeklySocial(state, rng)
+  weeklySocialMedia(state)
+  weeklyLife(state, rng)
+  weeklyEvents(state, rng)
   weeklyDecisions(state, rng)
   generateSponsorOffers(state, rng)
   // fame and influence drift toward targets implied by reach and credibility
@@ -297,6 +422,8 @@ function advanceWeekMut(state: GameState, rng: ReturnType<typeof rngOf>): string
   })
   if (state.stats.length > 1100) state.stats.shift()
   state.week++
+  weeklyNewsroom(state, rng)
+  weeklyStages(state)
   checkAchievements(state)
   weeklyLegacy(state)
   checkFailure(state)

@@ -2,8 +2,8 @@ import type { Difficulty } from './types'
 
 /** Difficulty parameters. All values are configurable gameplay assumptions. */
 export const DIFFICULTY: Record<Difficulty, { cash: number; hours: number; booking: number; costs: number; competitorGrowth: number; recovery: number; access: number }> = {
-  beginner: { cash: 1.6, hours: 75, booking: 12, costs: 0.8, competitorGrowth: 0.7, recovery: 1.4, access: -6 },
-  normal: { cash: 1.0, hours: 70, booking: 0, costs: 1.0, competitorGrowth: 1.0, recovery: 1.0, access: 1 },
+  beginner: { cash: 1.6, hours: 75, booking: 12, costs: 0.8, competitorGrowth: 0.7, recovery: 1.4, access: -3 },
+  normal: { cash: 1.0, hours: 70, booking: 0, costs: 1.0, competitorGrowth: 1.0, recovery: 1.0, access: 2 },
   professional: { cash: 0.85, hours: 66, booking: -5, costs: 1.1, competitorGrowth: 1.15, recovery: 0.9, access: 6 },
   expert: { cash: 0.7, hours: 62, booking: -10, costs: 1.25, competitorGrowth: 1.3, recovery: 0.75, access: 8 },
   legendary: { cash: 0.5, hours: 58, booking: -16, costs: 1.4, competitorGrowth: 1.5, recovery: 0.6, access: 9 },

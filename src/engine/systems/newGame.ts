@@ -1,4 +1,10 @@
+import { emptyRoad } from './legendRoad'
+import { configureTarget, STARTING_CASH, TARGET_BY_ID, type CareerTargetId } from '../content/careerTargets'
+import { emptyCareer } from './stages'
+import { emptyLife } from './lifeStories'
+import { emptySocial } from './socialMedia'
 import { emptyArc } from './legacy'
+import { initWorld } from './livingWorld'
 import { type ContentPack, addPackGuests } from '../content/packs'
 import { emptyBusiness } from './business'
 import { generateTies } from './social'
@@ -7,14 +13,20 @@ import type { Difficulty, GameConfig, GameState, PersonalHistoryEvent, Player, P
 import { REPUTATION_GROUPS, REPUTATION_TRAITS, SAVE_VERSION, SKILLS } from '../types'
 import { BACKGROUND_BY_ID, BACKGROUNDS } from '../content/backgrounds'
 import { generateGuests } from '../content/guests'
+import { addPersonas } from '../content/personas'
+import { emptyMarket } from './market'
+import { emptyBlocs } from './blocs'
 import { generateCompetitors } from '../content/competitors'
 import { SEGMENT_TEMPLATES, vec } from '../content/segments'
 import { THEMES } from '../content/themes'
 import { HISTORY_TEMPLATES } from '../content/events'
 import { ECONOMY, STARTER_EQUIPMENT } from '../content/economy'
+import { STARTING_CAPITAL } from '../content/perks'
 import { remember, log, zeroVec } from './util'
 import { recomputeProduction } from './finance'
 import { DIFFICULTY, HOURS_PER_EPISODE } from '../config'
+import { emptyNewsroom, makeSimulatedStory } from './newsroom'
+import { hashSeed } from '../rng'
 import { WORK_ACTIVITIES } from './personal'
 
 export { DIFFICULTY }
@@ -22,6 +34,8 @@ export { DIFFICULTY }
 export interface NewGameInput {
   seed: number
   difficulty: Difficulty
+  /** v3: the chosen ultimate interview (must match the level). Absent for old careers and the classic bots. */
+  careerTargetId?: CareerTargetId
   mode?: GameConfig['mode']
   playStyle?: GameConfig['playStyle']
   careerLimitYears?: number | null
@@ -100,8 +114,11 @@ export function newGame(input: NewGameInput): GameState {
   const traits = {} as GameState['traits']
   for (const t of REPUTATION_TRAITS) traits[t] = 50
 
+  const target = input.careerTargetId ? TARGET_BY_ID.get(input.careerTargetId) : undefined
+  if (input.careerTargetId && (!target || target.level !== input.difficulty)) throw new Error('Choose one of the five targets for this career level.')
   const config: GameConfig = {
     difficulty: input.difficulty,
+    ...(target ? { careerTargetId: target.id } : {}),
     mode: input.mode ?? 'career',
     playStyle: input.playStyle ?? 'indepth',
     careerLimitYears: input.careerLimitYears === undefined ? 20 : input.careerLimitYears,
@@ -109,7 +126,7 @@ export function newGame(input: NewGameInput): GameState {
     weeklyHours: diff.hours,
     startingCashMultiplier: diff.cash,
   }
-  const cash = input.sandbox?.startingCash ?? Math.round(bg.startingCash * diff.cash)
+  const cash = input.sandbox?.startingCash ?? (target ? scaledCapital(STARTING_CASH[target.level], bg.startingCash) : startingCapital(input.difficulty, bg.startingCash))
 
   const themes: GameState['themes'] = {}
   for (const t of THEMES) themes[t.id] = { popularity: clamp(t.basePopularity + rng.normal() * 8, 5, 95), saturation: rng.range(10, 40) }
@@ -166,19 +183,40 @@ export function newGame(input: NewGameInput): GameState {
     sponsors: [],
     sponsorOffers: [],
     equipment: [...STARTER_EQUIPMENT],
+    gear: Object.fromEntries(STARTER_EQUIPMENT.map((id) => [id, { bought: 0, condition: 80, used: true }])),
+    property: { id: 'bedroom', tenure: 'home', since: 0, deposit: 0, fitted: ['bedroom'] },
+    perks: [],
+    bids: [],
+    poach: null,
+    social: emptySocial(0),
+    career: emptyCareer(0),
+    ventures: [],
+    life: emptyLife(),
+    events: [],
     studioLevel: 1,
     productionQuality: 0,
     timePlan: defaultTimePlan(bg.dayJobHours, diff.hours),
     stats: [],
-    endgame: { legendGuestId: 'legend', attempts: 0, cooldownUntil: 0, lastResponse: null, bookingId: null, failedInterviews: 0, referralsFromCircle: [], completed: false, arc: emptyArc() },
+    endgame: { legendGuestId: 'legend', attempts: 0, cooldownUntil: 0, lastResponse: null, bookingId: null, failedInterviews: 0, referralsFromCircle: [], completed: false, arc: emptyArc(), road: emptyRoad() },
     status: 'active',
     outcome: null,
     flags: { trainingFocus: 'interviewing', adRateMult: 1, adRateUntil: 0, platformBoost: '', platformBoostUntil: 0, forcedRestWeeks: 0 },
     researchBank: {},
     usedEventIds: {},
+    world: initWorld(input.seed),
+    market: emptyMarket(),
+    blocs: emptyBlocs(),
+    influenceBank: 0,
+    campaigns: [],
+    newsroom: emptyNewsroom(),
+    held: [],
   }
   for (const pack of input.contentPacks ?? []) state.contentPacks.push(addPackGuests(state.guests, pack, input.seed))
+  if (target) configureTarget(state.guests, target, input.seed)
   state.ties = generateTies(state.guests, input.seed)
+  addPersonas(state.guests, input.seed)
+  // a few stories to start with (own stream, so the main game stream is unchanged by them)
+  { const nrng = new Rng(hashSeed(`news:${input.seed}`)); for (let i = 0; i < 4; i++) state.newsroom.stories.push(makeSimulatedStory(state, nrng)) }
   recomputeProduction(state)
 
   // Pre-existing contacts from background
@@ -250,4 +288,17 @@ export function randomPlayerInput(seed: number): Pick<NewGameInput, 'player' | '
       platforms: ['podapps', 'video'], editorialPhilosophy: 'neutral', interviewStyle: 'balanced', contentRestrictions: 'standard',
     },
   }
+}
+
+/**
+ * 2.0 Phase 7: starting capital. Each difficulty has a base (Beginner $15k … Legendary $500);
+ * a background's savings scale it up or down (square root, so wealth helps but never decides).
+ */
+export function startingCapital(difficulty: string, backgroundCash: number): number {
+  return scaledCapital(STARTING_CAPITAL[difficulty] ?? 5_000, backgroundCash)
+}
+
+export function scaledCapital(base: number, backgroundCash: number): number {
+  const f = Math.min(6, Math.max(0.4, Math.sqrt(backgroundCash / 5_000)))
+  return Math.round((base * f) / 50) * 50
 }

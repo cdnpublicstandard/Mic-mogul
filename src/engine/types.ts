@@ -3,7 +3,7 @@
  * so the whole GameState is JSON-serializable for saves.
  */
 
-export const SAVE_VERSION = 9
+export const SAVE_VERSION = 19
 
 export type Difficulty = 'beginner' | 'normal' | 'professional' | 'expert' | 'legendary'
 export type GameMode = 'career' | 'alternate' | 'sandbox'
@@ -186,6 +186,45 @@ export interface Guest {
   dealbreakers: string[] // 'controversialGuests' | 'lowQualityAudio' | 'hostileHosts' | 'partisanShows' | 'smallShows'
   /** true only for a licensed real person loaded from an approved content pack (see licensing.ts). */
   isReal: boolean
+  /** 2.0 personality and life (absent for protected people, who get no invented traits). */
+  persona?: GuestPersona
+  /** 2.0: promoting a project until this week (more available, wants a plug). */
+  promoUntil?: number
+}
+
+/** 2.0 guest personality. All values 0..1 unless noted. Fictional guests only. */
+export interface GuestPersona {
+  intelligence: number
+  humour: number
+  ambition: number
+  honesty: number
+  credibility: number
+  emotionalIntelligence: number
+  ego: number
+  controversyTolerance: number
+  mediaStrategy: 'open' | 'guarded' | 'provocative' | 'promotional'
+  negotiation: 'easygoing' | 'tough' | 'feeAware' | 'relationship'
+  goal: 'fame' | 'influence' | 'money' | 'legacy' | 'cause' | 'comeback'
+  career: string // current career label
+  /** Short fictional life events, newest last. */
+  history: { week: number; text: string; kind: string }[]
+  /** Week the player first hosted them, and their fame then (for "you believed in me early"). */
+  firstOnPlayerShow: { week: number; fame: number } | null
+  /** Public claims the guest makes, some of which do not hold up. */
+  claims: GuestClaim[]
+  status: 'active' | 'retired' | 'unavailable' | 'politics' | 'podcasting'
+  /** Away (filming, touring, recovering) until this week. */
+  awayUntil?: number
+}
+export interface GuestClaim {
+  id: string
+  themeId: string
+  text: string
+  truth: 'true' | 'exaggerated' | 'false'
+  /** An earlier public statement that contradicts this claim (found with research). */
+  contradiction: string | null
+  /** Week the player exposed it on air; exposed claims are not repeated. */
+  exposedWeek?: number
 }
 
 export interface ContentPackInfo {
@@ -227,6 +266,30 @@ export interface Relationship {
 
 export type BookingStatus = 'scheduled' | 'completed' | 'cancelled' | 'rescheduled'
 
+/** How the host handled a guest's position, read from what was actually said (2.0). */
+export type Framing = 'neutral' | 'challenge' | 'endorse' | 'investigate' | 'promote'
+export interface StanceTally { challenge: number; endorse: number; investigate: number; promote: number; neutral: number; hostOpinion: number }
+
+/** Negotiated conditions of an appearance (2.0). Enforced in both play styles. */
+export interface GuestTerms {
+  bannedThemes: string[]
+  /** Agreed length in rounds; going over needs the guest's consent or is a breach. */
+  maxRounds: number | null
+  /** 'noCuts': no tight edit and no cutting; 'approval': no sensational packaging. */
+  editRights: 'none' | 'noCuts' | 'approval'
+  /** Earliest publication week (e.g. their book launch). */
+  embargoUntil: number | null
+  /** Latest publication week (they need it out by then). */
+  publishBy: number | null
+  /** Guest promises not to appear on rival shows until this week. */
+  exclusiveUntil: number | null
+  location: 'studio' | 'remote' | 'theirs'
+  /** Guest requires a mention of their current project. */
+  plug: string | null
+}
+export type BreachKind = 'topic' | 'length' | 'edit' | 'date' | 'plug'
+export interface Breach { kind: BreachKind; week: number; text: string }
+
 export interface Booking {
   id: string
   guestId: string
@@ -238,16 +301,50 @@ export interface Booking {
   isLegend: boolean
   prepPacks?: string[] // Phase 3 prep focus ids
   storyHint?: string // revealed by a background dossier
+  /** 2.0: negotiated terms; absent on very old bookings (treated as no terms). */
+  terms?: GuestTerms
+  breaches?: Breach[]
+  /** 2.0: week the recording was made (for publish-date terms). */
+  recordedWeek?: number
+  /** 2.0 Phase 10: other guests on a panel or live debate (fictional only). */
+  coGuestIds?: string[]
+  /** 2.0 Phase 10: recorded in front of a live audience (debates). */
+  live?: boolean
+}
+
+/** 2.0 Phase 6: what a booking factor is about, so each guest can weigh it differently. */
+export type DecisionGroup = 'money' | 'reach' | 'prestige' | 'relationship' | 'topic' | 'values' | 'safety' | 'timing'
+
+export interface GearMeta {
+  bought: number // week
+  condition: number // 0..100; wears down, repairs restore it
+  used?: boolean
+  /** Weekly lease payment; leased items are returned, not sold. */
+  lease?: number
+}
+
+export interface PropertyState {
+  id: string // content/property.ts listing id
+  tenure: 'home' | 'rent' | 'lease' | 'own'
+  since: number
+  leaseEnd?: number
+  deposit: number
+  mortgage?: { balance: number; weekly: number }
+  value?: number
+  sublet?: boolean
+  /** Listings you have already fitted out (moving back costs no new fit-out). */
+  fitted: string[]
 }
 
 export interface BookingFactor {
   label: string
   impact: number // signed contribution
   visible: boolean // hidden factors are summarized vaguely
+  group?: DecisionGroup
 }
 
 export interface BookingResult {
-  outcome: 'accepted' | 'declined' | 'counter' | 'needsInfo'
+  outcome: 'accepted' | 'declined' | 'counter' | 'needsInfo' | 'contested'
   score: number
   factors: BookingFactor[]
   message: string
@@ -258,7 +355,7 @@ export interface BookingResult {
 
 export interface InterviewTurn {
   question: string
-  category: QuestionCategory | 'followup' | 'evidence' | 'changeTopic' | 'letTalk' | 'interrupt'
+  category: QuestionCategory | 'followup' | 'evidence' | 'changeTopic' | 'letTalk' | 'interrupt' | 'endorse' | 'promote' | 'plug' | 'overtime' | 'audience' | 'clash' | 'moderate' | 'moment'
   answer: string
   deltas: Partial<InterviewMetrics>
   clip?: boolean // a clip-worthy moment
@@ -267,6 +364,9 @@ export interface InterviewTurn {
   mood?: 'good' | 'ok' | 'bad'
   quote?: string
   note?: string
+  /** 2.0: id of a claim the guest made in this answer, and whether a thread opened. */
+  claim?: string
+  thread?: boolean
 }
 
 export interface InterviewMetrics {
@@ -299,6 +399,43 @@ export interface InterviewSession {
   prepPacks?: string[]
   revealed?: boolean
   callbackUsed?: boolean
+  /** 2.0: how the host handled the guest's positions so far. */
+  stance?: StanceTally
+  terms?: GuestTerms
+  breaches?: Breach[]
+  plugged?: boolean
+  overtimeUsed?: boolean
+  /** 2.0 conversation memory. */
+  claimsMade?: string[]
+  openClaim?: string | null
+  /** Doubtful claims that went unchallenged on air. */
+  unaddressed?: string[]
+  /** Claims tested on air (evidence, challenge or contradiction) and how it went. */
+  tested?: { id: string; result: 'held' | 'walkedBack' | 'exposed' | 'unfair' }[]
+  /** An unexpected answer worth pursuing right away. */
+  thread?: { text: string; round: number } | null
+  threadsPursued?: number
+  /** Opening callback to a previous appearance. */
+  opener?: string
+  /** 2.0 Phase 9: a listener's question was used */
+  audienceAsked?: boolean
+  /** 2.0 Phase 10: several guests (index 0 is the main guest). */
+  panel?: PanelState
+  /** 2.0 Phase 11: final interview only */
+  moment?: LegendMoment
+  startNotes?: string[]
+}
+
+export interface PanelState {
+  guestIds: string[]
+  /** who the host is talking to (index into guestIds) */
+  addressing: number
+  airtime: number[]
+  trusts: number[]
+  sats: number[]
+  clashes: number
+  moderations: number
+  live: boolean
 }
 
 export interface Episode {
@@ -307,6 +444,9 @@ export interface Episode {
   week: number
   title: string
   guestId: string | null
+  /** 2.0 Phase 10: other guests on a panel or debate */
+  coGuestIds?: string[]
+  live?: boolean
   themes: string[]
   metrics: InterviewMetrics
   editLevel: 'raw' | 'light' | 'tight'
@@ -323,6 +463,20 @@ export interface Episode {
   revelation?: boolean
   /** Phase 11: the moment people will remember from this episode (text only). */
   highlight?: { kind: 'revelation' | 'quote' | 'clip'; text: string }
+  /** 2.0 */
+  framing?: Framing
+  /** 2.0: claims tested on air that did not hold up, and false claims left unchallenged. */
+  factChecks?: number
+  misinformation?: number
+  /** 2.0 Phase 9: doubtful claims flagged by an editor's note before release */
+  editorNotes?: number
+  /** 2.0 Phase 9: a fan's question was asked on air */
+  audienceQuestion?: boolean
+  topicPhase?: TopicPhase
+  breaches?: number
+  /** 2.0 Phase 5: the news story this episode covered, and how that went. */
+  storyId?: string
+  storyOutcome?: StoryOutcome
 }
 
 export interface DraftEpisode {
@@ -345,13 +499,169 @@ export interface Competitor {
   status: 'active' | 'hiatus' | 'retired' | 'defunct'
   staff: number
   isLegendShow: boolean
+  /** 2.0: a show started by a fictional guest. */
+  hostGuestId?: string
+  /** 2.0 Phase 3: attitude to your show, -100 (ally) .. 100 (bitter rival). */
+  rivalry?: number
   dataKind: 'simulated' // real-data records live in the source registry and are never mutated
   recentGuests: string[]
+  /** 2.0 Phase 8: last week's simulated revenue and costs, sponsors and studio level. */
+  revenue?: number
+  costs?: number
+  sponsors?: number
+  studioLevel?: number
+  /** Weeks in a row losing money. */
+  lossWeeks?: number
 }
 
+/** 2.0 Phase 8: a bidding war between your show and rivals for one guest. All simulated. */
+export interface RivalBid { rivalId: string; fee: number; exclusive: boolean; travel: boolean; promo: boolean; withdrawn: boolean; raises: number }
+export interface BidOffer { fee: number; themes: string[]; weeksOut: number; editApproval: boolean; travel: boolean; exclusive: boolean }
+export interface BidWar {
+  id: string
+  guestId: string
+  opened: number
+  /** The guest decides at the start of this week. */
+  deadline: number
+  player: BidOffer | null
+  rivals: RivalBid[]
+  status: 'open' | 'won' | 'lost' | 'declined' | 'withdrawn'
+  /** What the guest's team asked for, if anything. */
+  request: 'fee' | 'terms' | null
+  log: { week: number; text: string; tone: 'info' | 'good' | 'bad' }[]
+  winnerId?: string
+}
+export interface PoachAttempt { rivalId: string; employeeId: string; salary: number; week: number }
+
+/** 2.0 Phase 9: the show's (simulated) social media. Every author is fictional. */
+export type FeedKind = 'fan' | 'critic' | 'troll' | 'clip' | 'trend' | 'rival' | 'sponsor' | 'guest' | 'dm' | 'community' | 'poll'
+export type SocialReply = 'thank' | 'engage' | 'clarify' | 'apologize' | 'ignore' | 'accept' | 'decline'
+export interface FeedPost {
+  id: string
+  week: number
+  kind: FeedKind
+  /** a fictional display name and handle; never a real person */
+  author: string
+  handle: string
+  text: string
+  tone: 'positive' | 'neutral' | 'negative'
+  /** how far it travelled (0..100) */
+  reach: number
+  /** a critic with a fair point (from what actually happened) */
+  valid?: boolean
+  episodeId?: string
+  guestId?: string
+  competitorId?: string
+  sponsorId?: string
+  /** a DM offer: what accepting it does */
+  offer?: 'meetup' | 'collab' | 'panel' | 'tip'
+  replied?: SocialReply
+  expires: number
+}
+export interface SocialPoll { week: number; closes: number; options: string[]; votes: number[]; result?: string }
+export interface SocialState {
+  followers: number
+  /** how the online crowd feels about the show (−100..100) */
+  sentiment: number
+  /** strength of the fan community (0..100) */
+  community: number
+  feed: FeedPost[]
+  repliesThisWeek: number
+  clippedEpisodes: string[]
+  promoted: string[]
+  poll: SocialPoll | null
+  /** theme the audience voted for, and until when it counts */
+  pollTheme: { id: string; until: number } | null
+  lastStatementWeek: number
+}
+
+/** 2.0 Phase 4: influence campaigns (see systems/influence.ts). */
+export type CampaignKind = 'candidate' | 'cause' | 'charity' | 'product' | 'investigation'
+export interface Campaign {
+  id: string
+  kind: CampaignKind
+  /** candidate: guest id; cause: theme id; investigation: company name; others: a label. */
+  target: string
+  label: string
+  startWeek: number
+  weeks: number
+  progress: number // 0..100
+  status: 'active' | 'done' | 'stopped'
+  result?: string
+  /** Running total for charities (raised) and products (earned). */
+  amount?: number
+}
+
+export type BlocId = 'progressive' | 'conservative' | 'centrist' | 'libertarian' | 'populist' | 'independent' | 'apolitical'
+
+export type PitchReason = 'promo' | 'grateful' | 'rising' | 'comeback' | 'agent' | 'standIn'
+export interface Pitch {
+  id: string
+  guestId: string
+  /** Week the pitch arrived and the last week you can accept it. */
+  week: number
+  expires: number
+  /** Week they would record (stand-ins: the cancelled slot). */
+  recordWeek: number
+  reason: PitchReason
+  fee: number
+  themes: string[]
+  text: string
+}
+export interface RivalExclusive { guestId: string; rivalId: string; until: number }
+export interface RivalDrop { rivalId: string; themeId: string; week: number }
+export interface RivalFeud { rivalId: string; week: number; text: string }
+export interface MarketState {
+  pitches: Pitch[]
+  exclusives: RivalExclusive[]
+  /** Recent guest appearances on rival shows (for promo-tour overexposure). */
+  appearances: { guestId: string; rivalId: string; week: number }[]
+  /** Big rival releases this week, by topic (attention competition). */
+  drops: RivalDrop[]
+  /** A rival calling you out, waiting for your response. */
+  feud: RivalFeud | null
+  /** Next episode gets a boost from firing back. */
+  feudBoostWeek?: number
+}
+
+export type TopicPhase = 'breaking' | 'hot' | 'steady' | 'saturated' | 'cold'
 export interface ThemeState {
   popularity: number // 0..100
   saturation: number // 0..100 (industry-wide)
+  /** 2.0: recent change in popularity (EMA, points per week). */
+  momentum?: number
+}
+
+/** 2.0 living world. Everything here is fictional and simulated. */
+export interface ElectionCandidate { guestId: string; name: string; support: number; politics: PoliticalVector; coverage: number }
+export interface WorldState {
+  economy: { index: number; trend: number; phase: 'boom' | 'steady' | 'slowdown' | 'recession'; since: number }
+  election: {
+    week: number // election day
+    stage: 'quiet' | 'primaries' | 'campaign' | 'final' | 'aftermath'
+    candidates: ElectionCandidate[]
+    cycle: number
+    lastWinner: string | null
+    history: { cycle: number; week: number; winner: string; margin: number; playerCoverage: number }[]
+  }
+  storylines: Storyline[]
+  /** Short memory of what happened, so later events can refer back. */
+  chronicle: { week: number; text: string; tag: string }[]
+}
+export interface Storyline {
+  id: string
+  templateId: string
+  title: string
+  stage: number
+  startedWeek: number
+  nextWeek: number
+  themes: string[]
+  guestIds: string[]
+  /** How much the player's show covered it (episodes on its themes while active). */
+  playerCoverage: number
+  done: boolean
+  /** Fictional company named in the story. */
+  company?: string
 }
 
 export interface Theme {
@@ -461,6 +771,91 @@ export interface PendingDecision {
   expiresWeek: number
 }
 
+/** 2.0 Phase 5: the news engine. See docs/NEWS_ENGINE.md. */
+export type WorldMode = 'simulated' | 'live' | 'historical'
+export type StoryProvenance = 'simulated' | 'live' | 'historical'
+export type TrendBucket = 'breaking' | 'rising' | 'worldwide' | 'established' | 'declining' | 'oversaturated' | 'emerging' | 'underreported' | 'upcoming'
+export type StoryOutcome = 'scoop' | 'early' | 'onTime' | 'late' | 'correction'
+export interface StorySource {
+  /** registry id of the provider (e.g. 'gdelt') or 'simulated' */
+  id: string
+  /** outlet name as the provider reports it */
+  name: string
+  url?: string
+  /** when the provider saw or published it (ISO), as reported */
+  publishedAt?: string
+  /** when Mic Mogul fetched it (ISO) */
+  retrievedAt?: string
+}
+/** Measured counts for real stories (from the provider); simulated counts for simulated ones. */
+export interface StoryIndicators { articles: number; outlets: number; regions: number; languages: number }
+export interface Story {
+  id: string
+  title: string
+  summary: string
+  themeId: string
+  region: string
+  provenance: StoryProvenance
+  sources: StorySource[]
+  /** game week it entered the newsroom */
+  week: number
+  /** scheduled stories: the week the event happens */
+  upcomingWeek?: number
+  /** last week it is worth covering */
+  deadline: number
+  /** two or more independent outlets (real) / verified by your research (simulated) */
+  confirmed: boolean
+  indicators: StoryIndicators
+  /** gameplay score 0..100: how much the in-game public cares */
+  heat: number
+  momentum: number
+  /** simulated stories: peak heat of the life curve */
+  peak?: number
+  light?: boolean
+  /** competitor ids covering it */
+  rivals: string[]
+  followed?: boolean
+  /** your research on it, 0..100 */
+  research: number
+  assignedStaffId?: string
+  commissioned?: boolean
+  /** simulated only, hidden until researched: how accurate the first reports were */
+  truth?: 'true' | 'partly' | 'false'
+  revealed?: boolean
+  covered?: { week: number; episodeId: string; outcome: StoryOutcome }
+  corrected?: boolean
+}
+/** A story as a source adapter hands it to the game (already sanitised; validated again here). */
+export interface StoryImport {
+  title: string
+  url: string
+  outlet: string
+  publishedAt?: string
+  country?: string
+  language?: string
+  /** extra articles about the same story from the clustering step */
+  articles?: number
+  outlets?: number
+  countries?: string[]
+  languages?: string[]
+}
+export interface NewsSnapshot {
+  format: 'mic-mogul-news-snapshot'
+  version: 1
+  name: string
+  sourceId: string
+  licence: string
+  stories: (StoryImport & { publishedAt: string })[]
+}
+export interface NewsroomState {
+  stories: Story[]
+  focus: string | null
+  imports: { sourceId: string; week: number; at: string; count: number }[]
+  /** historical mode: snapshot stories not yet released (no future information) */
+  pending: (StoryImport & { publishedAt: string; sourceId: string })[]
+  snapshotName?: string
+}
+
 export interface NewsItem {
   id: string
   week: number
@@ -523,6 +918,12 @@ export interface FinanceState {
   marketingBudget: number // weekly
   livingCost: number
   personalWealth: number
+  /** 2.0 Phase 10: share of profits owed to outside investors (0..0.49) and what they paid. */
+  investorShare?: number
+  investorRaised?: number
+  lastRefinanceWeek?: number
+  /** running total of business tax paid */
+  taxPaid?: number
 }
 
 export interface WeeklyStat {
@@ -547,6 +948,23 @@ export interface EndgameState {
   completed: boolean
   /** Phase 8 Legend arc before the interview. */
   arc: { noticedWeek: number | null; guestSpotWeek: number | null; guestSpotResult: 'great' | 'fine' | 'rough' | 'declined' | null }
+  /** 2.0 Phase 11: the road's pitch meeting and the consequences once it's over. */
+  road?: LegendRoad
+}
+
+export interface LegendRoad {
+  pitchWeek: number | null
+  pitch: 'won' | 'lost' | null
+  rivalId: string | null
+  epilogue: string[]
+}
+
+/** 2.0 Phase 11: the one moment in the final interview where the conversation turns to the host. */
+export interface LegendMoment {
+  round: number
+  kind: 'mistake' | 'walkout' | 'lean' | 'money' | 'origin'
+  question: string
+  answered?: 'honest' | 'humour' | 'deflect'
 }
 
 export interface PostVictoryState {
@@ -556,14 +974,30 @@ export interface PostVictoryState {
   retiredWeek: number | null
 }
 
+/** 2.0 Phase 10: what staff handle for you in In-depth mode. */
+export interface Delegation {
+  routineEpisodes: boolean
+  social: boolean
+  sponsors: boolean
+  staff: boolean
+}
+
 export interface GameConfig {
+  /** 2.0 Phase 10 */
+  delegation?: Delegation
   difficulty: Difficulty
+  /** v3: the chosen ultimate interview. Absent on older careers, which keep the original Legend objective. */
+  careerTargetId?: import('./content/careerTargets').CareerTargetId
   mode: GameMode
   playStyle: PlayStyle
   careerLimitYears: number | null
   realPersonContent: boolean // licensing flag; must stay false unless a license is on record
   weeklyHours: number
   startingCashMultiplier: number
+  /** 2.0 Phase 5: where the news comes from. Simulated is fully fictional and offline. */
+  worldMode?: WorldMode
+  /** Historical mode: real-world date (YYYY-MM-DD) that week 0 of this career maps to. */
+  worldStartDate?: string
 }
 
 export interface Flags {
@@ -622,6 +1056,82 @@ export interface GameState {
   status: 'active' | 'won' | 'lost'
   outcome: string | null
   flags: Flags
+  /** 2.0 living world (economy, election, storylines). */
+  world: WorldState
+  /** 2.0: finished recordings held back for later publication (max 3). */
+  held: InterviewSession[]
+  /** 2.0 Phase 3: the booking market (pitches, rival exclusives, rival moves). */
+  market: MarketState
+  /** 2.0 Phase 4: standing with each audience bloc (−100..100), banked influence, campaigns. */
+  blocs: Record<BlocId, number>
+  influenceBank: number
+  campaigns: Campaign[]
+  /** 2.0 Phase 5 */
+  newsroom: NewsroomState
+  /** 2.0 Phase 7: condition and terms of each owned or leased item, by equipment id. */
+  gear: Record<string, GearMeta>
+  /** 2.0 Phase 7: where you record and on what terms. */
+  property: PropertyState
+  /** 2.0 Phase 7: active perks and services (ids from content/perks.ts). */
+  perks: string[]
+  /** 2.0 Phase 8: guests you are competing with rival shows for. */
+  bids: BidWar[]
+  /** 2.0 Phase 8: a rival trying to hire one of your staff. */
+  poach: PoachAttempt | null
+  /** 2.0 Phase 9: the show's social media */
+  social: SocialState
+  /** 2.0 Phase 10 */
+  career: CareerStageState
+  ventures: Venture[]
+  life: LifeState
+  events: IndustryEvent[]
   researchBank: Record<string, number> // guestId -> research points
   usedEventIds: Record<string, number> // template id -> last week used (anti-repeat)
+}
+
+/** 2.0 Phase 10: career stages (docs/CAREER_STAGES.md). */
+export interface CareerStageState {
+  /** highest stage reached (index into STAGES) */
+  stage: number
+  reached: (number | null)[]
+  /** a stage-up the UI hasn't celebrated yet */
+  celebrate: number | null
+}
+
+export type VentureId = 'video' | 'events' | 'publishing' | 'research' | 'international' | 'adsales' | 'documentary'
+export interface Venture {
+  id: VentureId
+  level: number
+  since: number
+  /** 0..100: how well run it is */
+  health: number
+  lastProfit: number
+  totalProfit: number
+  invested: number
+}
+
+export interface LifeArc {
+  id: string
+  stage: number
+  nextWeek: number
+  choices: string[]
+}
+export interface LifeState {
+  active: LifeArc[]
+  done: { id: string; week: number; outcome: string }[]
+}
+
+export type IndustryEventKind = 'conference' | 'awards' | 'charity' | 'debate' | 'mediaOffer'
+export interface IndustryEvent {
+  id: string
+  kind: IndustryEventKind
+  title: string
+  stage: 'offered' | 'accepted' | 'done' | 'declined' | 'expired'
+  week: number
+  /** week it happens (conference, awards, debate recording) */
+  eventWeek: number
+  cost: number
+  guestIds?: string[]
+  outcome?: string
+  data?: Record<string, number | string>
 }

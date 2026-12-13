@@ -18,5 +18,7 @@ export default defineConfig({
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], launchOptions } },
     { name: 'mobile', use: { ...devices['Pixel 7'], launchOptions } },
+    // Tablet: layout, contrast and the visual dashboards at iPad width (Chromium engine).
+    { name: 'tablet', use: { ...devices['iPad (gen 7)'], defaultBrowserType: 'chromium', launchOptions }, testMatch: /contrast\.spec|career\.spec/, grep: /WCAG AA|visual dashboards|every main screen|Quick mode|create a career/ },
   ],
 })
