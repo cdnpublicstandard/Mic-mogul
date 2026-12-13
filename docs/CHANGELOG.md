@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.3.1 — 2026-12-13 (Quick Run: fewer words, more pictures)
+Owner feedback: Quick Run still felt busy and wordy. No rule or balance changes (engine untouched), only the screens:
+- **Start:** title, "Land the Legend in 12 weeks", a five-icon path (🎟️ › 🎤 › 📈 › 📞 › 🏆) and one big "Start today's challenge" button. Daily/Random and Real/Fiction are two small toggles; host styles are big icon tiles. The real-people notice is one short line with the full wording a tap away.
+- **Picking a guest:** big face with a tier badge (🌱 📈 ⭐ 🤝 🔁), name, stars, +listeners and one personality icon. Explanatory paragraphs replaced by a one-line icon key.
+- **Interview:** points and trust hearts moved onto the studio picture; only the latest question and answer are shown, with a points badge; "You notice" cues are chips; questions are big icon tiles (the exact wording appears once you ask it).
+- **Recap and result:** a big emoji, a big listener count and icon chips instead of tables and sentences; referrals and studio upgrades as cards; the challenge link is a tap-to-open link instead of printed text.
+
 ## 2.3.0 — 2026-12-13 (make Quick Run worth coming back to; hardening)
 No new systems: this release makes the existing 10-minute Quick Run more entertaining and memorable, and fixes the save and safety findings of the independent v2.2.0 audit.
 

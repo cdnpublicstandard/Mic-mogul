@@ -1,5 +1,14 @@
 # Progress
 
+## 2.3.1 checks: Quick Run visual simplification (actually executed on 2026-12-13)
+| Check | Result |
+|---|---|
+| `npm run build` | passed |
+| Unit tests (`npx vitest run`) | 310/310 passed |
+| Browser tests (`npx playwright test`, desktop + mobile + tablet) | 61/62 on the full run; the 1 failure (career Quick mode test, timed out waiting for the weekly recap; career screens unchanged) passed on re-run |
+| Phone walkthrough (iPhone 13 viewport: start, pick, interview, recap) | no console errors |
+| Engine / sims | unchanged (no engine files touched) |
+
 ## 2.3.0 checks: Quick Run quality, daily fairness, hardening (actually executed on 2026-12-13)
 | Check | Command | Result |
 |---|---|---|

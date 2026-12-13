@@ -110,16 +110,20 @@ export interface StageProps {
   flash?: boolean
   shake?: boolean
   final?: boolean
+  /** Interview score shown on the stage. */
+  score?: { points: number; need: number | null }
+  /** Guest trust, 0–5 hearts under the guest. */
+  trust?: number
 }
 
 /** The studio: grows with the show, glows when you're live. */
-export function StudioStage({ listeners, live, host, guest, expr = 'neutral', beat = 0, reaction, chat, flash, shake, final }: StageProps) {
+export function StudioStage({ listeners, live, host, guest, expr = 'neutral', beat = 0, reaction, chat, flash, shake, final, score, trust }: StageProps) {
   const level = STUDIO_LEVELS.reduce((lv, s, i) => (listeners >= s.at ? i + 1 : lv), 1)
   const bg = visualPath('studios', `level-${level}`)
   const chips = useMemo(() => {
     if (!chat) return []
     const pool = CHAT[chat]
-    return [0, 1, 2].map((i) => ({ text: pool[(beat * 7 + i * 3) % pool.length]!, left: 30 + ((beat * 13 + i * 17) % 22), delay: i * 0.45 }))
+    return [0, 1].map((i) => ({ text: pool[(beat * 7 + i * 3) % pool.length]!, left: 28 + ((beat * 13 + i * 17) % 14), delay: i * 0.45 }))
   }, [chat, beat])
   return (
     <div className={cx('relative mb-3 h-44 w-full overflow-hidden rounded-2xl border-2 bg-panel2 sm:h-52', final ? 'border-[#f5b301]' : live ? 'border-bad/60' : 'border-line', shake && 'qr-shake')} key={shake ? `s${beat}` : undefined}>
@@ -129,7 +133,7 @@ export function StudioStage({ listeners, live, host, guest, expr = 'neutral', be
       <div className={cx('absolute left-1/2 top-2 -translate-x-1/2 rounded-md border px-2.5 py-0.5 text-[11px] font-black tracking-[0.2em]', live ? 'qr-onair border-red-300 bg-red-600 text-white' : 'border-white/20 bg-black/50 text-white/40')} aria-label={live ? 'On air' : 'Off air'}>
         ON AIR
       </div>
-      <div className="absolute left-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-bold text-white/90">🏠 {STUDIO_LEVELS[level - 1]!.name}</div>
+      {!score && <div className="absolute left-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-bold text-white/90">🏠 {STUDIO_LEVELS[level - 1]!.name}</div>}
       {/* desk and mics */}
       <svg aria-hidden viewBox="0 0 320 150" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 h-[46%] w-full">
         <MIC x={92} />
@@ -147,9 +151,16 @@ export function StudioStage({ listeners, live, host, guest, expr = 'neutral', be
         <div className={cx('absolute bottom-[20%] right-[8%] flex flex-col items-center', live && 'qr-bob')}>
           <GuestFace guest={guest} expr={expr} size={76} ring={final ? '#f5b301' : 'rgba(255,255,255,0.6)'} />
           <span className="mt-0.5 max-w-[7rem] truncate rounded bg-black/60 px-1.5 text-[10px] font-bold text-white">{guest.name}</span>
+          {trust !== undefined && <span className="mt-0.5 rounded bg-black/60 px-1 text-[10px] leading-tight" aria-label={`Trust ${Math.max(0, Math.min(5, trust))} of 5`} title="Trust: good answers build it">{'💛'.repeat(Math.max(0, Math.min(5, trust)))}{'🤍'.repeat(5 - Math.max(0, Math.min(5, trust)))}</span>}
         </div>
       ) : (
         <div className="absolute bottom-[24%] right-[10%] flex h-16 w-16 items-center justify-center rounded-full border-2 border-dashed border-white/40 bg-black/40 text-xl text-white/70" aria-label="Empty guest chair">?</div>
+      )}
+      {score && (
+        <div key={`p${score.points}`} className={cx('qr-pop absolute left-2 top-2 rounded-xl border-2 bg-black/70 px-2 py-0.5 text-center text-white', score.need !== null && score.points >= score.need ? 'border-good' : 'border-white/30')} aria-label={`${score.points} points${score.need !== null ? ` of ${score.need} needed` : ''}`}>
+          <div className="text-2xl font-black leading-none tabular-nums">{score.points}{score.need !== null && <span className="text-xs text-white/60">/{score.need}</span>}</div>
+          <div className="text-[9px] font-bold uppercase tracking-wide text-white/70">points</div>
+        </div>
       )}
       {reaction && (
         <div key={`r${beat}`} className={cx('qr-pop absolute right-[30%] top-[12%] rounded-full border-2 px-2 py-0.5 text-2xl shadow-lg', reaction.tone === 'good' ? 'border-good bg-black/70' : reaction.tone === 'bad' ? 'border-bad bg-black/70' : 'border-white/40 bg-black/60')} aria-hidden>{reaction.emoji}</div>

@@ -10,7 +10,7 @@ async function playToEnd(page: Page) {
     if (await bomb.count()) { await bomb.click(); continue }
     const next = page.getByRole('button', { name: /^Week \d+ →|See how your season/ })
     if (await next.count()) { await next.click(); continue }
-    const ask = page.locator('#main button').filter({ has: page.locator('span.text-2xl') })
+    const ask = page.getByTestId('move')
     if (await ask.count()) { await ask.last().click(); continue }
     const guests = page.locator('#main button').filter({ hasText: '🎧' })
     const n = await guests.count()
@@ -30,11 +30,11 @@ test('Quick Run: play a whole season from the front door to the result card', as
   await expect(page.getByLabel('Off air')).toBeVisible()
   await page.locator('#main button').filter({ hasText: '🎧' }).first().click()
   await expect(page.getByLabel('On air')).toBeVisible()
-  await expect(page.getByText('You notice:')).toBeVisible()
+  await expect(page.getByLabel('You notice')).toBeVisible()
   await playToEnd(page)
   await expect(page.getByTestId('result-card')).toBeVisible()
   await expect(page.getByRole('button', { name: /Share and challenge/ })).toBeVisible()
-  await expect(page.getByText(/#qr=2\.r\./)).toBeVisible()
+  await expect(page.getByTestId('challenge-link')).toHaveAttribute('href', /#qr=2\.r\./)
   // the Career game is still one tap away
   await page.getByRole('button', { name: /Main menu/ }).click()
   await expect(page.getByRole('button', { name: 'New career' })).toBeVisible()
@@ -46,10 +46,10 @@ test('Quick Run: a run in progress survives a reload', async ({ page }) => {
   await page.getByRole('button', { name: /Play Quick Run/ }).click()
   await page.getByRole('button', { name: /Start today’s challenge/ }).click()
   await page.locator('#main button').filter({ hasText: '🎧' }).first().click()
-  await expect(page.getByText('You notice:')).toBeVisible()
+  await expect(page.getByLabel('You notice')).toBeVisible()
   await page.reload()
   await page.getByRole('button', { name: /Continue run/ }).click()
-  await expect(page.getByText('You notice:')).toBeVisible()
+  await expect(page.getByLabel('You notice')).toBeVisible()
 })
 
 test('Quick Run: a damaged saved run is refused with a message, not a crash', async ({ page }) => {
