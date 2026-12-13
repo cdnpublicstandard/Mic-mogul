@@ -1,7 +1,7 @@
 import { LEGEND } from '../licensing'
 import { addRealPeople } from '../content/realPeople'
 import { emptyRoad } from './legendRoad'
-import { configureTarget, STARTING_CASH, TARGET_BY_ID, type CareerTargetId } from '../content/careerTargets'
+import { configureTarget, REAL_TARGETS, STARTING_CASH, TARGET_BY_ID, type CareerTargetId } from '../content/careerTargets'
 import { emptyCareer } from './stages'
 import { emptyLife } from './lifeStories'
 import { emptySocial } from './socialMedia'
@@ -216,9 +216,9 @@ export function newGame(input: NewGameInput): GameState {
     held: [],
   }
   for (const pack of input.contentPacks ?? []) state.contentPacks.push(addPackGuests(state.guests, pack, input.seed))
-  if (input.realPeople) addRealPeople(state.guests, input.seed, !target || target.id === 'broadcast')
+  if (input.realPeople) addRealPeople(state.guests, input.seed, !target || target.id === 'broadcast', target ? REAL_TARGETS[target.id].realKey : undefined)
   if (input.realPeople && (!target || target.id === 'broadcast')) for (const c of state.competitors) if (c.id === 'c-legend') { c.name = LEGEND.realShow; c.host = LEGEND.realName }
-  if (target) configureTarget(state.guests, target, input.seed)
+  if (target) configureTarget(state.guests, target, input.seed, input.realPeople === true)
   state.ties = generateTies(state.guests, input.seed)
   addPersonas(state.guests, input.seed)
   // a few stories to start with (own stream, so the main game stream is unchanged by them)

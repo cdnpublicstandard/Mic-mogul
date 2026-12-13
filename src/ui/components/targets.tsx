@@ -17,8 +17,8 @@ export function targetNeeds(t: CareerTarget): string {
 }
 
 /** Beginner / Expert, then one of exactly five ultimate interviews. */
-export function TargetPicker({ level, target, onChange }: { level: CareerLevel; target: CareerTargetId; onChange: (level: CareerLevel, target: CareerTargetId) => void }) {
-  const list = targetsForLevel(level)
+export function TargetPicker({ level, target, onChange, real = false }: { level: CareerLevel; target: CareerTargetId; onChange: (level: CareerLevel, target: CareerTargetId) => void; real?: boolean }) {
+  const list = targetsForLevel(level, real)
   const pickLevel = (l: CareerLevel) => onChange(l, targetsForLevel(l).some((t) => t.id === target) ? target : targetsForLevel(l)[0].id)
   return (
     <div>
@@ -47,7 +47,7 @@ export function TargetPicker({ level, target, onChange }: { level: CareerLevel; 
           )
         })}
       </div>
-      <p className="mt-2 text-[11px] text-muted">All ten are original fictional characters in a simulated world. No real person is portrayed, quoted or contacted.</p>
+      <p className="mt-2 text-[11px] text-muted">{real ? 'Real people, simulated from their public persona: their lines are written for the game, not real quotes, and no endorsement. Events and venues are fictional, and nobody is contacted. Banksy appears only as a voice. Choose “Fictional cast only” to play against original characters instead.' : 'All ten are original fictional characters in a simulated world. No real person is portrayed, quoted or contacted.'}</p>
     </div>
   )
 }

@@ -7,6 +7,7 @@
 | Browser tests | `npx playwright test` | **51 / 52 passed on the full run**; the one failure was the new real-guest test on the phone viewport (clicked the menu before the imported save finished loading). Fixed with a wait; that test then passed on desktop and phone. |
 | Simulation unchanged | `npm run simulate -- 12 520` before and after | **identical output** (replies and reads use their own seed stream; bots play fictional-only) |
 | Build | `npm run build` | passed |
+| Real ultimate interviews (follow-up) | `npm test`, `npx playwright test`, sim before/after | **287 / 287** unit, **52 / 52** browser (desktop, phone, tablet), sim output identical |
 
 ## 2.0 Phase 13 checks (actually executed on 2026-12-13)
 | Check | Command | Result |

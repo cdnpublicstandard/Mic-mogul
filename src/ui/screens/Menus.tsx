@@ -184,7 +184,7 @@ export function NewCareer() {
             {THEMES.map((t) => { const on = p.interests.includes(t.id); return <button key={t.id} aria-pressed={on} onClick={() => setP({ interests: on ? p.interests.filter((x) => x !== t.id) : [...p.interests, t.id].slice(-5) })} className={cx('rounded-full border px-2 py-0.5 text-xs', on ? 'border-accent bg-accent text-on-accent' : 'border-line text-muted hover:text-ink')}>{t.name}</button> })}
           </div>
           <h3 className="mb-2 mt-4 text-sm font-semibold">Who is your ultimate interview?</h3>
-          <TargetPicker level={level} target={targetId} onChange={pickTarget} />
+          <TargetPicker level={level} target={targetId} onChange={pickTarget} real={realPeople} />
           <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
             <div className="flex gap-2"><Button onClick={() => setStyle(null)}>Back</Button><Button variant="ghost" onClick={() => setFull(true)}>Customise everything…</Button></div>
             <Button variant="primary" disabled={!valid} onClick={begin}>🎙️ Launch the podcast</Button>
@@ -300,7 +300,7 @@ export function NewCareer() {
       {step === 3 && (
         <Card>
           <h3 className="mb-2 text-sm font-semibold">Career level and ultimate interview</h3>
-          <div className="mb-4"><TargetPicker level={level} target={targetId} onChange={pickTarget} /></div>
+          <div className="mb-4"><TargetPicker level={level} target={targetId} onChange={pickTarget} real={realPeople} /></div>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Career time limit">
               <select className={inputCls} value={limit ?? 0} onChange={(e) => setLimit(Number(e.target.value) || null)}>

@@ -6,11 +6,10 @@ import { hashSeed, Rng } from '../rng'
 /**
  * Career Expansion v3: two career levels (Beginner, Expert), five ultimate interview targets each.
  *
- * Every target here is an ORIGINAL FICTIONAL character with an invented career in a simulated
- * world. The owner chose ten real public figures as design references; those names are private
- * design metadata kept outside this public repository (see docs/LICENSING.md) and are never shown.
- * Only 'broadcast' keeps the existing license path (Rex Calloway ↔ licensing.ts), unchanged.
- * Nothing here describes a real person's private life, views, likeness or consent.
+ * Each target has an ORIGINAL FICTIONAL character (fictional-cast careers) and, since the owner's
+ * decision of 2026-12-13, the real public figure the owner chose (REAL_TARGETS, real-people careers).
+ * Real targets are simulated from public persona only; nothing here describes a real person's private
+ * life, views, likeness or consent, and nobody is contacted.
  */
 
 export type CareerLevel = 'beginner' | 'expert'
@@ -154,9 +153,38 @@ export const CAREER_TARGETS: readonly CareerTarget[] = [
   },
 ]
 
+/**
+ * Real-people mode (owner decision 2026-12-13): the ten ultimate interviews are the real public figures
+ * the owner chose. Same rules as other real guests (content/realPeople.ts): public persona only, simulated,
+ * no invented private life, scandals or endorsements. Banksy stays anonymous: a voice only, never an identity.
+ * Venues and events stay fictional. `realKey` picks their voice in content/realPeople.ts.
+ */
+export const REAL_TARGETS: Record<CareerTargetId, { name: string; realKey: string; description?: string; story: [string, string, string] }> = {
+  venture: { name: 'Mark Cuban', realKey: 'mark-cuban', story: ['A founder you interviewed forwards your episode to Mark Cuban’s team.', 'Someone on Mark Cuban’s team shares your episode about small businesses.', 'His office asks what you would want to talk about.'] },
+  kitchen: { name: 'Gordon Ramsay', realKey: 'gordon-ramsay', story: ['A line cook you featured now works in a big-name London kitchen.', 'Gordon Ramsay’s team shares your episode about family restaurants.', 'His publicist says he “only does shows that respect the work”.'] },
+  cosmos: { name: 'Neil deGrasse Tyson', realKey: 'neil-degrasse-tyson', story: ['A researcher you interviewed mentions your careful questions to Neil deGrasse Tyson’s team.', 'Your episode gets passed around his science-outreach circle.', 'His office asks whether you’d do a long conversation.'] },
+  skate: { name: 'Tony Hawk', realKey: 'tony-hawk', story: ['Kids from a skatepark program call in to your show.', 'Tony Hawk’s team reposts your clip of a grassroots skater.', 'Someone in his crew says he “wants to meet the host who gets it”.'] },
+  broadcast: { name: LEGEND.realName, realKey: 'joe-rogan', story: ['A comic you booked tells the story of your show on a late-night podcast.', `Your show comes up on ${LEGEND.realShow}.`, 'His producer says the door is open if the conversation is good.'] },
+  improv: { name: 'Bill Murray', realKey: 'bill-murray', story: ['An improv troupe you interviewed names a scene after your show.', 'Word reaches you that Bill Murray laughed at one of your clips.', 'An old friend of his says he “might show up, if it feels like play”.'] },
+  court: { name: 'Michael Jordan', realKey: 'michael-jordan', story: ['A former pro you interviewed praises your show on a sports network.', 'Your episode about youth leagues reaches Michael Jordan’s circle.', 'His business manager asks for your audience numbers and a topic list.'] },
+  'street-art': { name: 'Banksy', realKey: 'banksy', description: 'The anonymous street artist. Keep confidences and earn the art world’s trust; nothing requires uncovering an identity, and none is ever shown.', story: ['A muralist you interviewed vouches for how you handled an off-the-record moment.', 'People in the street-art world start sharing your episode.', 'An intermediary offers a voice-only conversation with Banksy, on strict terms.'] },
+  cinema: { name: 'Jack Nicholson', realKey: 'jack-nicholson', story: ['A cinematographer you interviewed tells Jack Nicholson’s people about your research.', 'A film editor sends you a box of old production notes.', 'His agent says he “might talk, if it is about the work”.'] },
+  songwriter: { name: 'Bob Dylan', realKey: 'bob-dylan', story: ['A poet you interviewed sends Bob Dylan’s office a transcript of your talk.', 'Word comes back that he listened to the episode about songwriting.', 'His publisher says he rarely talks, but he has read your questions.'] },
+}
+
+/** The target as shown in a career: the real person in real-people mode, otherwise the fictional character. */
+export function targetView(t: CareerTarget, real: boolean): CareerTarget {
+  if (!real) return t
+  const r = REAL_TARGETS[t.id]
+  return { ...t, name: r.name, description: r.description ?? t.description.replace('An original anonymous artist', 'The anonymous artist'), story: r.story, ...(t.id === 'broadcast' ? { venue: LEGEND.realShow, event: `An invitation to appear on ${LEGEND.realShow}` } : {}) }
+}
+
 export const TARGET_BY_ID = new Map<string, CareerTarget>(CAREER_TARGETS.map((t) => [t.id, t]))
-export const targetsForLevel = (level: CareerLevel) => CAREER_TARGETS.filter((t) => t.level === level)
-export const targetFor = (s: Pick<GameState, 'config'>): CareerTarget | undefined => (s.config.careerTargetId ? TARGET_BY_ID.get(s.config.careerTargetId) : undefined)
+export const targetsForLevel = (level: CareerLevel, real = false) => CAREER_TARGETS.filter((t) => t.level === level).map((t) => targetView(t, real))
+export const targetFor = (s: Pick<GameState, 'config'>): CareerTarget | undefined => {
+  const t = s.config.careerTargetId ? TARGET_BY_ID.get(s.config.careerTargetId) : undefined
+  return t && targetView(t, !!s.config.realPersonContent)
+}
 /** Relative path (Vite base './'). */
 export const targetArt = (id: CareerTargetId) => `assets/mic-mogul/careers-v3/${id}.svg`
 export const STARTING_CASH: Record<CareerLevel, number> = { beginner: 5_000, expert: 500 }
@@ -165,6 +193,7 @@ export const STARTING_CASH: Record<CareerLevel, number> = { beginner: 5_000, exp
 export function careerDisplay(s: Pick<GameState, 'config'>): { name: string; show: string; disclaimer: string } {
   const t = targetFor(s)
   if (!t || t.id === 'broadcast') return legendDisplay(s.config.realPersonContent)
+  if (s.config.realPersonContent) return { name: t.name, show: t.venue, disclaimer: `Real person, simulated from their public persona. Everything ${t.id === 'street-art' ? 'they say' : 'they say and do'} in this game is invented: not real quotes, not their views, and no endorsement. Events and venues are fictional.${t.id === 'street-art' ? ' Banksy appears only as a voice; no identity is shown or guessed.' : ''}` }
   return { name: t.name, show: t.venue, disclaimer: 'Original fictional character and simulated events. No real person is contacted, portrayed or quoted.' }
 }
 
@@ -177,7 +206,7 @@ export function targetEpisodes(s: GameState, t: CareerTarget): number {
  * Reuse the protected Legend slot (id 'legend') for the chosen character and rebuild its professional
  * network around the target's field. 'broadcast' keeps the original profile and network untouched.
  */
-export function configureTarget(guests: Guest[], t: CareerTarget, seed: number): void {
+export function configureTarget(guests: Guest[], t: CareerTarget, seed: number, real = false): void {
   if (t.id === 'broadcast') return
   const l = guests.find((g) => g.id === 'legend')
   if (!l) return
@@ -193,6 +222,8 @@ export function configureTarget(guests: Guest[], t: CareerTarget, seed: number):
     controversy: tm.controversy, prefersFriendly: tm.prefersFriendly, debateAppetite: tm.debateAppetite, riskTolerance: tm.riskTolerance,
     charisma: tm.charisma, expertise: tm.expertise, dealbreakers: [...tm.dealbreakers], sensitiveTopics: [],
   })
+  if (real) Object.assign(l, { name: REAL_TARGETS[t.id].name, realKey: REAL_TARGETS[t.id].realKey, bio: `${targetView(t, true).description} Real person, simulated from their public persona: everything they say in this game is invented, not a real quote, and not an endorsement.` })
+  else delete l.realKey
   // ten people in their network, spread across the field's categories, like the original circle
   const per = Math.ceil(10 / t.circle.length)
   const picked: Guest[] = []

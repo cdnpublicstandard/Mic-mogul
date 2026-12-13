@@ -93,3 +93,23 @@ describe('real people mode', () => {
     expect(s.turns.every((t) => !t.claim && !t.quote)).toBe(true)
   })
 })
+
+import { CAREER_TARGETS, REAL_TARGETS, careerDisplay, targetFor } from './content/careerTargets'
+describe('real ultimate interviews', () => {
+  it('uses the ten real people in real mode, fictional characters otherwise, with no duplicates', () => {
+    for (const t of CAREER_TARGETS) {
+      const b = randomPlayerInput(5)
+      const real = newGame({ seed: 5, difficulty: t.level, careerTargetId: t.id, player: b.player, podcast: b.podcast, realPeople: true } as never)
+      const fict = newGame({ seed: 5, difficulty: t.level, careerTargetId: t.id, player: b.player, podcast: b.podcast } as never)
+      const want = REAL_TARGETS[t.id].name
+      expect(careerDisplay(real).name).toBe(want)
+      expect(targetFor(real)!.name).toBe(want)
+      expect(real.guests.find((g) => g.id === 'legend')!.name).toBe(want)
+      expect(real.guests.filter((g) => g.name === want).length).toBe(1)
+      expect(fict.guests.some((g) => g.name === want)).toBe(false)
+      expect(targetFor(fict)!.name).toBe(t.name)
+      expect(real.guests.find((g) => g.id === 'legend')!.realKey).toBe(REAL_TARGETS[t.id].realKey)
+      expect(REAL_BY_KEY.has(REAL_TARGETS[t.id].realKey)).toBe(true)
+    }
+  })
+})

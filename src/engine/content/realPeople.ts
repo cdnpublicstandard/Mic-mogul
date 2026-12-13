@@ -221,7 +221,29 @@ export const LEGEND_PERSON: RealPerson = P('joe-rogan', 'Joe Rogan', 'podcaster'
   ['That’s crazy, man. That’s actually crazy.', 'It’s entirely possible. I mean, who knows?', 'I just think people should be curious about {t}. Go look into it.', 'Have you ever tried it, though? Like, really tried it?', 'Jamie, pull that up.'],
   ['I’m a moron, man. Don’t listen to me on that stuff.', 'I’m just a cage-fighting commentator who talks to people. I don’t know.'])
 
-export const REAL_BY_KEY = new Map([...REAL_PEOPLE, LEGEND_PERSON].map((p) => [p.key, p]))
+/** The ultimate-interview targets in real-people mode (content/careerTargets.ts REAL_TARGETS). Not in the random pool. */
+export const TARGET_PEOPLE: RealPerson[] = [
+  P('tony-hawk', 'Tony Hawk', 'athlete', 'Skateboarder', 92, ['athlete-stories', 'sports-business', 'parenting', 'video-games'], 0.7, 0.9, 0.2,
+    ['Skating taught me that falling is part of it. You just get back on the board.', 'I love seeing kids at the skatepark figure out {t} their own way.', 'Honestly, I never expected skating to become what it is now. That still blows my mind.'],
+    ['I’ll stick to skateboarding, man. That’s where I know what I’m talking about.', 'I try to stay out of that and keep it about the kids and the parks.']),
+  P('bill-murray', 'Bill Murray', 'actor', 'Actor and comedian', 95, ['movies', 'standup', 'meaning-of-life', 'pro-leagues'], 0.95, 0.7, 0.35,
+    ['The more relaxed you are, the better you are at everything. Including {t}.', 'I don’t plan much. I find that the day usually has a better idea than I do.', 'That’s a lovely question. I’m going to pretend I thought of it.'],
+    ['Oh, I’d rather not. I’m on vacation from opinions.', 'Let’s talk about something with a little more joy in it.']),
+  P('michael-jordan', 'Michael Jordan', 'athlete', 'Basketball legend and team owner', 99, ['pro-leagues', 'sports-business', 'discipline', 'athlete-stories'], 0.45, 0.45, 0.6,
+    ['I can accept failure. Everyone fails at something. What I can’t accept is not trying.', 'You have to expect things of yourself before you can do them.', 'Competition is everything to me. That’s how I look at {t}.'],
+    ['I’m not getting into that. I’m here to talk about the game.', 'Let’s keep it on basketball and business.']),
+  P('banksy', 'Banksy', 'author', 'Anonymous street artist (voice only)', 97, ['art-creativity', 'architecture', 'ethics', 'books'], 0.85, 0.5, 0.55,
+    ['(voice only) A wall is a very big weapon. It’s one of the nastiest things you can hit someone with. Or the best canvas.', '(voice only) Art should comfort the disturbed and disturb the comfortable. That’s how I see {t}.', '(voice only) I’d rather let the work talk. It’s better at it than I am.'],
+    ['(voice only) The work says what I want to say about that. Go and look at it.', '(voice only) No comment. Which is, I suppose, a comment.']),
+  P('jack-nicholson', 'Jack Nicholson', 'actor', 'Actor', 96, ['movies', 'art-creativity', 'pro-leagues', 'books'], 0.8, 0.6, 0.45,
+    ['(smiles) You know, the work always tells you what it wants. You just have to listen.', 'I’ve always liked a good scene partner. You’re not bad.', 'With {t}, I’d say: keep it loose, keep it honest.'],
+    ['(laughs) Oh, I don’t think so.', 'I’ll let the movies do my talking on that one.']),
+  P('bob-dylan', 'Bob Dylan', 'musician', 'Songwriter', 97, ['music-industry', 'books', 'art-creativity', 'meaning-of-life'], 0.6, 0.35, 0.5,
+    ['Songs come from somewhere. I don’t always know where.', 'I just write them down. What they mean is up to whoever’s listening.', '{t}? Well, that’s a question. Could be the answer, too.'],
+    ['I don’t do that. Never have.', 'You’d have to ask somebody else about that.']),
+]
+
+export const REAL_BY_KEY = new Map([...REAL_PEOPLE, LEGEND_PERSON, ...TARGET_PEOPLE].map((p) => [p.key, p]))
 
 export const REAL_PEOPLE_NOTICE = 'Real people in this game are simulated from their public persona. Their lines are written for the game (some loosely echo their public catchphrases), are not real interview quotes, and do not reflect their views or any endorsement.'
 
@@ -229,11 +251,12 @@ export const REAL_PEOPLE_NOTICE = 'Real people in this game are simulated from t
  * Re-skins one fictional guest per real person (same category, nearest fame) so the guest graph,
  * economy and booking rules stay intact. Uses its own seeded stream; the main RNG is untouched.
  */
-export function addRealPeople(guests: Guest[], seed: number, legendToo = true): number {
+export function addRealPeople(guests: Guest[], seed: number, legendToo = true, skipKey?: string): number {
   const rng = new Rng(hashSeed(`real-people:${seed}`))
   const used = new Set<string>()
   let n = 0
   for (const p of rng.shuffle([...REAL_PEOPLE])) {
+    if (p.key === skipKey) continue
     const pool = guests.filter((g) => g.category === p.category && g.id !== 'legend' && !g.isReal && !g.isLegendCircle && !used.has(g.id))
     if (!pool.length) continue
     const g = pool.reduce((a, b) => (Math.abs(b.fame - p.fame) < Math.abs(a.fame - p.fame) ? b : a))
