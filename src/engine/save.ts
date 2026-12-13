@@ -70,6 +70,8 @@ export const MIGRATIONS: Record<number, Migration> = {
   // 15 -> 16: bidding wars and staff poaching start empty
   15: (s) => ({ ...s, bids: [], poach: null }),
   // 16 -> 17: social media starts with followers in line with the audience
+  // v20: interview turns gained optional reply/read text; nothing to convert
+  19: (s) => s,
   18: (s) => ({ ...s, endgame: { ...(s.endgame as object), road: emptyRoad() } }),
   17: (s) => ({ ...s, career: emptyCareer(((s.audience as { totalListeners?: number })?.totalListeners) ?? 0), ventures: [], life: emptyLife(), events: [] }),
   16: (s) => ({ ...s, social: emptySocial(Math.round((((s.audience as { totalListeners?: number })?.totalListeners) ?? 0) * 0.3)) }),

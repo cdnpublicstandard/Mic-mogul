@@ -1,3 +1,4 @@
+import { REAL_PEOPLE_NOTICE } from '../../engine/content/realPeople'
 import { momentPending } from '../../engine/systems/legendRoad'
 import { BookingCalendar } from '../components/maps'
 import { LegendInterviewPanel } from '../components/legendRoad'
@@ -220,6 +221,7 @@ export function InterviewScreen() {
         <div className="flex items-center gap-3">{guest ? <GuestFace g={g} guest={guest} size={52} mood={s.turns[s.turns.length - 1]?.mood} /> : <ShowCover podcast={g.podcast} size={52} />}<h1 className="text-2xl font-bold">{guest ? `Live: ${name}` : 'Solo recording'}</h1></div>
         <Pill tone="info">Segment {Math.min(s.round + 1, s.maxRounds)} / {s.maxRounds}</Pill>
       </div>
+      {guest?.isReal && !s.isLegend && <p className="rounded-lg border border-line p-2 text-xs text-muted" data-testid="real-notice"><span aria-hidden>🌍 </span>{REAL_PEOPLE_NOTICE}</p>}
       {s.isLegend && <p className="rounded-lg border border-accent/50 p-2 text-xs text-muted">{legend.disclaimer} To win, finish all segments with guest satisfaction ≥ {FINAL_SUCCESS.satisfaction} and quality ≥ {FINAL_SUCCESS.quality} (higher on harder difficulties), then publish.</p>}
       <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
         <Card title="Conversation">
@@ -229,8 +231,10 @@ export function InterviewScreen() {
             {s.turns.map((t, i) => (
               <div key={i} className="text-sm">
                 <div className="font-medium text-accent2"><span aria-hidden>{Q_ICON[t.category] ?? '🎙️'} </span>You{t.category !== 'followup' && t.category !== 'letTalk' && t.category !== 'interrupt' && t.category !== 'changeTopic' ? ` (${CATEGORY_LABELS[t.category as keyof typeof CATEGORY_LABELS] ?? t.category})` : ''}: <span className="font-normal text-ink">{t.question}</span></div>
-                <div className={cx('mt-0.5 text-ink/90', t.revelation && 'rounded border border-accent2/60 p-1.5')}>{t.mood && <span aria-label={`Reaction: ${t.mood}`} className="mr-1">{MOOD[t.mood]}</span>}{t.revelation && <span className="mr-1 font-semibold text-accent2">Revelation.</span>}{t.answer}{t.clip && <span className="ml-1 rounded bg-accent2/20 px-1 text-[10px] text-accent2">clip moment</span>}{t.claim && <span className="ml-1 rounded bg-warn/20 px-1 text-[10px] text-warn">claim</span>}{t.thread && <span className="ml-1 rounded bg-accent/20 px-1 text-[10px] text-accent">thread</span>}</div>
+                {t.reply && <div className="mt-1 rounded-lg rounded-tl-none bg-panel2 px-3 py-1.5" data-testid="guest-reply">{t.mood && <span aria-label={`Reaction: ${t.mood}`} className="mr-1">{MOOD[t.mood]}</span>}<span className="font-semibold">{t.speaker ?? (guest ? name.split(' ')[0] : 'You (on air)')}:</span> “{t.reply}”</div>}
+                <div className={cx('mt-0.5', t.reply ? 'text-xs text-muted' : 'text-ink/90', t.revelation && 'rounded border border-accent2/60 p-1.5')}>{t.mood && !t.reply && <span aria-label={`Reaction: ${t.mood}`} className="mr-1">{MOOD[t.mood]}</span>}{t.revelation && <span className="mr-1 font-semibold text-accent2">Revelation.</span>}{t.answer}{t.clip && <span className="ml-1 rounded bg-accent2/20 px-1 text-[10px] text-accent2">clip moment</span>}{t.claim && <span className="ml-1 rounded bg-warn/20 px-1 text-[10px] text-warn">claim</span>}{t.thread && <span className="ml-1 rounded bg-accent/20 px-1 text-[10px] text-accent">thread</span>}</div>
                 {t.quote && <blockquote className="mt-1 rounded-lg border-l-4 border-accent2 bg-panel2 px-3 py-1.5"><span className="italic">“{t.quote}”</span> <span className="text-[11px] font-semibold text-accent2">Viral moment: this line will travel.</span></blockquote>}
+                {t.read && i < s.turns.length - 1 && <div className="mt-0.5 text-[11px] italic text-muted"><span aria-hidden>👀 </span>{t.read}</div>}
                 {t.note && <div role="status" className={cx('mt-1 text-xs font-semibold', t.mood === 'bad' ? 'text-warn' : 'text-good')}>{t.note}</div>}
                 {!quick && <div className="mt-0.5 flex flex-wrap gap-1 text-[11px]">{Object.entries(t.deltas).filter(([, v]) => v && Math.abs(v) >= 1).map(([k, v]) => <span key={k} className={(k === 'controversy' ? -1 : 1) * (v ?? 0) > 0 ? 'text-good' : 'text-bad'}>{k} {v! > 0 ? '+' : ''}{Math.round(v!)}</span>)}</div>}
               </div>
@@ -256,6 +260,7 @@ export function InterviewScreen() {
               })()}
               <PanelControls g={g} />
               <LegendInterviewPanel g={g} />
+              {s.turns[s.turns.length - 1]?.read && <p role="status" data-testid="guest-read" className="rounded-lg border border-accent2/60 bg-panel2 p-2 text-sm"><span aria-hidden>👀 </span><span className="font-semibold">{guest ? 'Read the room: ' : 'Live chat: '}</span>{s.turns[s.turns.length - 1].read}</p>}
               {s.thread && <p className="rounded-lg border border-accent/60 bg-panel2 p-2 text-sm"><span aria-hidden>🧵 </span>{s.thread.text} <span className="text-xs text-muted">Follow up now to chase it; it fades after this turn.</span></p>}
               <div className="text-xs font-semibold text-muted">Suggested questions · current topic: {themeName(s.currentTheme)}</div>
               <div className={cx('grid gap-2 sm:grid-cols-2', momentPending(s) && 'pointer-events-none opacity-40')} aria-disabled={momentPending(s) || undefined}>

@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
-const SCREENS = ['Dashboard', 'Weekly planner', 'Rex Calloway', 'Guests', 'Record', 'Episodes', 'Audience', 'Reputation & politics', 'Rankings', 'News & trends', 'Finances', 'Sponsors', 'Studio & gear', 'Company', 'Personal life', 'Crises & history', 'Achievements', 'Career log', 'Saves', 'Settings', 'How to play']
+const SCREENS = ['Dashboard', 'Weekly planner', 'Joe Rogan', 'Guests', 'Record', 'Episodes', 'Audience', 'Reputation & politics', 'Rankings', 'News & trends', 'Finances', 'Sponsors', 'Studio & gear', 'Company', 'Personal life', 'Crises & history', 'Achievements', 'Career log', 'Saves', 'Settings', 'How to play']
 
 async function start(page: Page) {
   await page.goto('/')

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.0 — 2026-12-13 (guests talk back; real people)
+- **Guests answer in their own words.** Every interview turn now shows what the guest actually says, as a quoted reply, shaped by the kind of question, how it landed, the topic and their personality (open, guarded, provocative or always selling; funny, proud or prickly). The old one-line verdict stays underneath as narration. Solo episodes show your own line on air.
+- **Read the room before your next question.** After each answer a 👀 read says how the guest took it and which tone would land next (personal, tougher, detail, lighter, big-picture, or a follow-up), and what to avoid. It is computed from the same numbers the next turn uses, so it is honest; hosts with low emotional intelligence get less detail. Solo episodes get a live-chat read.
+- **Real people (owner decision).** New careers can mix 44 real, living public figures, from rising creators to household names, into the fictional cast, with Joe Rogan as the final guest on the original objective. They speak in their public on-air style; on political or contested questions they deflect in character. Scandals, false claims and private stories stay with fictional guests. An in-game notice says their lines are simulation, not real quotes. Choose "Fictional cast only" on the new-career screen to turn it off.
+- Simulation results are unchanged (replies and reads use their own seed stream; bots play fictional-only).
+- Save version 20 (turns gained optional reply/read/speaker text; nothing to convert).
+
 ## 2.0.0 — 2026-12-13 (2.0 Phase 13: balance, testing and release documents)
 - **A harder final interview.** The final guest has heard every question before, so good moves earn less; the bar is higher (satisfaction 75, quality 79 on Normal); a miss means a 39-week wait and a higher access bar next time. In bot runs about half of first attempts now miss (before: none).
 - **Less runaway money.** A top tax bracket above $100,000 weekly profit, adviser and admin costs on cash above $1M, and side businesses earn less per listener past 500,000. In the 80-career run the top 10% of careers ended with $18.5M instead of $24.6M, and the richest with $52.9M instead of $160M.

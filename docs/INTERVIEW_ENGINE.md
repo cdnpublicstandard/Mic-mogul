@@ -24,6 +24,11 @@ Each turn the player asks a question from a category (friendly, personal, invest
 
 All numbers come from the engine. Any future AI text may only rewrite the wording of questions and answers.
 
+## 2.1: guest replies and reads (`content/guestVoice.ts`, `content/realPeople.ts`)
+- `turn.reply`: the guest's spoken answer (text only, seed stream `…:voice`). Fictional guests: `VOICE[group][mood]` plus a personality tag. Real guests: `REAL_VOICE` + their signature lines; political/controversial/adversarial questions get their `deflect` lines. The Legend in fictional mode and licensed pack people get `SAFE` lines.
+- `turn.read`: `readNextMove()` ranks question tones (warm, tough, digging, play, ideas) by `approachScores()`, which runs `categoryEffect` + `personaMods` + prep + repetition + puff-piece rules on the live state without randomness. Shows the best tone, the one to avoid (host EI ≥ 25), and a follow-up hint when it would beat both. Right after a flop, the next-best tone is suggested instead of repeating it.
+- Neither changes any number: `npm run simulate` output is byte-identical before and after.
+
 ## 2.0: conversation layer (`systems/conversation.ts`)
 - **Claims.** Every fictional guest has up to three public claims about their topics (from `content/personas.ts`). Each is true, exaggerated or false; dishonest guests make more weak claims. The truth is hidden. When a guest makes a claim mid-answer, a "claim on the table" card appears with a clue: your fact sheet may flag it, strong research may say it sounds right, and research of 40+ or opposition research may turn up an earlier statement that contradicts it.
 - **Testing a claim.** 📑 *Ask for evidence* is fair: a true claim holds up (information and credibility), an exaggeration is walked back, a false claim is exposed. ⚔️ *Challenge it* is a gamble: great against a weak claim (viral, credibility), but against a true claim it is *unfair* (credibility down, fairness down on publish, the guest resents it). 🗂️ *Confront with the record* appears only when your research found a contradiction; it exposes a false claim dramatically, or gives a thoughtful answer if they genuinely changed their mind.

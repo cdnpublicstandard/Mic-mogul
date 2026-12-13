@@ -40,3 +40,6 @@ Phases 12 and 13 did not change the save shape.
 
 ## Tests
 `src/engine/phase13.test.ts` takes a current career, labels it with every older version from 1 to 18 in turn, migrates it and checks it validates. Focused tests check what individual steps fill in (versions 6, 8, 9, 10, 13, 16 and 18 in `legacy`, `quick`, `phase1`, `phase2`, `phase5`, `phase9` and `phase11` tests), and `engine.test.ts` checks that a save from a newer version is refused. See `docs/PROGRESS.md` for the latest executed results.
+
+## Version 20 (2.1.0)
+Interview turns gained optional `reply`, `read` and `speaker` text, and guests an optional `realKey`. Old saves need no conversion (migration 19 → 20 is a no-op).

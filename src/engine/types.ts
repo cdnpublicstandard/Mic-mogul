@@ -3,7 +3,7 @@
  * so the whole GameState is JSON-serializable for saves.
  */
 
-export const SAVE_VERSION = 19
+export const SAVE_VERSION = 20
 
 export type Difficulty = 'beginner' | 'normal' | 'professional' | 'expert' | 'legendary'
 export type GameMode = 'career' | 'alternate' | 'sandbox'
@@ -186,6 +186,8 @@ export interface Guest {
   dealbreakers: string[] // 'controversialGuests' | 'lowQualityAudio' | 'hostileHosts' | 'partisanShows' | 'smallShows'
   /** true only for a licensed real person loaded from an approved content pack (see licensing.ts). */
   isReal: boolean
+  /** Real-people mode: which public figure this guest is (content/realPeople.ts). Text voice only. */
+  realKey?: string
   /** 2.0 personality and life (absent for protected people, who get no invented traits). */
   persona?: GuestPersona
   /** 2.0: promoting a project until this week (more available, wants a plug). */
@@ -367,6 +369,12 @@ export interface InterviewTurn {
   /** 2.0: id of a claim the guest made in this answer, and whether a thread opened. */
   claim?: string
   thread?: boolean
+  /** What the guest (or you, solo) actually says on air. Text only. */
+  reply?: string
+  /** First name of the guest who answered (panels have several). */
+  speaker?: string
+  /** How the guest seems afterwards: which approach would land next, and what to avoid. Text only. */
+  read?: string
 }
 
 export interface InterviewMetrics {
@@ -991,7 +999,8 @@ export interface GameConfig {
   mode: GameMode
   playStyle: PlayStyle
   careerLimitYears: number | null
-  realPersonContent: boolean // licensing flag; must stay false unless a license is on record
+  /** Real-people mode (owner decision 2026-12-13): some guests and the Legend are real public figures, simulated. */
+  realPersonContent: boolean
   weeklyHours: number
   startingCashMultiplier: number
   /** 2.0 Phase 5: where the news comes from. Simulated is fully fictional and offline. */
