@@ -1,5 +1,7 @@
 # Known issues
 
+- **2.0 Phase 12 (interface):** the relationship map shows the 24 people you know best (no zoom or search on the map itself; the directory does that). The booking calendar shows eight weeks and is not draggable (rescheduling still happens in the booking). The breaking-news strip is hidden in Quick mode. Tablet tests use Chromium with an iPad viewport, not Safari.
+
 - **2.0 Phase 11 (Legend road):** in the 80-career run every bot that booked the final interview also won it, so the interview is not yet a real test for bots (they host it competently every time); Phase 13 will raise the bar. The pitch meeting is answered at random by bots. The question about you has five shapes from fixed templates.
 - **2.0 Phase 10 (business, life, events):** late-game cash is lower but still large in long careers (median $3.4M at the end of 20 years, top 10% above $24M, max $160M in 80 careers); a stronger retune is planned with the 10,000-career run. Ventures are simple (one effect each, no mergers or buying other companies' ventures). Bots and Quick mode answer life and event decisions with a random option. Panels have two guests at most. A multi-week run stops at any new sponsor offer unless sponsors are delegated, which can make a month stop after one week early on. Life and event text comes from fixed templates.
 - **2.0 research database:** ships with 0 profiles; no real person has been researched from licensed sources yet, and no `research-db` source is approved, so the feature is a validated format and checker only. 

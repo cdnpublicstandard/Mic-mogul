@@ -1,5 +1,12 @@
 # Progress
 
+## 2.0 Phase 12 checks (actually executed on 2026-12-13)
+| Check | Command | Result |
+|---|---|---|
+| Type check / lint / build | `npx tsc -b`, `npx oxlint src/ui`, `npm run build` | clean; lint 0 errors (existing warnings only) |
+| Unit tests | `npm test` | **273 / 273 passed** (no engine change) |
+| Browser tests | `npx playwright test` | **50 / 50 passed** on desktop, phone (Pixel 7) and the new tablet project (iPad gen 7: contrast in both themes, every screen renders, first career, Quick mode, visual dashboards). The new visual-dashboards test first failed on all three because the preview build was stale; after a rebuild it passed 3 / 3 |
+
 ## 2.0 Phase 10 + 11 checks (actually executed on 2026-12-13)
 | Check | Command | Result |
 |---|---|---|
@@ -302,6 +309,9 @@ _Last updated: 2026-12-12. Current release: **1.2.0 (more visual screens, Quick 
 
 ## Completed in Phase 11
 - The twelve-step road to the final interview, the pitch meeting, extended preparation, the final interview as a unique event, and its consequences (docs/ENDGAME.md).
+
+## Completed in Phase 12
+- Relationship map, career timeline, booking calendar, breaking-news alert; tablet browser tests; screen map in docs/UI_DESIGN.md.
 
 ## Partial
 - Influence engine: tracked and shown, few mechanics depend on it yet.

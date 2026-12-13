@@ -1,4 +1,5 @@
 import { LegendEpilogue } from '../components/legendRoad'
+import { CareerTimeline } from '../components/maps'
 import { DelegationCard } from '../components/empire'
 import { careerDisplay } from '../../engine/content/careerTargets'
 import { VisualArt } from '../components/VisualArt'
@@ -41,6 +42,7 @@ export function HistoryScreen() {
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Career log</h1>
+      <CareerTimeline g={g} />
       <div className="flex flex-wrap gap-2">
         <input className={inputCls} placeholder="Search the log" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search log" />
         <select className={inputCls} value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Filter log"><option value="">Everything</option><option value="milestone">Milestones</option><option value="good">Good news</option><option value="bad">Bad news</option><option value="money">Money</option><option value="info">Info</option></select>

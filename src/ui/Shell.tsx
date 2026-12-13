@@ -14,6 +14,7 @@ import { careerDisplay } from '../engine/content/careerTargets'
 import { careerStage } from '../engine/systems/stages'
 import { SKIP_CHOICES, autoPauseReason, canSkip } from '../engine/systems/timeskip'
 import { StageBadge, StageCelebration } from './components/empire'
+import { BreakingAlert } from './components/maps'
 import type { GameState, LogEntry } from '../engine/types'
 import { EndScreen, HelpScreen, AchievementsScreen, HistoryScreen, SavesScreen, SettingsScreen } from './screens/Meta'
 
@@ -155,6 +156,7 @@ export function Shell() {
         <MiniStat label="⚡ Energy" value={`${Math.round(g.player.energy)}`} bad={g.player.energy < 25} />
         <MiniStat label="🎙️ Episodes" value={`${eps}/${cap}`} />
       </div>
+      <BreakingAlert g={g} />
       <div className="flex min-h-0 flex-1">
         {navOpen && <div aria-hidden className="fixed inset-0 z-30 bg-black/50 lg:hidden" onClick={() => setNavOpen(false)} />}
         <nav aria-label="Main" className={cx('w-56 shrink-0 overflow-y-auto border-r border-line bg-panel p-2', navOpen ? 'fixed inset-y-0 left-0 z-40 mt-[52px]' : 'hidden lg:block')}>

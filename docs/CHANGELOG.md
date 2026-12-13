@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.0-alpha.15 — 2026-12-13 (2.0 Phase 12: interface pass)
+- **Relationship map** on the Guests screen: you in the middle, the people you know around you, closer the more they trust you, with a gold ring for people close to the final guest. Works with mouse, keyboard and touch, with a plain list beside it.
+- **Career timeline** at the top of the career log: first episode, stage-ups, ventures, best episode, milestones and crises.
+- **Booking calendar** on the Record screen: the next eight weeks of guests, panels, the final interview and accepted events.
+- **Breaking news alert** under the header when a hot story arrives this week, clearly marked as simulated or from a listed source (In-depth mode).
+- Browser tests now also run on a tablet (iPad) viewport, including the full accessibility and contrast scan in both themes.
+- No save change (version 19).
+
 ## 2.0.0-alpha.14 — 2026-12-13 (2.0 Phase 11: the road to the Legend)
 - **A twelve-step road** to the final interview on the Objective screen, from being noticed to living with the consequences.
 - **Pitch meeting.** Once you are eligible, a rival show also wants the interview. Lead with your audience, your interviews or your relationships; the strongest case wins the edge.

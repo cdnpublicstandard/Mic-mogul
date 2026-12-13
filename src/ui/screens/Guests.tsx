@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { RelationshipMap } from '../components/maps'
 import { GuestFace } from '../art'
 import { useGame } from '../../store/game'
 import { Button, Card, Delta, Empty, Field, Modal, Pill, Stars, cx, fmt, inputCls, money, NumberInput } from '../components/kit'
@@ -156,6 +157,7 @@ function DetailedGuests() {
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{recommended.map((x) => <GuestCard key={x.id} guest={x} quick={false} onInvite={() => selectGuest(x.id)} />)}</div>
         </div>
       )}
+      <RelationshipMap g={g} />
       <p className="text-xs text-muted">{legend.name} is not in the directory: approach them through the objective screen once you have earned it.</p>
       <div className="grid gap-4 xl:grid-cols-[1fr_420px]">
         <Card title={`${list.length} results`}>
