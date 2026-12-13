@@ -50,6 +50,14 @@ const AUTOSAVE = 'autosave'
 export const persistHooks: { saved: ((state: GameState, label: string, manual: boolean, slot: string) => void) | null } = { saved: null }
 const persisted = (state: GameState, label: string, manual: boolean, slot: string) => { try { persistHooks.saved?.(state, label, manual, slot) } catch { /* cloud copy is best effort */ } }
 let toastId = 0
+/** Actions after which the career is checkpointed locally (meaningful decisions, not every tap). */
+const CHECKPOINT: ReadonlySet<Action['type']> = new Set<Action['type']>(['advanceWeek', 'publish', 'acceptCounter', 'quickInvite', 'acceptPitch', 'holdRecording', 'acceptSponsor', 'buyEquipment', 'upgradeStudio', 'moveProperty'])
+/** Why a write failed, in words a player can act on. */
+export function storageError(e: unknown): string {
+  const name = e instanceof DOMException ? e.name : ''
+  if (name === 'QuotaExceededError' || name === 'NS_ERROR_DOM_QUOTA_REACHED' || /quota/i.test(String(e))) return 'Browser storage is full, so this save did not happen. Your previous save is still there. Export your career (Saves) or delete old slots to make room.'
+  return 'This browser blocked saving, so progress is not being kept. Export your career from Saves to keep it.'
+}
 /** In-memory fallback when the browser blocks storage (private modes, sandboxed frames). */
 class MemoryStorage implements Storage {
   private m = new Map<string, string>()
@@ -122,7 +130,8 @@ export const useGame = create<Store>((set, get) => ({
     if (g.config.playStyle === 'quick') g = apply(g, { type: 'autopilot' }).state
     set({ game: g, weekStart: g, menu: null, screen: 'help', coachVisited: [], coachHidden: false })
     const s = storage()
-    if (s) saveSlot(s, AUTOSAVE, g, 'Autosave')
+    try { if (s) saveSlot(s, AUTOSAVE, g, 'Autosave') } catch (e) { get().toast(storageError(e), 'bad') }
+    if (!storageIsPersistent) get().toast('This browser is not keeping saves (private mode?). Export your career from Saves to keep it.', 'info')
     persisted(g, 'Autosave', true, AUTOSAVE)
   },
   dispatch: (a) => {
@@ -132,9 +141,10 @@ export const useGame = create<Store>((set, get) => ({
       const r = apply(g, a)
       set({ game: r.state, weekStart: r.state.week !== g.week ? r.state : get().weekStart ?? g })
       if (r.ok) { const fx = soundFor(a, g, r.state); if (fx) play(fx) }
-      if (a.type === 'advanceWeek' || a.type === 'publish') {
+      if (r.ok && CHECKPOINT.has(a.type)) {
         const s = storage()
-        try { if (s) saveSlot(s, AUTOSAVE, r.state, 'Autosave') } catch { get().toast('Autosave failed: browser storage is full.', 'bad') }
+        // setItem is all-or-nothing: if it fails, the previous autosave is left intact
+        try { if (s) saveSlot(s, AUTOSAVE, r.state, 'Autosave') } catch (e) { get().toast(`Autosave failed. ${storageError(e)}`, 'bad') }
         persisted(r.state, 'Autosave', r.state.status !== 'active', AUTOSAVE)
       }
       return { ok: r.ok, message: r.message, data: r.data }
@@ -169,8 +179,8 @@ export const useGame = create<Store>((set, get) => ({
     const g = get().game
     const s = storage()
     if (!g || !s) return
-    saveSlot(s, slot, g, label)
-    get().toast(`Saved “${label}”.`, 'good')
+    try { saveSlot(s, slot, g, label) } catch (e) { get().toast(storageError(e), 'bad'); return }
+    get().toast(storageIsPersistent ? `Saved “${label}”.` : `Saved “${label}” for this visit only: this browser is not keeping saves.`, storageIsPersistent ? 'good' : 'info')
     persisted(g, label, true, slot)
   },
   load: (slot) => {
@@ -196,6 +206,13 @@ export const useGame = create<Store>((set, get) => ({
       return e instanceof Error ? e.message : String(e)
     }
   },
-  quit: () => { const g = get().game; if (g) persisted(g, 'Autosave', true, AUTOSAVE); set({ game: null, weekStart: null, menu: 'main' }) },
+  quit: () => {
+    const g = get().game
+    if (g) {
+      const s = storage()
+      try { if (s && g.status === 'active') saveSlot(s, AUTOSAVE, g, 'Autosave') } catch (e) { get().toast(`Could not save on the way out. ${storageError(e)}`, 'bad') }
+      persisted(g, 'Autosave', true, AUTOSAVE)
+    }
+    set({ game: null, weekStart: null, menu: 'main' }) },
   loadState: (g) => set({ game: g, weekStart: g, menu: null, screen: 'dashboard', ...readCoach(g) }),
 }))

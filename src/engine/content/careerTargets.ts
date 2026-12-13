@@ -222,7 +222,7 @@ export function configureTarget(guests: Guest[], t: CareerTarget, seed: number, 
     controversy: tm.controversy, prefersFriendly: tm.prefersFriendly, debateAppetite: tm.debateAppetite, riskTolerance: tm.riskTolerance,
     charisma: tm.charisma, expertise: tm.expertise, dealbreakers: [...tm.dealbreakers], sensitiveTopics: [],
   })
-  if (real) Object.assign(l, { name: REAL_TARGETS[t.id].name, realKey: REAL_TARGETS[t.id].realKey, bio: `${targetView(t, true).description} Real person, simulated from their public persona: everything they say in this game is invented, not a real quote, and not an endorsement.` })
+  if (real) Object.assign(l, { name: REAL_TARGETS[t.id].name, realKey: REAL_TARGETS[t.id].realKey, isReal: true, bio: `${targetView(t, true).description} Real person, simulated from their public persona: everything they say in this game is invented, not a real quote, and not an endorsement.` })
   else delete l.realKey
   // ten people in their network, spread across the field's categories, like the original circle
   const per = Math.ceil(10 / t.circle.length)

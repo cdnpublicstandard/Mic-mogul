@@ -3,7 +3,7 @@
  * so the whole GameState is JSON-serializable for saves.
  */
 
-export const SAVE_VERSION = 20
+export const SAVE_VERSION = 21
 
 export type Difficulty = 'beginner' | 'normal' | 'professional' | 'expert' | 'legendary'
 export type GameMode = 'career' | 'alternate' | 'sandbox'
@@ -344,6 +344,9 @@ export interface BookingFactor {
   visible: boolean // hidden factors are summarized vaguely
   group?: DecisionGroup
 }
+
+/** A guest's counter-offer, kept by the engine so it can be accepted once, this week, on its own terms. */
+export interface PendingCounter { guestId: string; week: number; fee: number; themes: string[] | null; weeksOut?: number }
 
 export interface BookingResult {
   outcome: 'accepted' | 'declined' | 'counter' | 'needsInfo' | 'contested'
@@ -1069,6 +1072,8 @@ export interface GameState {
   world: WorldState
   /** 2.0: finished recordings held back for later publication (max 3). */
   held: InterviewSession[]
+  /** Counter-offers the engine made this week. Accepting one uses these stored terms, once. */
+  pendingCounters: PendingCounter[]
   /** 2.0 Phase 3: the booking market (pitches, rival exclusives, rival moves). */
   market: MarketState
   /** 2.0 Phase 4: standing with each audience bloc (−100..100), banked influence, campaigns. */

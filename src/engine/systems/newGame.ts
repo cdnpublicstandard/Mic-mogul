@@ -214,6 +214,7 @@ export function newGame(input: NewGameInput): GameState {
     campaigns: [],
     newsroom: emptyNewsroom(),
     held: [],
+    pendingCounters: [],
   }
   for (const pack of input.contentPacks ?? []) state.contentPacks.push(addPackGuests(state.guests, pack, input.seed))
   if (input.realPeople) addRealPeople(state.guests, input.seed, !target || target.id === 'broadcast', target ? REAL_TARGETS[target.id].realKey : undefined)
