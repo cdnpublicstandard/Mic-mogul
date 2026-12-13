@@ -1,0 +1,45 @@
+careers 10000 wins 4688 46.9% ±1.0
+bankrupt 0.06%
+reached final interview 51.5% booked but never won 457
+attempts among winners (5 = 5+) {1: 3141, 2: 992, 3: 351, 4: 143, 5: 61}
+first-attempt success among careers that booked 61.0% overall attempt success 59.8%
+by strategy
+  balanced      n= 1429 win  61.7% ±2.5
+  credible      n= 1429 win  57.8% ±2.6
+  grinder       n= 1429 win  30.8% ±2.4
+  leftLean      n= 1428 win  41.6% ±2.6
+  networker     n= 1428 win  78.4% ±2.1
+  rightLean     n= 1428 win  42.1% ±2.6
+  sensational   n= 1429 win  15.9% ±1.9
+by difficulty
+  beginner      n= 2002 win  79.6% ±1.8
+  expert        n= 1999 win  28.9% ±2.0
+  legendary     n= 1995 win  21.1% ±1.8
+  normal        n= 2002 win  63.5% ±2.1
+  professional  n= 2002 win  41.2% ±2.2
+by background
+  academic      n=  490 win  45.9% ±4.4
+  activist      n=  455 win  49.0% ±4.6
+  athlete       n=  490 win  53.1% ±4.4
+  comedian      n=  490 win  55.7% ±4.4
+  corporate     n=  480 win  39.8% ±4.4
+  creator       n=  490 win  49.0% ±4.4
+  doctor        n=  455 win  36.9% ±4.4
+  entrepreneur  n=  490 win  49.6% ±4.4
+  heir          n=  455 win  45.7% ±4.6
+  journalist    n=  490 win  46.9% ±4.4
+  lawyer        n=  455 win  44.0% ±4.6
+  musician      n=  455 win  52.1% ±4.6
+  politician    n=  490 win  43.3% ±4.4
+  professional  n=  455 win  44.2% ±4.6
+  radio         n=  490 win  45.3% ±4.4
+  scientist     n=  455 win  42.2% ±4.5
+  student       n=  490 win  47.6% ±4.4
+  teacher       n=  455 win  47.3% ±4.6
+  tradesperson  n=  490 win  49.4% ±4.4
+  unemployed    n=  490 win  47.1% ±4.4
+  veteran       n=  490 win  49.4% ±4.4
+final cash: median 3983946 p90 22501806 p99 149370591 max 507738843 min -24536
+median win week 527
+left vs right: 41.6% vs 42.1%, difference -0.5 points, z=-0.27
+avg quality 75.2 avg crises 10.4 crisis resolved % 99.8

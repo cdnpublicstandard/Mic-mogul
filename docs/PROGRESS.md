@@ -1,5 +1,16 @@
 # Progress
 
+## 2.0 Phase 13 checks (actually executed on 2026-12-13)
+| Check | Command | Result |
+|---|---|---|
+| Unit tests | `npm test` | **279 / 279 passed** (6 new in `phase13.test.ts`: top tax bracket; cash upkeep; venture revenue past 500k listeners; final interview bar and pressure; access bar rises per miss; every save version 1–18 migrates and validates) |
+| Browser tests | `npx playwright test` | **50 / 50 passed** (desktop, phone, tablet) after the retune |
+| Sim speed-up check | 80 careers as 4 shards, before and after the rival-booking optimisation | all 80 results identical; one 20-year career 11.6 s → 3.0 s |
+| Standard sim | `npm run simulate -- 80 1040` (as 4 shards) | first retune 56.3%; after the per-miss access bar **52.5%**, bankruptcy 0% |
+| Ten career targets | `.scratch/targets.ts`, 14 per target | Beginner 86–93%, Expert 29–50% |
+| Political symmetry | `npm run lean-check -- 40 0` | left 19 vs right 11, discordant 14 vs 6 (p ≈ 0.12, noise) |
+| **10,000 careers** | `scripts/sim-shards.sh 10000 250` + merge | **46.9% wins**, 0.06% bankruptcy, first final-interview attempt succeeds 61%, left 41.6% vs right 42.1%; full numbers in `docs/BALANCE_REPORT.md` |
+
 ## 2.0 Phase 12 checks (actually executed on 2026-12-13)
 | Check | Command | Result |
 |---|---|---|
@@ -312,6 +323,9 @@ _Last updated: 2026-12-12. Current release: **1.2.0 (more visual screens, Quick 
 
 ## Completed in Phase 12
 - Relationship map, career timeline, booking calendar, breaking-news alert; tablet browser tests; screen map in docs/UI_DESIGN.md.
+
+## Completed in Phase 13
+- Retune (final interview, late money), 10,000-career batch, balance report, save migration guide, human playtest plan, release readiness, project ZIP and ChatGPT export.
 
 ## Partial
 - Influence engine: tracked and shown, few mechanics depend on it yet.
