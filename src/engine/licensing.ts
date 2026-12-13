@@ -49,17 +49,18 @@ export function realPersonContentAvailable(): boolean {
 
 /** Display name for the endgame guest, respecting the license gate. */
 export function legendDisplay(realPersonContent: boolean): { name: string; show: string; disclaimer: string } {
-  if (realPersonContent && realPersonContentAvailable()) {
+  // Owner decision 2026-12-13: real-people mode shows the real name, simulated from public persona.
+  if (realPersonContent || realPersonContentAvailable()) {
     return {
       name: LEGEND.realName,
       show: LEGEND.realShow,
-      disclaimer: 'Licensed name display. All behaviour, dialogue and preferences shown are fictional simulation, not statements by or about the real person.',
+      disclaimer: 'Real person, simulated from his public persona. Everything he says and does in this game is invented: not real quotes, not his views, and no endorsement.',
     }
   }
   return {
     name: LEGEND.fictionalName,
     show: LEGEND.fictionalShow,
-    disclaimer: 'Fictional stand-in for the design target. Real-person content is disabled in this build (see LICENSING.md).',
+    disclaimer: 'Fictional stand-in for the design target. Start a career with real people switched on to meet the real one (simulated).',
   }
 }
 

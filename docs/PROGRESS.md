@@ -1,5 +1,13 @@
 # Progress
 
+## 2.1.0 checks: guest replies, reads, real people (actually executed on 2026-12-13)
+| Check | Command | Result |
+|---|---|---|
+| Unit tests | `npm test` | **286 / 286 passed** (7 new in `guestReply.test.ts`: replies on every turn, reads match the live numbers, determinism, protected guests only get safe lines, solo lines and chat read, real-people mode off by default / on mixes 44 real people with neutral politics and no persona, real guests deflect politics) |
+| Browser tests | `npx playwright test` | **51 / 52 passed on the full run**; the one failure was the new real-guest test on the phone viewport (clicked the menu before the imported save finished loading). Fixed with a wait; that test then passed on desktop and phone. |
+| Simulation unchanged | `npm run simulate -- 12 520` before and after | **identical output** (replies and reads use their own seed stream; bots play fictional-only) |
+| Build | `npm run build` | passed |
+
 ## 2.0 Phase 13 checks (actually executed on 2026-12-13)
 | Check | Command | Result |
 |---|---|---|

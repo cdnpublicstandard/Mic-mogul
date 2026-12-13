@@ -1,3 +1,5 @@
+import { LEGEND } from '../licensing'
+import { addRealPeople } from '../content/realPeople'
 import { emptyRoad } from './legendRoad'
 import { configureTarget, STARTING_CASH, TARGET_BY_ID, type CareerTargetId } from '../content/careerTargets'
 import { emptyCareer } from './stages'
@@ -44,6 +46,8 @@ export interface NewGameInput {
   sandbox?: { startingCash?: number }
   /** Validated content packs (see content/packs.ts checkPack). */
   contentPacks?: ContentPack[]
+  /** Mix real, living public figures (simulated from their public persona) into the fictional cast. */
+  realPeople?: boolean
 }
 
 export function baseSkills(): SkillSet {
@@ -122,7 +126,7 @@ export function newGame(input: NewGameInput): GameState {
     mode: input.mode ?? 'career',
     playStyle: input.playStyle ?? 'indepth',
     careerLimitYears: input.careerLimitYears === undefined ? 20 : input.careerLimitYears,
-    realPersonContent: false,
+    realPersonContent: input.realPeople === true,
     weeklyHours: diff.hours,
     startingCashMultiplier: diff.cash,
   }
@@ -212,6 +216,8 @@ export function newGame(input: NewGameInput): GameState {
     held: [],
   }
   for (const pack of input.contentPacks ?? []) state.contentPacks.push(addPackGuests(state.guests, pack, input.seed))
+  if (input.realPeople) addRealPeople(state.guests, input.seed, !target || target.id === 'broadcast')
+  if (input.realPeople && (!target || target.id === 'broadcast')) for (const c of state.competitors) if (c.id === 'c-legend') { c.name = LEGEND.realShow; c.host = LEGEND.realName }
   if (target) configureTarget(state.guests, target, input.seed)
   state.ties = generateTies(state.guests, input.seed)
   addPersonas(state.guests, input.seed)

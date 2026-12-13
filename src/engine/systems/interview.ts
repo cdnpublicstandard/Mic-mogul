@@ -13,6 +13,8 @@ import { applyPrepAtStart, callbackAvailable, checkRevelation, isClipMoment, pre
 import { addStance, emptyStance, stanceOfTurn } from './framing'
 import { applyTermsAtStart, breach, locationQualityPenalty } from './contracts'
 import { afterTurn, openerFor, personaMods, pursueThread, testClaim } from './conversation'
+import { REAL_BY_KEY, REAL_VOICE, type RealPerson } from '../content/realPeople'
+import { APPROACH_CATEGORIES, CURT_TAG, EGO_TAG, HUMOUR_TAG, READ_BEST, READ_WORST, SAFE, SOLO_READ_BEST, SOLO_VOICE, STRATEGY_TAG, VOICE, VOICE_KEY, type Approach } from '../content/guestVoice'
 
 /**
  * Interview engine (deterministic + procedural dialogue). See docs/INTERVIEW_ENGINE.md.
@@ -394,6 +396,10 @@ export function takeTurn(state: GameState, action: InterviewAction, rng: Rng): I
   if (rev) { turn.answer = rev; turn.revelation = true }
   if (claimText) turn.answer = claimText
   afterTurn(s, g, turn, fr, testMode !== null)
+  // What the guest actually says, and how they seem afterwards (text only, own seed stream).
+  const vr = new Rng(hashSeed(`${state.seed}:${state.week}:${s.bookingId}:${s.round}:voice`))
+  if (g) turn.speaker = g.name.split(' ')[0]
+  turn.reply = g ? guestReply(g, category, mood, s.currentTheme, vr, !!turn.revelation) : soloReply(mood, s.currentTheme, vr)
   turn.clip = isClipMoment(turn)
   if (turn.clip && !turn.revelation && g && !isProtectedGuest(g)) turn.quote = fr.pick(QUOTES).replace(/\{t\}/g, themeName(s.currentTheme).toLowerCase())
   const recent = [...s.turns.slice(-2).map((t) => t.mood), mood]
@@ -405,7 +411,98 @@ export function takeTurn(state: GameState, action: InterviewAction, rng: Rng): I
     turn.answer += ` ${g.name.split(' ')[0]} takes off their headphones. “I think we’re done here.” They walk out.`
   } else if (s.round >= s.maxRounds) s.ended = 'completed'
   if (s.ended) finalizeMetrics(state, s)
+  else if (!momentPending(s)) turn.read = readNextMove(state, s, g)
   return turn
+}
+
+/** The guest's spoken reply. Fictional guests speak in character; protected guests get gracious generic lines only. */
+export function guestReply(g: Guest, category: InterviewTurn['category'], mood: 'good' | 'ok' | 'bad', theme: string, vr: Rng, revelation = false): string {
+  const t = themeName(theme).toLowerCase()
+  const real = g.realKey ? REAL_BY_KEY.get(g.realKey) : undefined
+  if (real) return realReply(real, category, mood, t, vr)
+  if (isProtectedGuest(g)) return vr.pick(SAFE[mood])
+  if (revelation) return vr.pick(['Okay. I’ve never told anyone this on the record, so here goes.', 'You know what, I’m just going to say it. I’ve kept this quiet for years.'])
+  let line = vr.pick(VOICE[VOICE_KEY[category] ?? 'flow'][mood]).replace(/\{t\}/g, t)
+  const ps = g.persona
+  if (ps) {
+    const tags = STRATEGY_TAG[ps.mediaStrategy]?.[mood]
+    if (tags && vr.chance(0.35)) line += ' ' + vr.pick(tags)
+    else if (mood !== 'bad' && ps.humour > 0.7 && vr.chance(0.5)) line += ' ' + vr.pick(HUMOUR_TAG)
+    else if (mood === 'good' && ps.ego > 0.72 && vr.chance(0.5)) line += ' ' + vr.pick(EGO_TAG)
+    else if (mood === 'bad' && ps.emotionalIntelligence < 0.3 && vr.chance(0.6)) line += ' ' + vr.pick(CURT_TAG)
+  }
+  return line.charAt(0).toUpperCase() + line.slice(1)
+}
+
+/** A real person's reply: their public on-air style, no opinions on contested topics, no invented history. */
+function realReply(p: RealPerson, category: InterviewTurn['category'], mood: 'good' | 'ok' | 'bad', t: string, vr: Rng): string {
+  const fill = (x: string) => x.replace(/\{t\}/g, t)
+  if (category === 'political' || category === 'controversial' || category === 'adversarial' || (category === 'investigative' && mood === 'bad')) return fill(vr.pick(p.deflect))
+  const key = VOICE_KEY[category] ?? 'flow'
+  const group = key === 'warm' || key === 'tough' || key === 'facts' || key === 'play' || key === 'ideas' ? key : key === 'digging' ? 'facts' : 'flow'
+  const base = fill(vr.pick(REAL_VOICE[group][mood]))
+  if (mood === 'bad') return base
+  const sig = fill(vr.pick(p.lines))
+  // good answers lean on their signature style; ok answers sometimes do
+  if (mood === 'good') return vr.chance(0.5) ? sig : `${base} ${sig}`
+  return vr.chance(0.5) ? `${base} ${sig}` : base
+}
+
+function soloReply(mood: 'good' | 'ok' | 'bad', theme: string, vr: Rng): string {
+  return vr.pick(SOLO_VOICE[mood]).replace(/\{t\}/g, themeName(theme).toLowerCase())
+}
+
+/**
+ * Reads the guest (or, on a solo episode, the live chat) after a turn: which kind of move would
+ * land best next, and which to avoid. Computed from the same numbers the next turn will use, so
+ * it is an honest signal. Pure: changes nothing. A low emotional-intelligence host gets less detail.
+ */
+export function readNextMove(state: GameState, s: InterviewSession, g: Guest | undefined): string {
+  const scores = approachScores(state, s, g)
+  // rank the kinds of question (tone); sitting back is mentioned only when it clearly pays
+  const ranked = (Object.keys(scores) as Approach[]).filter((a) => a !== 'listen').sort((a, b) => scores[b] - scores[a])
+  const last = s.turns[s.turns.length - 1]
+  // right after a flop, steer to the next-best tone rather than repeating what just fell flat
+  const lastAp = last ? (Object.keys(APPROACH_CATEGORIES) as Approach[]).find((a) => APPROACH_CATEGORIES[a].includes(last.category)) : undefined
+  const best = last?.mood === 'bad' && ranked[0] === lastAp && ranked.length > 1 ? ranked[1] : ranked[0]
+  const worst = ranked[ranked.length - 1]
+  const dig = (scores.listen ?? -Infinity) > scores[best] && last?.mood === 'good'
+  if (!g) return SOLO_READ_BEST[dig ? 'listen' : best]
+  const first = g.name.split(' ')[0]
+  const ei = state.player.skills.emotionalIntelligence
+  const seen = s.trust < 25 ? `${first} is getting defensive.` : last?.mood === 'good' ? `${first} enjoyed that.` : last?.mood === 'bad' ? `That didn’t land with ${first}.` : `${first} is comfortable, not excited.`
+  let out = seen + ' ' + READ_BEST[best]
+  if (ei >= 25 && scores[worst] < 0) out += ' ' + READ_WORST[worst]
+  if (dig) out += ' That last answer has more in it, too: a follow-up would pay.'
+  return out
+}
+
+/** Expected value of the best move in each approach, from the live numbers (no randomness). */
+export function approachScores(state: GameState, s: InterviewSession, g: Guest | undefined): Record<Approach, number> {
+  const out = {} as Record<Approach, number>
+  const skill = Math.max(0.6, 0.65 + (state.player.skills.interviewing / 100) * 0.7)
+  for (const [ap, cats] of Object.entries(APPROACH_CATEGORIES) as [Approach, string[]][]) {
+    let best = -Infinity
+    for (const c of cats) {
+      const cat = c as InterviewTurn['category']
+      if (!g && cat === 'letTalk') continue
+      const p = categoryEffect(state, s, g, cat)
+      if (cat === 'followup' && s.thread && g?.persona) { p.eng += 7; p.info += 6; p.sat += 3; p.ent += 4 }
+      personaMods(g, cat, p)
+      const pm = prepModifiers(s, cat)
+      p.sat += pm.satAdd; p.info *= pm.infoMult; p.cred += pm.credAdd
+      const n = (s.categoryCounts[cat] ?? 0) + 1
+      const reuse = n <= 2 ? 1 : n === 3 ? 0.78 : n === 4 ? 0.62 : 0.5
+      const k = Math.min(reuse, s.lastCategory === cat ? 0.55 : 1)
+      const sat = g ? (p.sat >= 0 ? p.sat * k : p.sat / skill) : 0
+      // a run of soft moves turns into a puff piece (same rule as takeTurn)
+      if (SOFT.has(cat) && s.turns.length >= 3 && (s.turns.filter((t) => SOFT.has(t.category)).length + 1) / (s.turns.length + 1) > 0.6) { p.eng -= 2.5; p.info -= 1.5; p.cred -= 1 }
+      const v = sat + (p.eng + p.info + p.ent * 0.8 + p.cred * 0.5) * k + p.trust * 0.3 * (g ? 1 : 0)
+      if (v > best) best = v
+    }
+    if (best > -Infinity) out[ap] = best
+  }
+  return out
 }
 
 const SOFT = new Set<string>(['friendly', 'letTalk', 'endorse', 'promote', 'plug'])

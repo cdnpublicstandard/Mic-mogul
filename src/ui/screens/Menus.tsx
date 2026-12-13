@@ -1,3 +1,4 @@
+import { REAL_PEOPLE_NOTICE } from '../../engine/content/realPeople'
 import { useMemo, useRef, useState } from 'react'
 import { storageIsPersistent, useGame } from '../../store/game'
 import { Button, Card, Field, Pill, Slider, cx, inputCls, NumberInput } from '../components/kit'
@@ -131,6 +132,7 @@ export function NewCareer() {
   const [targetId, setTargetId] = useState<CareerTargetId>(DEFAULT_TARGET)
   const pickTarget = (l: CareerLevel, t: CareerTargetId) => { setLevel(l); setTargetId(t) }
   const [limit, setLimit] = useState<number | null>(20)
+  const [realPeople, setRealPeople] = useState(true)
   const [pack, setPack] = useState<{ file: string; check: PackCheck } | null>(null)
   const packInput = useRef<HTMLInputElement>(null)
   const loadPack = async (f: File | undefined) => {
@@ -146,7 +148,7 @@ export function NewCareer() {
   const steps = ['Character', 'Personality & outlook', 'Podcast', 'Career settings']
   const valid = p.name.trim().length > 1 && pc.name.trim().length > 1 && p.interests.length > 0
   const begin = () => {
-    const input: NewGameInput = { seed, difficulty: level, careerTargetId: targetId, playStyle: style ?? 'indepth', careerLimitYears: limit, player: { ...p, name: p.name.trim().slice(0, 40) }, podcast: { ...pc, name: pc.name.trim().slice(0, 60) }, contentPacks: pack?.check.pack ? [pack.check.pack] : [] }
+    const input: NewGameInput = { seed, difficulty: level, careerTargetId: targetId, playStyle: style ?? 'indepth', careerLimitYears: limit, player: { ...p, name: p.name.trim().slice(0, 40) }, podcast: { ...pc, name: pc.name.trim().slice(0, 60) }, contentPacks: pack?.check.pack ? [pack.check.pack] : [], realPeople }
     start(input)
   }
   return (
@@ -308,6 +310,9 @@ export function NewCareer() {
             <Field label="World seed" hint="Same seed + same decisions = same career. Share seeds with friends."><input className={inputCls} value={seedText} maxLength={32} onChange={(e) => setSeedText(e.target.value)} /></Field>
             <Field label="Play style" hint="Quick hands money, schedule, sponsors and crises to your team. Switch any time in Settings.">
               <select className={inputCls} value={style ?? 'indepth'} onChange={(e) => setStyle(e.target.value as PlayStyle)}><option value="indepth">🧠 In-depth (full control)</option><option value="quick">⚡ Quick (core loop only)</option></select>
+            </Field>
+            <Field label="Guests" hint={REAL_PEOPLE_NOTICE}>
+              <select className={inputCls} value={realPeople ? 'real' : 'fictional'} onChange={(e) => setRealPeople(e.target.value === 'real')} aria-label="Guest pool"><option value="real">🌍 Real people + fictional cast</option><option value="fictional">🎭 Fictional cast only</option></select>
             </Field>
             <Field label="Mode"><select className={inputCls} disabled value="career"><option value="career">Career (alternate-reality world)</option></select></Field>
           </div>

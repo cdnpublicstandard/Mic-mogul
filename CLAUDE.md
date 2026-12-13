@@ -8,8 +8,8 @@
 - Content lives in `src/engine/content/`. All characters, shows and events are fictional.
 
 ## Content and legal rules (permanent)
-- Real people (including Joe Rogan) and real podcasts only through `licensing.ts`, and only when a license record is `granted` **and** `VITE_ENABLE_LICENSED_REAL_PERSON_CONTENT=true`. Default is the fictional stand-in.
-- Never generate scandals, allegations or negative history for real people or real shows. Never imply endorsement. No voice cloning.
+- Real people: owner decision 2026-12-13. New careers can mix real, living public figures (content/realPeople.ts, incl. Joe Rogan as the Legend) into the fictional cast ("Real people + fictional cast", on by default; sims and tests use fictional-only). They are simulated from their public persona and labelled in game as simulation, not real quotes. No elected officials or candidates.
+- Never generate scandals, allegations, admissions, private-life or health claims, or negative history for real people or real shows; on political/contested questions they deflect in character and their politics stay neutral. Scandals, false claims and controversy storylines are for fictional guests only. Never imply endorsement. No voice cloning, no drawn likenesses.
 - Never fabricate real-world statistics. Real data needs a documented, licensed source in `docs/DATA_SOURCES.md`.
 - No paid services, payment processing, public deployment, or external publishing/communication without explicit approval from the owner.
 - AI features (none yet) may write flavour text only. They must never change money, stats, victory rules or simulation results.

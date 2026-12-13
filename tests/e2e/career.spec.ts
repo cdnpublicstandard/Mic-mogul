@@ -28,6 +28,10 @@ test('create a career, record and publish a solo episode, advance a week, save a
   for (let i = 0; i < 4; i++) {
     const q = page.locator('button:has(span.uppercase)').first()
     await q.click()
+    if (i === 0) {
+      await expect(page.getByTestId('guest-reply').first()).toContainText('You (on air):')
+      await expect(page.getByTestId('guest-read')).toContainText('Live chat:')
+    }
   }
   await page.getByRole('button', { name: /Edit & publish/ }).click()
   await page.getByRole('button', { name: 'Publish episode' }).click()
@@ -57,7 +61,7 @@ test('guest directory search, profile and invitation explanation', async ({ page
 
 test('every main screen renders without placeholder errors', async ({ page }) => {
   await newCareer(page)
-  const screens = ['Dashboard', 'Weekly planner', 'Rex Calloway', 'Guests', 'Record', 'Episodes', 'Audience', 'Social media', 'Reputation & politics', 'Rankings', 'News & trends', 'Finances', 'Sponsors', 'Studio & gear', 'Company', 'Personal life', 'Crises & history', 'Achievements', 'Career log', 'Saves', 'Settings', 'How to play']
+  const screens = ['Dashboard', 'Weekly planner', 'Joe Rogan', 'Guests', 'Record', 'Episodes', 'Audience', 'Social media', 'Reputation & politics', 'Rankings', 'News & trends', 'Finances', 'Sponsors', 'Studio & gear', 'Company', 'Personal life', 'Crises & history', 'Achievements', 'Career log', 'Saves', 'Settings', 'How to play']
   for (const s of screens) {
     await openNav(page, s)
     await expect(page.locator('main h1')).toBeVisible()
@@ -116,7 +120,7 @@ test('first-week guide walks through steps and can be skipped and restored', asy
   await newCareer(page)
   const tour = page.getByRole('region', { name: 'Guided tour' })
   await expect(tour.getByRole('heading', { name: 'Know the goal' })).toBeVisible()
-  await tour.getByRole('button', { name: /Open Rex Calloway/ }).click()
+  await tour.getByRole('button', { name: /Open Joe Rogan/ }).click()
   await expect(tour.getByRole('heading', { name: 'Plan your hours' })).toBeVisible()
   await tour.getByRole('button', { name: /Open the planner/ }).click()
   await expect(tour.getByRole('heading', { name: 'Invite your first guest' })).toBeVisible()
@@ -477,4 +481,30 @@ test('visual dashboards: relationship map, career timeline, booking calendar and
   await expect(page.getByRole('list', { name: 'Career timeline' }).getByText('Signed the first sponsor')).toBeVisible()
   r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()
   expect(r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id)).toEqual([])
+})
+
+test('real guests answer in their own words, with a read of the room and a simulation notice', async ({ page }, info) => {
+  const { newGame, randomPlayerInput } = await import('../../src/engine/systems/newGame')
+  const { serialize } = await import('../../src/engine/save')
+  const base = randomPlayerInput(7171)
+  const s = newGame({ seed: 7171, difficulty: 'normal', player: base.player, podcast: base.podcast, playStyle: 'indepth', realPeople: true } as never)
+  const guest = s.guests.find((g) => g.realKey === 'gordon-ramsay')!
+  s.bookings.push({ id: 'R1', guestId: guest.id, week: s.week, feePaid: 0, agreedThemes: guest.interests.slice(0, 1), conditions: [], status: 'scheduled', isLegend: false })
+  s.player.energy = 100
+  const file = info.outputPath('real.json')
+  const fs = await import('node:fs')
+  fs.writeFileSync(file, serialize(s, 'real'))
+  await page.goto('/')
+  await page.evaluate(() => localStorage.clear())
+  await page.reload()
+  await page.getByLabel('Import save file').setInputFiles(file)
+  await expect(page.getByRole('button', { name: /Next week/ }).first()).toBeVisible()
+  await openNav(page, 'Record')
+  await page.getByRole('button', { name: 'Start interview' }).first().click()
+  await expect(page.getByTestId('real-notice')).toBeVisible()
+  await page.locator('button:has(span.uppercase)').first().click()
+  await expect(page.getByTestId('guest-reply').first()).toContainText('Gordon:')
+  await expect(page.getByTestId('guest-read')).toContainText('Read the room:')
+  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()
+  expect(results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id)).toEqual([])
 })
