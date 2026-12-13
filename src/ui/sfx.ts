@@ -1,6 +1,6 @@
 // Light, original sound effects synthesised with the Web Audio API (no audio files, no samples).
 // Purely cosmetic: nothing here reads or changes game state.
-export type Sfx = 'tap' | 'onAir' | 'clip' | 'reveal' | 'publish' | 'cash' | 'weekUp' | 'weekDown' | 'achievement' | 'bad'
+export type Sfx = 'tap' | 'onAir' | 'clip' | 'reveal' | 'publish' | 'cash' | 'weekUp' | 'weekDown' | 'achievement' | 'bad' | 'laugh' | 'gasp' | 'studioUp'
 
 let ctx: AudioContext | null = null
 let enabled = true
@@ -55,6 +55,30 @@ export function play(name: Sfx) {
       case 'weekDown': tone(a, NOTES.E4, 0, 0.14, 'triangle', 0.06); tone(a, NOTES.C4, 0.12, 0.26, 'triangle', 0.06); break
       case 'achievement': [NOTES.G4, NOTES.C5, NOTES.E5, NOTES.G5, NOTES.E5, NOTES.G5].forEach((f, i) => tone(a, f, i * 0.09, i === 5 ? 0.45 : 0.12, 'square', 0.04)); break
       case 'bad': tone(a, 220, 0, 0.3, 'sawtooth', 0.04, 140); break
+      // a little three-note chuckle
+      case 'laugh': [NOTES.E5, NOTES.D5, NOTES.E5].forEach((f, i) => tone(a, f, i * 0.07, 0.06, 'triangle', 0.05)); break
+      case 'gasp': tone(a, 300, 0, 0.35, 'sine', 0.06, 620); break
+      case 'studioUp': [NOTES.C5, NOTES.G5, NOTES.E5, NOTES.C6].forEach((f, i) => tone(a, f, i * 0.1, 0.3, 'triangle', 0.06)); break
     }
   } catch { /* audio is optional */ }
+}
+
+// ---- reduced motion: follows the system setting unless the player picks one (cosmetic only)
+export type MotionPref = 'system' | 'reduced' | 'full'
+let motion: MotionPref = 'system'
+try { const m = typeof localStorage !== 'undefined' ? localStorage.getItem('mic-mogul/motion') : null; if (m === 'reduced' || m === 'full') motion = m } catch { /* storage blocked */ }
+export const motionPref = () => motion
+export function reducedMotion(): boolean {
+  if (motion !== 'system') return motion === 'reduced'
+  try { return typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches } catch { return false }
+}
+export function applyMotion() {
+  if (typeof document === 'undefined') return
+  document.documentElement.classList.toggle('reduce-motion', motion === 'reduced')
+  document.documentElement.classList.toggle('motion-full', motion === 'full')
+}
+export function setMotionPref(m: MotionPref) {
+  motion = m
+  try { localStorage.setItem('mic-mogul/motion', m) } catch { /* storage blocked */ }
+  applyMotion()
 }

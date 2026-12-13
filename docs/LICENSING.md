@@ -1,8 +1,10 @@
 # Licensing and real-person content
 
-**Default: everything is fictional.** The career target is "the Legend", played by the fictional **Rex Calloway** of **"The Calloway Sessions."** All 500 guests, 100 competitor shows and 8 platforms are invented.
+**Default in the game UI: real people + fictional cast** (owner decision, 2026-12-13; see "Real people mode" below). Quick Run and new careers start with real, living public figures mixed into the fictional cast, and Joe Rogan as the Legend. "Fictional cast only" gives the fully fictional game: the Legend is the fictional **Rex Calloway** of **"The Calloway Sessions"**, and all 500 guests, 100 competitor shows and 8 platforms are invented. The engine default stays fictional, so automated tests and balance runs never use real people. No licence is held for any real person: the owner's decision is not a rights agreement (see `docs/RELEASE_READINESS.md`).
 
-## How real-person content would be enabled
+The licence-gated mechanism below predates that decision and still governs the *display-name* swap of the career Legend outside real-people mode.
+
+## Licence-gated display names (older mechanism)
 `src/engine/licensing.ts` holds `LICENSE_RECORDS`. Real names (e.g. Joe Rogan / The Joe Rogan Experience) are shown only when **both**:
 1. the record's `status` is `'granted'` (it is `'none'` today), and
 2. the build sets `VITE_ENABLE_LICENSED_REAL_PERSON_CONTENT=true`.

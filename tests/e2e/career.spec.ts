@@ -328,6 +328,7 @@ test('accounts: sign-in is required, local saves move into the account, cloud sa
   // load it from the cloud after clearing this device's saves
   await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('mic-mogul/save/')) localStorage.removeItem(k) })
   await page.reload()
+  await page.getByText('Saved games and imports').click()
   await page.getByRole('button', { name: 'Load game' }).click()
   await expect(page.getByRole('heading', { name: 'In your account' })).toBeVisible()
   await page.getByRole('region', { name: 'Cloud saves' }).getByRole('button', { name: 'Load', exact: true }).click()

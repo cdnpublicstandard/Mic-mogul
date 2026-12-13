@@ -3,6 +3,9 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
 import { ErrorBoundary } from './ui/components/ErrorBoundary'
+import { applyMotion } from './ui/sfx'
+
+applyMotion()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

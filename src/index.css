@@ -53,4 +53,23 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
 input[type=range] { accent-color: var(--accent); }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 8px; }
-@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { :root:not(.motion-full) * { animation: none !important; transition: none !important; } }
+:root.reduce-motion * { animation: none !important; transition: none !important; }
+
+/* ---- Quick Run studio (v2.3.0). All motion is decorative and switches off with reduced motion. */
+@keyframes qr-pop { 0% { transform: scale(0.6); opacity: 0 } 60% { transform: scale(1.08); opacity: 1 } 100% { transform: scale(1) } }
+@keyframes qr-rise { 0% { transform: translateY(0); opacity: 0 } 15% { opacity: 1 } 100% { transform: translateY(-90px); opacity: 0 } }
+@keyframes qr-glow { 0%, 100% { box-shadow: 0 0 6px 1px rgba(239, 68, 68, 0.55) } 50% { box-shadow: 0 0 18px 5px rgba(239, 68, 68, 0.9) } }
+@keyframes qr-shake { 0%, 100% { transform: translateX(0) } 20% { transform: translateX(-5px) } 40% { transform: translateX(5px) } 60% { transform: translateX(-3px) } 80% { transform: translateX(3px) } }
+@keyframes qr-bob { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-3px) } }
+@keyframes qr-in { 0% { transform: translateY(8px); opacity: 0 } 100% { transform: translateY(0); opacity: 1 } }
+@keyframes qr-confetti { 0% { transform: translateY(-10px) rotate(0); opacity: 1 } 100% { transform: translateY(240px) rotate(540deg); opacity: 0 } }
+@keyframes qr-flash { 0% { opacity: 0.7 } 100% { opacity: 0 } }
+.qr-pop { animation: qr-pop 0.35s ease-out both; }
+.qr-rise { animation: qr-rise 2.4s ease-out both; }
+.qr-onair { animation: qr-glow 1.6s ease-in-out infinite; }
+.qr-shake { animation: qr-shake 0.45s ease-in-out; }
+.qr-bob { animation: qr-bob 2.4s ease-in-out infinite; }
+.qr-in { animation: qr-in 0.3s ease-out both; }
+.qr-confetti { animation: qr-confetti 1.8s ease-in forwards; }
+.qr-flash { animation: qr-flash 0.6s ease-out forwards; }

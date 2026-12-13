@@ -1,5 +1,16 @@
 # Progress
 
+## 2.3.0 checks: Quick Run quality, daily fairness, hardening (actually executed on 2026-12-13)
+| Check | Command | Result |
+|---|---|---|
+| Unit tests | `npm test` | **310 / 310 passed** (16 new: 8 in `hardening.test.ts` for honest advance-week failure, single-use/forged/expired counter-offers, save validation and v20→21 migration, neutral cancellation reasons, real target marked real; 8 in `quickRun.test.ts` for follow-ups/recoveries/hooks/stories, real people get no invented story, referrals and loyal fans, the daily fixes the host, challenge codes round-trip and reject junk, signed numbers, damaged saves refused, a v1 run mid-interview upgrades and finishes) |
+| Browser tests | `npx playwright test` | **60 / 62 on the full run**; the 2 failures were the accounts test on desktop and phone, which clicked "Load game" now folded under "Saved games and imports" on the simpler home page. Test updated; it then passed on both. 5 Quick Run browser tests (new: damaged save, challenge link replays the same guests and ignores junk, sound and motion switches) pass on desktop and phone. |
+| Build | `npm run build` | passed |
+| Lint | `npx oxlint` | 15 warnings (was 16 in the audit), none in the new files |
+| Career sims | `npm run simulate -- 80 1040 reports/sim.json` | **identical to before** (52.5% wins, 0% bankrupt, median win week 482) after the counter-offer and save changes |
+| Quick Run balance | `npx tsx scripts/qr-sim.ts 400 1` and `… 400 0` (real+fictional / fictional) | expert bot (follow-ups, stories, referrals): 96.3% / 94.0%, median week 8; follow cues + book stars: 61.0% / 69.5%; rising guests first + specials: 73.0% / 72.0%; random: 10.5% / 12.0%; smallest guest with random moves: 0% |
+| Phone check | Playwright, iPhone 13 viewport: home, setup, pick, interview with a story hook, bombshell, recap with studio upgrade and referral, result card, challenge link | no console errors; screens fit |
+
 ## 2.2.0 checks: Quick Run (actually executed on 2026-12-13)
 | Check | Command | Result |
 |---|---|---|

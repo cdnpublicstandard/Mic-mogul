@@ -24,20 +24,30 @@ export function MainMenu() {
   const file = useRef<HTMLInputElement>(null)
   const legend = legendDisplay(false)
   return (
-    <div className="flex min-h-full items-center justify-center p-4">
-      <div className="w-full max-w-lg text-center">
-        <div className="hidden sm:block"><PromoBanner id="cover" className="mb-4" /></div>
+    <div className="flex min-h-full items-center justify-center p-4" id="main">
+      <div className="w-full max-w-md text-center">
+        <div aria-hidden className="text-5xl">🎙️</div>
         <h1 className="text-4xl font-black tracking-tight">MIC MOGUL</h1>
-        <p className="mb-1 text-lg font-semibold text-accent">Podcast Empire</p>
+        <p className="mx-auto mt-2 max-w-sm text-lg font-semibold leading-snug">You’re an unknown podcast host. Can you land the biggest interview in the world?</p>
         <AccountBar />
         <ImportLocalPrompt />
         <QuickRunHero />
-        <h2 className="mb-1 mt-8 text-sm font-bold uppercase tracking-wide text-muted">🧠 Career mode</h2>
-        <p className="mb-3 text-sm text-muted">The deep game: start with nothing and build a show, a reputation and an empire over years, until you land the interview of your career.</p>
-        <div className="flex flex-col gap-2">
-          {hasAuto && <Button onClick={() => { const e = load('autosave'); if (e) setErr(e) }}>Continue career</Button>}
-          <Button onClick={() => setMenu('new')}>New career</Button>
-          <div className="grid grid-cols-2 gap-2">
+        <div className="mt-4 rounded-3xl border border-line bg-panel p-4 text-left">
+          <div className="flex items-center gap-3">
+            <div aria-hidden className="text-3xl">🧠</div>
+            <div className="min-w-0 flex-1">
+              <h2 className="text-lg font-black">Career mode</h2>
+              <p className="text-sm text-muted">The full game. Build a show, a business and a reputation over years of weekly choices.</p>
+            </div>
+          </div>
+          <div className="mt-3 grid gap-2">
+            {hasAuto && <Button onClick={() => { const e = load('autosave'); if (e) setErr(e) }}>Continue career</Button>}
+            <Button onClick={() => setMenu('new')}>New career</Button>
+          </div>
+        </div>
+        <details className="mt-4 text-left text-sm">
+          <summary className="cursor-pointer text-center text-muted">Saved games and imports</summary>
+          <div className="mt-2 grid grid-cols-2 gap-2">
             <Button onClick={() => setMenu('load')}>Load game</Button>
             <Button onClick={() => file.current?.click()}>Import save file</Button>
           </div>
@@ -47,14 +57,13 @@ export function MainMenu() {
             const r = importSave(await f.text())
             if (r) setErr(r)
           }} />
-        </div>
-        <details className="mt-3 text-left text-sm"><summary className="cursor-pointer text-center text-muted">Paste a save code</summary>
-          <textarea className={cx(inputCls, 'mt-2 h-20 w-full font-mono text-xs')} value={paste} onChange={(e) => setPaste(e.target.value)} aria-label="Save code" />
+          <label className="mt-3 block text-xs text-muted" htmlFor="save-code">Or paste a save code</label>
+          <textarea id="save-code" className={cx(inputCls, 'mt-1 h-16 w-full font-mono text-xs')} value={paste} onChange={(e) => setPaste(e.target.value)} aria-label="Save code" />
           <Button className="mt-1" size="sm" disabled={!paste.trim()} onClick={() => { const r = importSave(paste.trim()); if (r) setErr(r) }}>Load this save</Button>
         </details>
-        {!storageIsPersistent && <p className="mt-3 text-xs text-warn">This browser won’t keep saves after you close the page. Use Saves → “Copy save code” before you leave.</p>}
+        {!storageIsPersistent && <p className="mt-3 text-xs text-warn">This browser won’t keep saves after you close the page.</p>}
         {err && <p role="alert" className="mt-4 text-sm text-bad">{err}</p>}
-        <p className="mt-10 text-xs text-muted">{legend.disclaimer} Podcasts, companies, events and the fictional cast are invented. Real people, where shown, are simulated from their public persona: not real quotes, no endorsement. Nothing you do here contacts anyone or publishes anything.</p>
+        <p className="mt-8 text-[11px] leading-snug text-muted">A game. {legend.disclaimer} Shows, companies and the fictional cast are invented. Real people, where shown, are simulated from their public persona: not real quotes, no endorsement. Nothing here contacts anyone.</p>
       </div>
     </div>
   )
@@ -68,15 +77,14 @@ function QuickRunHero() {
   const done = stats.daily[today()]
   const legend = legendDisplay(true).name
   return (
-    <div className="rounded-3xl border-2 border-accent bg-panel p-5 shadow-lg">
-      <div aria-hidden className="text-4xl">⚡🎙️</div>
-      <h2 className="text-2xl font-black">Quick Run</h2>
-      <p className="mb-4 text-sm text-muted">Book guests, nail the interviews, land {legend}. Twelve weeks, about 5–10 minutes.</p>
+    <div className="mt-5 rounded-3xl border-2 border-accent bg-panel p-5 shadow-lg">
+      <div className="flex items-center justify-center gap-2"><span aria-hidden className="text-2xl">⚡</span><h2 className="text-2xl font-black">Quick Run</h2><span className="rounded-full bg-accent/20 px-2 py-0.5 text-xs font-bold text-accent">10 min</span></div>
+      <p className="mb-4 mt-1 text-sm text-muted">Twelve weeks. Book guests, win them over on air, grow your audience, and get {legend} on your show.</p>
       <div className="flex flex-col gap-2">
         {saved && <Button variant="primary" className="py-3 text-base" onClick={() => { resumeQuickRun(); setMenu('quick') }}>▶ Continue run (week {saved.week})</Button>}
-        <Button variant={saved ? 'subtle' : 'primary'} className="py-3 text-base" onClick={() => { useQuickRun.getState().abandon(); setMenu('quick') }}>{saved ? 'New Quick Run' : '▶ Play Quick Run'}</Button>
+        <Button variant={saved ? 'subtle' : 'primary'} className="py-3 text-lg" onClick={() => { useQuickRun.getState().abandon(); setMenu('quick') }}>{saved ? 'New Quick Run' : '▶ Play Quick Run'}</Button>
       </div>
-      <p className="mt-2 text-xs text-muted">{done ? <>📅 Today’s challenge: <b>{done.grade}</b> {done.row}</> : '📅 A new daily challenge every day, same guests for everyone.'}</p>
+      <p className="mt-2 text-xs text-muted">{done ? <>📅 Today’s challenge: <b>{done.grade}</b> {done.row}{(stats.streak ?? 0) > 1 ? ` · 🔥 ${stats.streak} days` : ''}</> : '📅 New daily challenge every day: same guests for everyone.'}</p>
     </div>
   )
 }
@@ -148,7 +156,7 @@ function StyleChoice({ onPick }: { onPick: (s: PlayStyle) => void }) {
 
 export function NewCareer() {
   const { setMenu, start } = useGame()
-  const [seedText, setSeedText] = useState(String(Math.floor(Math.random() * 1e6)))
+  const [seedText, setSeedText] = useState(() => String(Math.floor(Math.random() * 1e6)))
   const seed = useMemo(() => (/^\d+$/.test(seedText) ? Number(seedText) : hashSeed(seedText)), [seedText])
   const [step, setStep] = useState(0)
   const [style, setStyle] = useState<PlayStyle | null>(null)

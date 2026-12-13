@@ -96,3 +96,13 @@ describe('real people never get personal cancellation reasons (A02)', () => {
     }
   })
 })
+
+describe('real ultimate interviews are marked as real people (A02)', () => {
+  it('the Legend slot of a real target is protected as a real person', () => {
+    const base = randomPlayerInput(21)
+    const g = newGame({ seed: 21, difficulty: 'beginner', player: base.player, podcast: base.podcast, careerTargetId: 'venture', realPeople: true })
+    const l = g.guests.find((x) => x.id === 'legend')!
+    expect(l.realKey).toBeTruthy()
+    expect(l.isReal).toBe(true)
+  })
+})
