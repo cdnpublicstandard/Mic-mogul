@@ -12,7 +12,7 @@
  */
 import { Rng, clamp, hashSeed } from './rng'
 import { FIRST, LAST } from './content/guests'
-import { LEGEND_PERSON, REAL_PEOPLE, REAL_VOICE, type RealPerson } from './content/realPeople'
+import { LEGEND_PERSON, REAL_BY_KEY, REAL_PEOPLE, REAL_VOICE, type RealPerson } from './content/realPeople'
 import { LEGEND } from './licensing'
 import { SAFE, VOICE } from './content/guestVoice'
 import { THEME_BY_ID } from './content/themes'
@@ -24,17 +24,22 @@ import {
   ARCS, ARC_BY_ID, CUES, FOLLOW_ASK, FOLLOW_REPLY, LEGEND_CALLBACK_ASK, LEGEND_CALLBACK_REPLY, PASSION, QUIRKS, QUIRK_BY_ID, REAL_OPENERS, RECOVER_ASK, RECOVER_REPLY,
   REFERRAL_OPENERS, RETURN_OPENERS, STORY_CUE, STUDIO_LEVELS, WARN, studioLevel,
 } from './content/quickRunStories'
+import { BOLD_ASK, BOLD_GOOD, BOLD_WALKOUT, BOLD_WRAP, GUEST_SHOWS, QR_EVENTS, QR_EVENT_BY_ID, QR_GEAR_BY_ID, UNLOCKS, type QREventEffect, type QRGear, type Unlock } from './content/quickRunExtras'
+import { CAREER_TARGETS, REAL_TARGETS, TARGET_BY_ID, type CareerTargetId } from './content/careerTargets'
 
-export const QR_VERSION = 2
+export const QR_VERSION = 3
 /** Rules version, part of every challenge link: a link made under other rules is refused, not misplayed. */
-export const QR_RULES = 2
+export const QR_RULES = 3
 export const QR_WEEKS = 12
 export const QR_QUESTIONS = 3
 export const QR_FINAL_QUESTIONS = 5
 export const QR_START_LISTENERS = 1_000
 export const QR_LEGEND_AT = 500_000
 /** Points needed in the final interview (good 3, ok 1, bad -1, clip +2, story +2, plus your head start). */
-export const QR_FINAL_PASS = 11
+export const QR_FINAL_PASS = 12
+export const QR_START_CASH = 300
+/** Weeks between guest spots on other shows. */
+export const QR_SPOT_GAP = 3
 export const QR_RETRY_WEEKS = 2
 /** How much harder the Legend is to impress than a normal guest. */
 export const QR_FINAL_HARD = 0.5
@@ -47,7 +52,7 @@ export const QR_WORD_OF_MOUTH = 0.05
 
 export type Mood = 'good' | 'ok' | 'bad'
 /** The five basic moves plus the situational ones: follow up, recover, ask about the story, and (final only) bring up your best episode. */
-export type QROption = QRMove | 'follow' | 'recover' | 'story' | 'callback'
+export type QROption = QRMove | 'follow' | 'recover' | 'story' | 'callback' | 'bold'
 export type Tier = 0 | 1 | 2 | 3
 
 export interface QRGuest {
@@ -94,6 +99,10 @@ export interface QRTurn {
   story?: boolean
   /** Rapport after this turn. */
   rapport?: number
+  /** A bold question that missed: the interview ended here. */
+  walkout?: boolean
+  /** Views on the clip, when this answer went viral. */
+  views?: number
 }
 
 export interface QREpisode {
@@ -108,6 +117,11 @@ export interface QREpisode {
   /** The guest told you their story on air. */
   story?: boolean
   topic?: string
+  /** You were a guest on another show this week (no interview of your own). */
+  spot?: boolean
+  /** Views on the episode's best clip. */
+  views?: number
+  walkout?: boolean
 }
 
 export interface QRInterview {
@@ -133,6 +147,13 @@ export interface QRInterview {
   /** Final only: points you start with from your season (shown before the first question). */
   headStart: number
   headStartWhy: string[]
+  /** Which question offers the bold gamble (-1: none this episode). */
+  boldAt?: number
+  boldUsed?: boolean
+  /** From this week's surprise event. */
+  eventPts?: number
+  clipBoost?: number
+  eventNote?: { icon: string; text: string; good: boolean } | null
 }
 
 export interface QRRecap {
@@ -150,6 +171,10 @@ export interface QRRecap {
   referral?: string | null
   /** Someone wants to come back next week. */
   returning?: string | null
+  /** Earnings this week. */
+  cash?: number
+  /** You were the guest this week: on which show, and how it went. */
+  spot?: { show: string; good: boolean } | null
 }
 
 export interface QuickRunState {
@@ -163,7 +188,17 @@ export interface QuickRunState {
   listeners: number
   /** Listeners who never drift away; built mostly by smaller, friendlier guests. */
   loyal: number
-  phase: 'pick' | 'interview' | 'recap' | 'over'
+  phase: 'pick' | 'event' | 'interview' | 'recap' | 'over'
+  /** A surprise waiting for your one-tap answer (phase 'event'): which one, and the guest you picked. */
+  event?: { id: string; index: number } | null
+  /** Who the final interview is with (one of the ten career targets; 'broadcast' is the Legend). */
+  target?: CareerTargetId
+  /** The show's earnings, spent on gear. */
+  cash?: number
+  gear?: QRGear['id'][]
+  /** Times you were a guest on someone else's show, and the last week you did it. */
+  spots?: number
+  lastSpot?: number
   /** Base offers, drawn up front: schedule[week-1] = three guests (small, medium, big). */
   schedule: QRGuest[][]
   /** A fourth offer this week: a referral or a returning favourite. It never needs listeners. */
@@ -186,6 +221,9 @@ export type QRAction =
   | { type: 'next' }
   | { type: 'callLegend' }
   | { type: 'endSeason' }
+  | { type: 'event'; choice: 0 | 1 }
+  | { type: 'guestSpot' }
+  | { type: 'buy'; id: QRGear['id'] }
 
 const r = (seed: number, ...k: (string | number)[]) => new Rng(hashSeed(`${seed}:${k.join(':')}`))
 
@@ -228,7 +266,19 @@ function fictional(rng: Rng, fame: number, i: number): QRGuest {
   return g
 }
 
-export function legendGuest(real: boolean): QRGuest {
+export const QR_TARGETS = CAREER_TARGETS.map((t) => t.id)
+/** The final interview's guest: the Legend by default, or any of the ten career targets. */
+export function legendGuest(real: boolean, target: CareerTargetId = 'broadcast'): QRGuest {
+  if (target !== 'broadcast' && TARGET_BY_ID.has(target)) {
+    const t = TARGET_BY_ID.get(target)!
+    if (real) { const p = REAL_BY_KEY.get(REAL_TARGETS[target].realKey); if (p) return { ...fromReal(p, true), fame: 99 } }
+    const k = t.temperament
+    return {
+      id: `target:${t.id}`, name: t.name, title: t.title, category: t.circle[0] ?? 'podcaster', fame: 99, real: false, legend: true,
+      topics: t.themes.filter((x) => THEME_BY_ID[x]).length ? t.themes.filter((x) => THEME_BY_ID[x]) : ['meaning-of-life'],
+      warm: k.prefersFriendly, tough: k.debateAppetite, play: clamp(k.charisma / 100, 0, 1), ideas: clamp(k.expertise / 110, 0, 1), digging: clamp(k.expertise / 130, 0, 1), drama: 0, arc: 'passion',
+    }
+  }
   if (real) return fromReal(LEGEND_PERSON, true)
   return { id: 'legend', name: LEGEND.fictionalName, title: LEGEND.fictionalTitle, category: 'podcaster', fame: 99, real: false, legend: true, topics: ['martial-arts', 'standup', 'consciousness', 'hunting-outdoors'], warm: 0.75, tough: 0.6, play: 0.85, ideas: 0.75, digging: 0.4, drama: 0, arc: 'passion' }
 }
@@ -239,9 +289,10 @@ const TIER_RANGE = (w: number): [number, number][] => {
 }
 
 /** Three offers a week: a safe small booking, a mid-size one, and a big name that may need more listeners. */
-function buildSchedule(seed: number, real: boolean): QRGuest[][] {
+function buildSchedule(seed: number, real: boolean, target: CareerTargetId = 'broadcast'): QRGuest[][] {
   const rng = r(seed, 'schedule')
-  const used = new Set<string>()
+  // the final guest never turns up as an ordinary booking
+  const used = new Set<string>(target !== 'broadcast' ? [REAL_TARGETS[target]?.realKey ?? ''] : [])
   const reals = real ? rng.shuffle([...REAL_PEOPLE]) : []
   let n = 0
   const take = (lo: number, hi: number, tier: Tier): QRGuest => {
@@ -260,7 +311,7 @@ function buildSchedule(seed: number, real: boolean): QRGuest[][] {
   return out
 }
 
-export interface QuickRunInput { seed: number; real: boolean; host: HostStyle['id']; daily?: string | null }
+export interface QuickRunInput { seed: number; real: boolean; host: HostStyle['id']; daily?: string | null; target?: CareerTargetId }
 
 export function newQuickRun(input: QuickRunInput): QuickRunState {
   const rng = r(input.seed, 'name')
@@ -271,28 +322,35 @@ export function newQuickRun(input: QuickRunInput): QuickRunState {
     host: daily ? dailyHost(daily) : HOST_BY_ID.has(input.host) ? input.host : 'heart',
     showName: `The ${rng.pick(SHOW_ADJ)} ${rng.pick(SHOW_NOUN)}`,
     week: 1, listeners: QR_START_LISTENERS, loyal: 0, phase: 'pick',
-    schedule: buildSchedule(input.seed >>> 0, input.real),
+    schedule: buildSchedule(input.seed >>> 0, input.real, daily ? dailyTarget(daily) : input.target ?? 'broadcast'),
     bonus: null, alumni: [],
     interview: null, episodes: [], recap: null,
-    legendUnlocked: false, legendAttempts: 0, nextLegendWeek: 1, result: null,
+    legendUnlocked: false, legendAttempts: 0, nextLegendWeek: 1, result: null, event: null,
+    target: daily ? dailyTarget(daily) : input.target && TARGET_BY_ID.has(input.target) ? input.target : 'broadcast',
+    cash: QR_START_CASH, gear: [], spots: 0, lastSpot: -9,
   }
 }
+
+/** The one week of the run with a surprise event (weeks 3–9). Same for everyone on the same challenge. */
+export const eventWeek = (seed: number) => r(seed, 'event-week').int(3, 9)
 
 // ------------------------------------------------------------------ daily challenge and challenge links
 
 /** Daily seed: the same for everyone on a UTC calendar date (YYYY-MM-DD). */
 export const dailySeed = (date: string) => hashSeed(`mic-mogul-daily:${date}`)
 /** The daily challenge's host style: one per day, the same for everyone. */
+/** The daily's final guest rotates through the ten targets. */
+export const dailyTarget = (date: string): CareerTargetId => QR_TARGETS[hashSeed(`mic-mogul-daily-target:${date}`) % QR_TARGETS.length]!
 export const dailyHost = (date: string): HostStyle['id'] => HOST_STYLES[hashSeed(`mic-mogul-daily-host:${date}`) % HOST_STYLES.length]!.id
 
-export interface Challenge { daily: string | null; seed: number; real: boolean; host: HostStyle['id'] }
+export interface Challenge { daily: string | null; seed: number; real: boolean; host: HostStyle['id']; target?: CareerTargetId }
 const HOST_CODE: Record<HostStyle['id'], string> = { comic: 'c', heart: 'h', nerd: 'n', firebrand: 'f' }
 const CODE_HOST = Object.fromEntries(Object.entries(HOST_CODE).map(([k, v]) => [v, k])) as Record<string, HostStyle['id']>
 
 /** A short, URL-safe code for a challenge: rules version, daily date or seed, guest pool, host. */
 export function encodeChallenge(c: Challenge): string {
   const pool = c.real ? 'm' : 'f'
-  return c.daily ? `${QR_RULES}.d.${c.daily.replace(/-/g, '')}.${pool}` : `${QR_RULES}.r.${(c.seed >>> 0).toString(36)}.${pool}.${HOST_CODE[c.host]}`
+  return c.daily ? `${QR_RULES}.d.${c.daily.replace(/-/g, '')}.${pool}` : `${QR_RULES}.r.${(c.seed >>> 0).toString(36)}.${pool}.${HOST_CODE[c.host]}.${Math.max(0, QR_TARGETS.indexOf(c.target ?? 'broadcast'))}`
 }
 /** Parses a challenge code. Returns null for anything malformed or made under other rules. */
 export function decodeChallenge(code: string): Challenge | null {
@@ -303,16 +361,16 @@ export function decodeChallenge(code: string): Challenge | null {
     const d = `${p[2]!.slice(0, 4)}-${p[2]!.slice(4, 6)}-${p[2]!.slice(6)}`
     const t = Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8))
     if (!Number.isFinite(t) || new Date(t).toISOString().slice(0, 10) !== d) return null
-    return { daily: d, seed: dailySeed(d), real: p[3] === 'm', host: dailyHost(d) }
+    return { daily: d, seed: dailySeed(d), real: p[3] === 'm', host: dailyHost(d), target: dailyTarget(d) }
   }
-  if (p[1] === 'r' && p.length === 5 && /^[0-9a-z]{1,7}$/.test(p[2]!) && (p[3] === 'm' || p[3] === 'f') && CODE_HOST[p[4]!]) {
+  if (p[1] === 'r' && (p.length === 5 || (p.length === 6 && /^\d$/.test(p[5]!) && QR_TARGETS[+p[5]!])) && /^[0-9a-z]{1,7}$/.test(p[2]!) && (p[3] === 'm' || p[3] === 'f') && CODE_HOST[p[4]!]) {
     const seed = parseInt(p[2]!, 36)
     if (!Number.isFinite(seed) || seed > 0xffffffff) return null
-    return { daily: null, seed, real: p[3] === 'm', host: CODE_HOST[p[4]!]! }
+    return { daily: null, seed, real: p[3] === 'm', host: CODE_HOST[p[4]!]!, target: p.length === 6 ? QR_TARGETS[+p[5]!]! : 'broadcast' }
   }
   return null
 }
-export const challengeOf = (s: QuickRunState): Challenge => ({ daily: s.daily, seed: s.seed, real: s.real, host: s.host })
+export const challengeOf = (s: QuickRunState): Challenge => ({ daily: s.daily, seed: s.seed, real: s.real, host: s.host, target: s.target ?? 'broadcast' })
 export const challengeUrl = (base: string, s: QuickRunState | Challenge) => `${base.replace(/#.*$/, '')}#qr=${encodeChallenge('schedule' in s ? challengeOf(s) : s)}`
 
 // ------------------------------------------------------------------ offers
@@ -399,6 +457,11 @@ function setupQuestion(s: QuickRunState, iv: QRInterview) {
   const line = redLine(iv.guest)
   if (base.includes(line) && line !== iv.readMove && rng.chance(0.45)) iv.cues.push(WARN[line])
   else if (special === 'story') iv.cues.push(STORY_CUE)
+  // the bold gamble, at most once an episode, never in the Legend's final
+  if (!iv.final && !iv.boldUsed && iv.q === iv.boldAt && iv.q < iv.total) {
+    iv.options.push('bold')
+    iv.questions.bold = fill(r(s.seed, 'bold-q', s.week, iv.q).pick(BOLD_ASK), iv)
+  }
 }
 
 function opener(g: QRGuest, iv: QRInterview, rng: Rng): string {
@@ -416,11 +479,16 @@ function startInterview(s: QuickRunState, guest: QRGuest, final: boolean) {
     opener: '', topic: topicLabel(rng.pick(guest.topics)), rapport: guest.returning ? 2 : guest.referredBy ? 1 : 0, hookDropped: false, storyTold: false, headStart: 0, headStartWhy: [],
   }
   iv.opener = opener(guest, iv, rng)
+  const b = r(s.seed, 'bold', s.week, s.legendAttempts)
+  iv.boldAt = !final && b.chance(0.7) ? b.int(1, 2) : -1
+  iv.boldUsed = false
+  if (has(s, 'headphones')) iv.rapport += 1
   if (final) {
     const why: string[] = []
     if (s.episodes.some((e) => !e.final && e.clip)) why.push('You’ve had a clip go viral')
     if (s.listeners > 0 && s.loyal / s.listeners >= 0.25) why.push('Your fans are loyal')
     if (s.alumni.length >= 4) why.push(`${s.alumni.length} past guests vouch for you`)
+    if ((s.spots ?? 0) >= 2) why.push(`You’ve been a guest on ${s.spots} shows`)
     iv.headStart = why.length
     iv.headStartWhy = why
   }
@@ -431,7 +499,7 @@ function startInterview(s: QuickRunState, guest: QRGuest, final: boolean) {
 
 function basicReply(g: QRGuest, iv: QRInterview, move: QRMove, mood: Mood, rng: Rng): string {
   if (g.real) {
-    const p = g.legend ? LEGEND_PERSON : REAL_PEOPLE.find((x) => `real:${x.key}` === g.id)
+    const p = REAL_BY_KEY.get(g.id.replace(/^real:/, ''))
     if (!p) return fill(rng.pick(SAFE[mood]), iv)
     // contested pushes get an in-character deflection; nothing is put in their mouth
     if (move === 'tough' && mood === 'bad') return fill(rng.pick(p.deflect), iv)
@@ -462,13 +530,14 @@ function reply(s: QuickRunState, iv: QRInterview, move: QROption, mood: Mood, rn
       const arc = g.arc && g.arc !== 'passion' && !g.real ? ARC_BY_ID.get(g.arc) : null
       if (arc) return arc[mood]
       if (g.real) {
-        const p = g.legend ? LEGEND_PERSON : REAL_PEOPLE.find((x) => `real:${x.key}` === g.id)
+        const p = REAL_BY_KEY.get(g.id.replace(/^real:/, ''))
         const base = fill(rng.pick(PASSION[mood]), iv)
         return mood === 'good' && p ? `${base} ${fill(rng.pick(p.lines), iv)}` : base
       }
       return fill(rng.pick(PASSION[mood]), iv)
     }
     case 'callback': return fill(rng.pick(LEGEND_CALLBACK_REPLY[mood]), iv, { best: bestEpisode(s)?.guest.name ?? 'that' })
+    case 'bold': return basicReply(g, iv, 'warm', mood, rng)
     default: return basicReply(g, iv, move, mood, rng)
   }
 }
@@ -480,18 +549,19 @@ function ask(s: QuickRunState, move: QROption): string | null {
   const iv = s.interview
   if (!iv || iv.bombshell) return 'Not now.'
   if (!iv.options.includes(move)) return 'That question isn’t on the card.'
+  if (move === 'bold') return askBold(s, iv)
   const rng = r(s.seed, 'ask', s.week, s.legendAttempts, iv.q, move)
   let mood: Mood
   if (move === 'recover') mood = 'ok'
   else {
     const sc = isBasic(move) ? moveScore(s, iv, move) : specialScore(s, iv, move)
     const pGood = clamp(0.42 + 0.5 * sc, 0.06, 0.92)
-    const pBad = clamp(0.22 - 0.45 * sc, 0.04, 0.75)
+    const pBad = clamp(0.22 - 0.45 * sc - (has(s, 'soundproof') ? 0.05 : 0), 0.03, 0.75)
     const roll = rng.next()
     mood = roll < pGood ? 'good' : roll > 1 - pBad ? 'bad' : 'ok'
   }
   const story = move === 'story'
-  const clipChance = 0.14 + iv.guest.play * 0.1 + host(s).clipBonus + (story ? 0.25 : 0) + (move === 'follow' ? 0.06 : 0)
+  const clipChance = 0.14 + iv.guest.play * 0.1 + host(s).clipBonus + (story ? 0.25 : 0) + (move === 'follow' ? 0.06 : 0) + (iv.clipBoost ?? 0) + (has(s, 'camera') ? 0.06 : 0)
   const clip = mood === 'good' && rng.chance(clipChance)
   let text = reply(s, iv, move, mood, rng)
   iv.rapport = move === 'recover' ? Math.max(iv.rapport, 0) + 1 : Math.max(-2, iv.rapport + RAPPORT[mood] + (story && mood !== 'bad' ? 1 : 0))
@@ -504,13 +574,44 @@ function ask(s: QuickRunState, move: QROption): string | null {
   }
   if (story) iv.storyTold = true
   const points = POINTS[mood] + (clip ? 2 : 0) + (story && mood === 'good' ? 2 : 0)
-  const turn: QRTurn = { move, question: iv.questions[move]!, mood, reply: text, points, clip, rapport: iv.rapport, ...(hook ? { hook } : {}), ...(story ? { story } : {}) }
+  const turn: QRTurn = { move, question: iv.questions[move]!, mood, reply: text, points, clip, rapport: iv.rapport, ...(hook ? { hook } : {}), ...(story ? { story } : {}), ...(clip ? { views: clipViews(s, iv) } : {}) }
   iv.turns.push(turn)
   iv.q++
   // fictional guests only: a live bombshell, once, on the middle question
   if (!iv.guest.real && !iv.final && iv.q === 2 && iv.guest.drama > 0 && rng.chance(iv.guest.drama * 0.55)) {
     iv.bombshell = rng.pick(BOMBSHELLS).replace('{name}', first(iv.guest)).replace('{rival}', rng.pick(FICTION_RIVALS))
     return null
+  }
+  if (iv.q >= iv.total) finishInterview(s)
+  else setupQuestion(s, iv)
+  return null
+}
+
+/** How many people watched a clip: grows with the guest's fame and your audience. */
+function clipViews(s: QuickRunState, iv: QRInterview): number {
+  const base = fanbase(iv.guest.fame) * 9 + s.listeners * 4
+  const v = base * (0.6 + r(s.seed, 'views', s.week, s.legendAttempts, iv.q).next() * 1.1)
+  return Math.round(v / 100) * 100
+}
+
+/** The bold question: it lands (big points, a guaranteed clip) or the interview ends on the spot. */
+function askBold(s: QuickRunState, iv: QRInterview): string | null {
+  const rng = r(s.seed, 'bold-roll', s.week, iv.q)
+  const pGood = clamp(0.42 + clamp(iv.rapport, 0, 5) * 0.05 + (s.host === 'firebrand' ? 0.08 : s.host === 'comic' ? 0.04 : 0), 0.25, 0.7)
+  const good = rng.chance(pGood)
+  iv.boldUsed = true
+  const protectedGuest = iv.guest.real || !!iv.guest.legend
+  const question = iv.questions.bold!
+  if (good) {
+    iv.rapport = Math.max(-2, iv.rapport + 2)
+    const turn: QRTurn = { move: 'bold', question, mood: 'good', reply: `${rng.pick(BOLD_GOOD)} ${basicReply(iv.guest, iv, 'warm', 'good', rng)}`, points: 5, clip: true, rapport: iv.rapport }
+    iv.q++
+    turn.views = clipViews(s, iv)
+    iv.turns.push(turn)
+  } else {
+    iv.rapport = Math.max(-2, iv.rapport - 2)
+    iv.turns.push({ move: 'bold', question, mood: 'bad', reply: rng.pick(protectedGuest ? BOLD_WRAP : BOLD_WALKOUT), points: -2, clip: false, rapport: iv.rapport, walkout: true })
+    iv.q = iv.total
   }
   if (iv.q >= iv.total) finishInterview(s)
   else setupQuestion(s, iv)
@@ -527,7 +628,7 @@ function bombshell(s: QuickRunState, choice: 'check' | 'ride'): string | null {
     const good = r(s.seed, 'bomb', s.week).chance(0.45 + (s.host === 'firebrand' ? 0.15 : 0) + clamp(iv.rapport, 0, 4) * 0.04)
     last.bombshell = good ? 'rode-good' : 'rode-bad'
     last.points += good ? 4 : -3
-    if (good) last.clip = true
+    if (good) { last.clip = true; last.views = clipViews(s, iv) }
   }
   iv.bombshell = null
   if (iv.q >= iv.total) finishInterview(s)
@@ -542,16 +643,18 @@ const REFERRAL_CHANCE: Record<Tier, number> = { 0: 0.75, 1: 0.5, 2: 0.15, 3: 0.3
 
 function finishInterview(s: QuickRunState) {
   const iv = s.interview!
-  const turnPts = iv.turns.reduce((a, t) => a + t.points, 0)
+  const turnPts = iv.turns.reduce((a, t) => a + t.points, 0) + (iv.eventPts ?? 0)
   const points = turnPts + iv.headStart
   const clip = iv.turns.some((t) => t.clip)
   const story = iv.turns.some((t) => t.story && t.mood !== 'bad')
+  const views = Math.max(0, ...iv.turns.map((t) => t.views ?? 0)) || undefined
+  const walkout = iv.turns.some((t) => t.walkout) || undefined
   const g = iv.guest
   const tier: Tier = g.tier ?? 1
   if (iv.final) {
     s.legendAttempts++
     const landed = points >= QR_FINAL_PASS
-    s.episodes.push({ week: s.week, guest: pick(g), final: true, turns: iv.turns, points, gained: 0, clip, result: landed ? 'hit' : 'miss', story, topic: iv.topic })
+    s.episodes.push({ week: s.week, guest: pick(g), final: true, turns: iv.turns, points, gained: 0, clip, result: landed ? 'hit' : 'miss', story, topic: iv.topic, views })
     s.interview = null
     if (landed) { s.phase = 'over'; s.result = { landed: true, week: s.week, grade: gradeFor(s.week) }; return }
     s.nextLegendWeek = s.week + QR_RETRY_WEEKS
@@ -567,7 +670,7 @@ function finishInterview(s: QuickRunState) {
   const q = turnPts / (QR_QUESTIONS * 3)
   let gained = 0
   if (turnPts <= 0) gained = -Math.round((s.listeners - s.loyal) * (tier === 2 ? 0.1 : 0.06))
-  else gained = Math.round(fanbase(g.fame) * q * 0.9 + s.listeners * 0.3 * q + (clip ? fanbase(g.fame) * 0.5 + s.listeners * 0.15 : 0) + (story ? fanbase(g.fame) * 0.15 : 0))
+  else gained = Math.round((fanbase(g.fame) * q * 0.9 + s.listeners * 0.3 * q + (clip ? fanbase(g.fame) * 0.5 + s.listeners * 0.15 : 0) + (story ? fanbase(g.fame) * 0.15 : 0)) * (has(s, 'mic') ? 1.1 : 1))
   s.listeners = Math.max(100, s.listeners + gained)
   const loyalGained = gained > 0 ? Math.round(gained * LOYAL_SHARE[tier]) : 0
   s.loyal = Math.min(s.listeners, s.loyal + loyalGained)
@@ -581,7 +684,7 @@ function finishInterview(s: QuickRunState) {
   }
   s.loyal = Math.min(s.loyal, s.listeners)
   const result: QREpisode['result'] = turnPts >= 5 ? 'hit' : turnPts >= 2 ? 'ok' : 'miss'
-  s.episodes.push({ week: s.week, guest: pick(g), final: false, turns: iv.turns, points, gained, clip, result, story, topic: iv.topic })
+  s.episodes.push({ week: s.week, guest: pick(g), final: false, turns: iv.turns, points, gained, clip, result, story, topic: iv.topic, ...(views ? { views } : {}), ...(walkout ? { walkout } : {}) })
   s.interview = null
   if (!s.legendUnlocked && s.listeners >= QR_LEGEND_AT) s.legendUnlocked = true
   // what next week brings: a referral to a bigger name, or a favourite coming back
@@ -606,8 +709,10 @@ function finishInterview(s: QuickRunState) {
     }
   }
   const studioAfter = studioLevel(s.listeners)
+  const cash = earnings(s, result)
+  s.cash = (s.cash ?? 0) + cash
   s.recap = {
-    gained, news, newsEffect, legendCall: legendReady(s, s.week + 1), churn, loyalGained, wordOfMouth,
+    gained, news, newsEffect, legendCall: legendReady(s, s.week + 1), churn, loyalGained, wordOfMouth, cash,
     studioUp: studioAfter > studioBefore ? STUDIO_LEVELS[studioAfter - 1]!.name : null, referral, returning,
   }
   s.phase = 'recap'
@@ -629,6 +734,72 @@ const pick = (g: QRGuest): QREpisode['guest'] => ({ id: g.id, name: g.name, real
 /** The Legend's producer is on the line (shown during the pick phase of that week). */
 export const legendReady = (s: QuickRunState, week = s.week) => s.legendUnlocked && week >= s.nextLegendWeek && week <= QR_WEEKS
 
+export const has = (s: Pick<QuickRunState, 'gear'>, id: QRGear['id']) => !!s.gear?.includes(id)
+
+/** What an episode earns: ads grow with the audience, and a hit brings a bonus. */
+function earnings(s: QuickRunState, result: QREpisode['result']): number {
+  return Math.round((80 + s.listeners * 0.04 + (result === 'hit' ? 150 : result === 'ok' ? 50 : 0)) / 10) * 10
+}
+
+/** Can you go on someone else's show this week? Not in the last week, and not too often. */
+export const canGuestSpot = (s: QuickRunState) => s.phase === 'pick' && s.week < QR_WEEKS && s.week - (s.lastSpot ?? -9) >= QR_SPOT_GAP
+/** The show inviting you this week. */
+export const spotShow = (s: Pick<QuickRunState, 'seed' | 'week'>) => r(s.seed, 'spot-show', s.week).pick(GUEST_SHOWS)
+/** Roughly how many listeners a guest spot brings (for the card). */
+export const spotEstimate = (s: QuickRunState) => Math.round(s.listeners * 0.16 + 1_200)
+
+/** You are the guest this week: their audience hears you, and you skip hosting your own episode. */
+function guestSpot(s: QuickRunState): string | null {
+  if (!canGuestSpot(s)) return 'You can’t be a guest again so soon.'
+  const rng = r(s.seed, 'spot', s.week)
+  const show = spotShow(s)
+  const good = rng.chance(0.6 + Math.min(0.2, s.episodes.filter((e) => e.result === 'hit').length * 0.03))
+  const studioBefore = studioLevel(s.listeners)
+  const churn = Math.round((s.listeners - s.loyal) * QR_CHURN)
+  const wordOfMouth = Math.round(s.loyal * QR_WORD_OF_MOUTH)
+  s.listeners = Math.max(100, s.listeners - churn + wordOfMouth)
+  const gained = Math.round(spotEstimate(s) * (good ? 1.25 : 0.55))
+  s.listeners += gained
+  const loyalGained = Math.round(gained * 0.2)
+  s.loyal = Math.min(s.listeners, s.loyal + loyalGained)
+  s.spots = (s.spots ?? 0) + 1
+  s.lastSpot = s.week
+  const cash = 250
+  s.cash = (s.cash ?? 0) + cash
+  s.episodes.push({ week: s.week, guest: { id: `spot:${s.week}`, name: show, real: false, fame: 0, title: 'You were the guest' }, final: false, turns: [], points: good ? 3 : 1, gained, clip: false, result: good ? 'hit' : 'ok', spot: true })
+  if (!s.legendUnlocked && s.listeners >= QR_LEGEND_AT) s.legendUnlocked = true
+  s.bonus = null
+  const studioAfter = studioLevel(s.listeners)
+  s.recap = { gained, news: null, newsEffect: 0, legendCall: legendReady(s, s.week + 1), churn, loyalGained, wordOfMouth, cash, spot: { show, good }, studioUp: studioAfter > studioBefore ? STUDIO_LEVELS[studioAfter - 1]!.name : null, referral: null, returning: null }
+  s.phase = 'recap'
+  return null
+}
+
+/** One tap on the surprise: roll the odds, apply the effect, and start the interview. */
+function resolveEvent(s: QuickRunState, choice: 0 | 1): string | null {
+  const ev = s.event ? QR_EVENT_BY_ID.get(s.event.id) : null
+  const picked = s.event ? offers(s)[s.event.index] : null
+  if (!ev || !picked) { s.event = null; s.phase = 'pick'; return null }
+  const c = ev.choices[choice === 1 ? 1 : 0]
+  const rng = r(s.seed, 'event-roll', s.week, choice)
+  const ok = c.odds >= 1 || rng.chance(c.odds)
+  const fx: QREventEffect = ok ? c.win : (c.lose ?? {})
+  let guest = picked
+  if (fx.swap === 'friend') {
+    const f = fictional(rng, clamp(picked.fame - 5, 20, 90), 950 + s.week)
+    guest = { ...f, tier: picked.tier ?? 1 }
+  }
+  s.event = null
+  startInterview(s, guest, false)
+  const iv = s.interview!
+  iv.eventPts = fx.pts ?? 0
+  iv.rapport = Math.max(-2, iv.rapport + (fx.trust ?? 0))
+  iv.clipBoost = fx.clipBoost ?? 0
+  if (fx.questions) iv.total = Math.max(2, iv.total + fx.questions)
+  iv.eventNote = { icon: ev.icon, text: ok ? c.good : (c.bad ?? c.good), good: ok }
+  return null
+}
+
 function endSeason(s: QuickRunState) {
   s.phase = 'over'
   s.interview = null
@@ -645,12 +816,30 @@ export function quickApply(prev: QuickRunState, a: QRAction): { state: QuickRunS
       const g = offers(s)[a.index]
       if (!g) { error = 'No such guest.'; break }
       if (!canBook(s, g)) { error = `${g.name} needs ${requiredListeners(g.fame).toLocaleString('en-US')} listeners first.`; break }
+      if (s.week === eventWeek(s.seed)) {
+        // once a run: a surprise before the red light. Embarrassing ones are for fictional guests only.
+        const pool = QR_EVENTS.filter((e) => !e.fictionalOnly || (!g.real && !g.legend))
+        s.event = { id: r(s.seed, 'event', s.week).pick(pool).id, index: a.index }
+        s.phase = 'event'
+        break
+      }
       startInterview(s, g, false)
+      break
+    }
+    case 'event': error = s.phase === 'event' ? resolveEvent(s, a.choice) : 'Not now.'; break
+    case 'guestSpot': error = s.phase === 'pick' ? guestSpot(s) : 'Not now.'; break
+    case 'buy': {
+      const item = QR_GEAR_BY_ID.get(a.id)
+      if (s.phase !== 'pick' || !item) { error = 'Not now.'; break }
+      if (has(s, a.id)) { error = 'You already have that.'; break }
+      if ((s.cash ?? 0) < item.price) { error = `You need $${item.price.toLocaleString('en-US')}.`; break }
+      s.cash = (s.cash ?? 0) - item.price
+      s.gear = [...(s.gear ?? []), a.id]
       break
     }
     case 'callLegend':
       if (s.phase !== 'pick' || !legendReady(s)) { error = 'The Legend isn’t taking your call yet.'; break }
-      startInterview(s, legendGuest(s.real), true)
+      startInterview(s, legendGuest(s.real, s.target), true)
       break
     case 'ask': error = s.phase === 'interview' ? ask(s, a.move) : 'Not now.'; break
     case 'bombshell': error = s.phase === 'interview' ? bombshell(s, a.choice) : 'Not now.'; break
@@ -686,7 +875,7 @@ export function restoreRun(raw: unknown): { run: QuickRunState | null; error: st
     if (!num(raw.v) || (raw.v as number) > QR_VERSION) return { run: null, error: 'Saved run is from a newer version of the game.' }
     if (!num(raw.seed) || !num(raw.week) || !num(raw.listeners) || (raw.listeners as number) < 0) return { run: null, error: 'Saved run is damaged (numbers).' }
     if ((raw.week as number) < 1 || (raw.week as number) > QR_WEEKS || !Number.isInteger(raw.week)) return { run: null, error: 'Saved run is damaged (week).' }
-    if (!['pick', 'interview', 'recap', 'over'].includes(raw.phase as string)) return { run: null, error: 'Saved run is damaged (phase).' }
+    if (!['pick', 'event', 'interview', 'recap', 'over'].includes(raw.phase as string)) return { run: null, error: 'Saved run is damaged (phase).' }
     if (!HOST_BY_ID.has(raw.host as HostStyle['id'])) return { run: null, error: 'Saved run is damaged (host).' }
     if (!Array.isArray(raw.schedule) || raw.schedule.length < QR_WEEKS || !raw.schedule.every((w) => Array.isArray(w) && w.length === 3 && w.every(guestOk))) return { run: null, error: 'Saved run is damaged (guests).' }
     if (!Array.isArray(raw.episodes)) return { run: null, error: 'Saved run is damaged (episodes).' }
@@ -710,6 +899,24 @@ export function restoreRun(raw: unknown): { run: QuickRunState | null; error: st
       }
       s.v = 2
     }
+    if (s.v < 3) {
+      // v2 -> v3: no surprise pending; an open interview has no bold question or event effects; no gear yet; the Legend is the final guest
+      s.event = null
+      s.target = 'broadcast'
+      s.cash = QR_START_CASH
+      s.gear = []
+      s.spots = 0
+      s.lastSpot = -9
+      if (s.interview) { s.interview.boldAt = -1; s.interview.boldUsed = true }
+      s.v = 3
+    }
+    if (s.phase === 'event' && (!isObj(s.event) || !QR_EVENT_BY_ID.has(s.event.id) || !offers(s)[s.event.index])) return { run: null, error: 'Saved run is damaged (event).' }
+    if (!TARGET_BY_ID.has(s.target ?? '')) s.target = 'broadcast'
+    if (!num(s.cash) || s.cash! < 0) s.cash = 0
+    if (!Array.isArray(s.gear)) s.gear = []
+    s.gear = s.gear!.filter((g) => QR_GEAR_BY_ID.has(g))
+    if (!num(s.spots)) s.spots = 0
+    if (!num(s.lastSpot)) s.lastSpot = -9
     if (!num(s.loyal) || s.loyal < 0) s.loyal = 0
     s.loyal = Math.min(s.loyal, s.listeners)
     if (s.phase === 'interview' && (!isObj(s.interview) || !guestOk(s.interview.guest) || !Array.isArray(s.interview.options) || !s.interview.options.length)) return { run: null, error: 'Saved run is damaged (interview).' }
@@ -725,20 +932,47 @@ const rPickCue = (s: QuickRunState, m: QRMove) => r(s.seed, 'cue-upgrade', s.wee
 
 // ------------------------------------------------------------------ results and sharing
 
-export interface QRSummary { title: string; record: string; row: string; best: string | null; listeners: number; loyal: number; grade: string; stories: number; studio: string }
+export interface QRSummary { title: string; record: string; row: string; best: string | null; listeners: number; loyal: number; grade: string; stories: number; studio: string; score: number; stars: number; topClip: { guest: string; views: number } | null }
 
 export function summary(s: QuickRunState): QRSummary {
-  const legendName = legendGuest(s.real).name
+  const legendName = legendGuest(s.real, s.target).name
   const regular = s.episodes.filter((e) => !e.final)
   const wins = regular.filter((e) => e.result !== 'miss').length
-  const row = s.episodes.map((e) => (e.final ? (e.result === 'hit' ? '⭐' : '❌') : e.clip && e.result === 'hit' ? '🔥' : e.result === 'hit' ? '🟩' : e.result === 'ok' ? '🟨' : '🟥')).join('')
+  const row = s.episodes.map((e) => (e.spot ? '🎤' : e.final ? (e.result === 'hit' ? '⭐' : '❌') : e.clip && e.result === 'hit' ? '🔥' : e.result === 'hit' ? '🟩' : e.result === 'ok' ? '🟨' : '🟥')).join('')
   const best = [...regular].sort((a, b) => b.gained - a.gained)[0]
   const bestText = best ? `${best.guest.name}${best.clip ? '’s clip went viral' : best.story ? ' told their story' : ' episode'} (week ${best.week}, ${signed(best.gained)})` : null
   const title = s.result?.landed ? `Landed ${legendName} in week ${s.result.week}!` : `Didn’t land ${legendName} this season`
   return {
     title, record: `${wins}-${regular.length - wins}`, row, best: bestText, listeners: s.listeners, loyal: s.loyal ?? 0, grade: s.result?.grade ?? gradeFor(null),
-    stories: regular.filter((e) => e.story).length, studio: studio(s).name,
+    stories: regular.filter((e) => e.story).length, studio: studio(s).name, score: runScore(s), stars: runStars(s), topClip: topClip(s),
   }
+}
+
+/** The episode with the most-watched clip. */
+export function topClip(s: QuickRunState): { guest: string; views: number } | null {
+  const e = [...s.episodes].filter((x) => x.views).sort((a, b) => (b.views ?? 0) - (a.views ?? 0))[0]
+  return e ? { guest: e.guest.name, views: e.views! } : null
+}
+
+/** One number to beat tomorrow: interview points, plus a big bonus for landing the Legend early. */
+export function runScore(s: QuickRunState): number {
+  const pts = s.episodes.filter((e) => !e.final).reduce((a, e) => a + Math.max(0, e.points), 0)
+  const audience = Math.round(Math.log10(Math.max(1000, s.listeners)) * 10) - 30
+  const landed = s.result?.landed ? 40 + (QR_WEEKS - (s.result.week ?? QR_WEEKS)) * 5 : 0
+  return pts + audience + landed
+}
+
+/** Stars a finished run earns toward unlocks: something every run, more for hits, stories, clips and the Legend. */
+export function runStars(s: QuickRunState): number {
+  const reg = s.episodes.filter((e) => !e.final)
+  return 1 + reg.filter((e) => e.result === 'hit').length + reg.filter((e) => e.story).length + reg.filter((e) => e.clip).length + (s.result?.landed ? 5 : 0)
+}
+
+/** Unlocks owned at a star total, the newest of each kind (what's equipped), and the next one to earn. */
+export function unlockState(stars: number): { owned: Unlock[]; mic: Unlock | null; look: Unlock | null; title: Unlock; next: Unlock | null } {
+  const owned = UNLOCKS.filter((u) => stars >= u.at)
+  const newest = (k: Unlock['kind']) => [...owned].reverse().find((u) => u.kind === k) ?? null
+  return { owned, mic: newest('mic'), look: newest('look'), title: newest('title')!, next: UNLOCKS.find((u) => stars < u.at) ?? null }
 }
 
 export function compact(n: number): string {
@@ -759,7 +993,8 @@ export function shareText(s: QuickRunState, base: string): string {
   return [
     `🎙️ Mic Mogul Quick Run${s.daily ? ` · Daily ${s.daily}${pool}` : pool}`,
     `${m.title} Grade ${m.grade}`,
-    `Record ${m.record} · ${compact(m.listeners)} listeners (${compact(m.loyal)} loyal)`,
+    `Score ${m.score} · Record ${m.record} · ${compact(m.listeners)} listeners`,
+    ...(m.topClip ? [`🔥 Top clip: ${compact(m.topClip.views)} views`] : []),
     m.row,
     ...(m.best ? [`Best moment: ${m.best}`] : []),
     s.daily ? 'Can you beat it? Same guests, same host style:' : 'Play the same season:',

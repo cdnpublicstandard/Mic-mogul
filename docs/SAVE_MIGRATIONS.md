@@ -48,3 +48,6 @@ Quick Run keeps its own saved run (not part of `GameState`). Its format went fro
 
 ## Version 20 (2.1.0)
 Interview turns gained optional `reply`, `read` and `speaker` text, and guests an optional `realKey`. Old saves need no conversion (migration 19 → 20 is a no-op).
+
+## Quick Run v3 (game 2.4.0)
+Separate from `GameState` (own key `mic-mogul/quickrun/current`). v2 → v3 adds `event` (null), `target` ('broadcast'), `cash` (300), `gear` ([]), `spots` (0), `lastSpot` (-9); an open interview gets `boldAt = -1` so no bold question appears mid-way. Phase `'event'` is new and validated. Stats (`mic-mogul/quickrun/stats`) gain `stars`, `bestScore`, `bestDaily` and a `score` on daily entries; missing values read as 0. `SAVE_VERSION` (career saves) is unchanged.

@@ -3,8 +3,9 @@
  * Usage: npx tsx scripts/qr-sim.ts [runs=400] [real=1]
  * Policies are crude stand-ins for players, used to compare strategies, not to predict people.
  */
-import { canBook, legendReady, newQuickRun, offers, quickApply, type QRAction, type QROption, type QuickRunState } from '../src/engine/quickRun'
+import { canBook, canGuestSpot, has, legendReady, newQuickRun, offers, quickApply, type QRAction, type QROption, type QuickRunState } from '../src/engine/quickRun'
 import { HOST_STYLES } from '../src/engine/content/quickRun'
+import { QR_GEAR } from '../src/engine/content/quickRunExtras'
 import { Rng } from '../src/engine/rng'
 
 type Policy = 'random' | 'smallest-random' | 'cue-big' | 'small-smart' | 'smart'
@@ -12,9 +13,16 @@ const POLICIES: Policy[] = ['random', 'smallest-random', 'cue-big', 'small-smart
 
 function choose(p: Policy, s: QuickRunState, rng: Rng): QRAction {
   if (s.phase === 'recap') return { type: 'next' }
+  if (s.phase === 'event') return { type: 'event', choice: rng.chance(0.5) ? 0 : 1 }
   if (s.phase === 'pick') {
     if (legendReady(s) && p !== 'random') return { type: 'callLegend' }
     if (legendReady(s) && rng.chance(0.5)) return { type: 'callLegend' }
+    if (p !== 'random' && p !== 'smallest-random') {
+      const buy = QR_GEAR.find((g) => !has(s, g.id) && (s.cash ?? 0) >= g.price)
+      if (buy) return { type: 'buy', id: buy.id }
+    }
+    if (p === 'smart' && canGuestSpot(s) && s.week >= 2 && s.week <= 6) return { type: 'guestSpot' }
+    if (p === 'random' && canGuestSpot(s) && rng.chance(0.2)) return { type: 'guestSpot' }
     const os = offers(s).map((g, index) => ({ g, index })).filter((x) => canBook(s, x.g))
     const bonus = os.find((x) => x.g.tier === 3)
     const base = os.filter((x) => x.g.tier !== 3)

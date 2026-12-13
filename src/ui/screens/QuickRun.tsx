@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { useGame } from '../../store/game'
 import { today, useQuickRun } from '../../store/quickRun'
 import {
-  QR_FINAL_PASS, QR_LEGEND_AT, QR_RETRY_WEEKS, QR_WEEKS, canBook, challengeUrl, compact, dailyHost, dailySeed, fanbase, legendGuest, legendReady, offers, requiredListeners, shareText, signed, studio, summary,
-  type Challenge, type QRGuest, type QROption, type QRTurn, type QuickRunState,
+  QR_FINAL_PASS, QR_LEGEND_AT, QR_RETRY_WEEKS, QR_TARGETS, QR_WEEKS, canBook, canGuestSpot, challengeUrl, compact, dailyHost, dailySeed, dailyTarget, fanbase, has, legendGuest, legendReady, offers, requiredListeners, shareText, signed, spotEstimate, spotShow, studio, summary, unlockState,
+  type Challenge, type QREpisode, type QRGuest, type QROption, type QRTurn, type QuickRunState,
 } from '../../engine/quickRun'
 import { HOST_BY_ID, HOST_STYLES, MOVE_INFO, SPECIAL_INFO, type QRMove } from '../../engine/content/quickRun'
 import { QUIRK_BY_ID } from '../../engine/content/quickRunStories'
+import { BOLD_INFO, QR_EVENT_BY_ID, QR_GEAR } from '../../engine/content/quickRunExtras'
+import type { CareerTargetId } from '../../engine/content/careerTargets'
 import { REAL_PEOPLE_NOTICE } from '../../engine/content/realPeople'
 import { hashSeed } from '../../engine/rng'
 import { visualPath } from '../visualAssets'
@@ -22,7 +24,7 @@ const MOOD_UI: Record<QRTurn['mood'], { label: string; cls: string; icon: string
   ok: { label: 'Solid', cls: 'border-line bg-panel2', icon: '👍' },
   bad: { label: 'Flopped', cls: 'border-bad/70 bg-bad/10', icon: '😬' },
 }
-const optionInfo = (m: QROption) => (m in MOVE_INFO ? { ...MOVE_INFO[m as QRMove], hint: '' } : SPECIAL_INFO[m as keyof typeof SPECIAL_INFO])
+const optionInfo = (m: QROption) => (m === 'bold' ? BOLD_INFO : m in MOVE_INFO ? { ...MOVE_INFO[m as QRMove], hint: '' } : SPECIAL_INFO[m as keyof typeof SPECIAL_INFO])
 
 export function QuickRunScreen() {
   const run = useQuickRun((s) => s.run)
@@ -51,20 +53,24 @@ function QuickSetup() {
   const date = today()
   const [daily, setDaily] = useState(true)
   const [real, setReal] = useState(true)
+  const [pickTarget, setPickTarget] = useState<CareerTargetId>('broadcast')
+  const [choosing, setChoosing] = useState(false)
   const doneToday = stats.daily[date]
-  const legend = legendGuest(real).name
+  const target = daily ? dailyTarget(date) : pickTarget
+  const dream = legendGuest(real, target)
+  const legend = dream.name
   const todayHost = HOST_BY_ID.get(dailyHost(date))!
   const go = (host: (typeof HOST_STYLES)[number]['id']) => {
     const seed = daily ? dailySeed(date) : hashSeed(`quick:${Date.now()}:${Math.random()}`)
-    start({ seed, real, host, daily: daily ? date : null })
+    start({ seed, real, host, daily: daily ? date : null, target })
   }
+  const un = unlockState(stats.stars ?? 0)
   return (
     <>
       <div className="mb-2 flex items-center justify-between">
         <Button variant="ghost" size="sm" onClick={() => setMenu('main')}>← Menu</Button>
         <span className="flex items-center gap-2 text-xs text-muted">
-          {stats.runs > 0 && <span>Landed {stats.landed}/{stats.runs}{stats.bestWeek ? ` · best wk ${stats.bestWeek}` : ''}</span>}
-          {(stats.streak ?? 0) > 1 && <span title="Days in a row you played the daily">🔥 {stats.streak}</span>}
+          <span className="font-bold text-ink" title={`Your title: ${un.title.name}`}>{un.title.icon} {un.title.name}</span>
           <SoundMotion />
         </span>
       </div>
@@ -73,16 +79,36 @@ function QuickSetup() {
       <StudioStage listeners={1000} live={false} host={{ icon: daily ? todayHost.icon : '🎙️', name: 'you' }} />
       <div className="text-center">
         <h1 className="text-4xl font-black tracking-tight">Quick Run</h1>
-        <p className="mt-1 text-base">Land <b className="text-accent">{legend}</b> in {QR_WEEKS} weeks</p>
+        <button onClick={() => !daily && setChoosing(!choosing)} disabled={daily} aria-label={daily ? `Today’s dream guest: ${legend}` : `Dream guest: ${legend}. Change`} className="mx-auto mt-2 flex items-center gap-2 rounded-full border-2 border-accent/60 bg-panel py-1 pl-1 pr-3 text-left">
+          <GuestFace guest={dream} expr="happy" size={40} />
+          <span className="leading-tight"><span className="block text-[10px] font-bold uppercase tracking-wide text-muted">🎯 {daily ? 'Today’s dream guest' : 'Dream guest'}</span><b className="text-accent">{legend}</b> <span className="text-sm">in {QR_WEEKS} weeks</span></span>
+          {!daily && <span aria-hidden className="text-muted">{choosing ? '▲' : '▼'}</span>}
+        </button>
       </div>
-      <div aria-label={`Book guests, nail the interview, grow to ${compact(QR_LEGEND_AT)} listeners, land the Legend`} className="my-4 flex items-center justify-center gap-1.5 text-3xl">
+      {choosing && !daily && (
+        <div className="qr-in mt-2 grid grid-cols-5 gap-1.5" role="radiogroup" aria-label="Dream guest">
+          {QR_TARGETS.map((t) => { const g = legendGuest(real, t); return (
+            <button key={t} role="radio" aria-checked={t === pickTarget} aria-label={g.name} title={g.name} onClick={() => { setPickTarget(t); setChoosing(false) }} className={cx('flex flex-col items-center rounded-xl border-2 p-1', t === pickTarget ? 'border-accent bg-panel' : 'border-transparent')}>
+              <GuestFace guest={g} expr="happy" size={44} />
+              <span className="mt-0.5 w-full truncate text-center text-[10px] font-bold">{g.name.split(' ').at(-1)}</span>
+            </button>
+          ) })}
+        </div>
+      )}
+      <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5 text-sm font-bold">
+        <span className="rounded-full bg-panel px-2.5 py-1" title="Stars from your runs" aria-label={`${stats.stars ?? 0} stars`}>⭐ {stats.stars ?? 0}</span>
+        {(stats.streak ?? 0) > 0 && <span className="rounded-full bg-panel px-2.5 py-1" title="Days in a row you played the daily" aria-label={`${stats.streak}-day streak`}>🔥 {stats.streak}</span>}
+        {(stats.bestScore ?? 0) > 0 && <span className="rounded-full bg-panel px-2.5 py-1" title="Your best score" aria-label={`Best score ${stats.bestScore}`}>🏅 {stats.bestScore}</span>}
+        {un.next && <span className="flex items-center gap-1 rounded-full bg-panel px-2.5 py-1" title={`Next unlock: ${un.next.name} at ${un.next.at} stars`} aria-label={`Next unlock ${un.next.name} at ${un.next.at} stars`}>🎁 {un.next.icon}<span className="h-1.5 w-10 overflow-hidden rounded-full bg-panel2"><span className="block h-full bg-accent" style={{ width: `${Math.min(100, ((stats.stars ?? 0) / un.next.at) * 100)}%` }} /></span></span>}
+      </div>
+      <div aria-label={`Book guests, nail the interview, grow to ${compact(QR_LEGEND_AT)} listeners, land the Legend`} className="my-3 flex items-center justify-center gap-1.5 text-3xl">
         <span aria-hidden title="Book a guest">🎟️</span><span aria-hidden className="text-base text-muted">›</span>
         <span aria-hidden title="Ask the right thing">🎤</span><span aria-hidden className="text-base text-muted">›</span>
         <span aria-hidden title="Grow your audience">📈</span><span aria-hidden className="text-base text-muted">›</span>
         <span aria-hidden title={`${compact(QR_LEGEND_AT)} listeners: the Legend calls`}>📞</span><span aria-hidden className="text-base text-muted">›</span>
         <span aria-hidden title="Land the interview">🏆</span>
       </div>
-      {daily && doneToday && <p className="mb-3 rounded-xl border border-line bg-panel2 p-2 text-center text-sm">✅ Today: <b>{doneToday.grade}</b> {doneToday.row}</p>}
+      {daily && doneToday && <p className="mb-3 rounded-xl border border-line bg-panel2 p-2 text-center text-sm">✅ Today: <b>{doneToday.grade}</b>{doneToday.score !== undefined ? ` · ${doneToday.score} pts` : ''} {doneToday.row}</p>}
       {daily ? (
         <>
           <Button variant="primary" className="qr-pop w-full flex-col gap-0 rounded-2xl py-4 text-xl font-black shadow-lg" onClick={() => go(todayHost.id)}>
@@ -127,11 +153,12 @@ function RealNote() {
 
 function InviteCard({ invite, onPlay, onDismiss }: { invite: Challenge; onPlay: () => void; onDismiss: () => void }) {
   const h = HOST_BY_ID.get(invite.host)!
+  const dream = legendGuest(invite.real, invite.target)
   return (
     <div className="qr-in mb-3 rounded-2xl border-2 border-accent2 bg-panel p-3 text-center">
       <div className="text-sm font-black">🎯 You’ve been challenged!</div>
       <p className="my-2 text-3xl" aria-label={`${h.name}, ${invite.real ? 'real people and fictional cast' : 'fictional cast'}`}>{h.icon} {invite.real ? '🌍' : '🎭'}{invite.daily ? ' 📅' : ' 🎲'}</p>
-      <p className="mb-2 text-xs text-muted">{h.name} · Same guests. Beat their score.</p>
+      <p className="mb-2 text-xs text-muted">{h.name} · 🎯 {dream.name} · Same guests. Beat their score.</p>
       <div className="grid grid-cols-2 gap-2"><Button variant="primary" onClick={onPlay}>Play this challenge</Button><Button onClick={onDismiss}>No thanks</Button></div>
     </div>
   )
@@ -143,7 +170,7 @@ function TopBar({ run }: { run: QuickRunState }) {
   const setMenu = useGame((s) => s.setMenu)
   const [confirm, setConfirm] = useState(false)
   const pct = Math.min(100, (run.listeners / QR_LEGEND_AT) * 100)
-  const legend = legendGuest(run.real)
+  const legend = legendGuest(run.real, run.target)
   return (
     <div className="sticky top-0 z-10 -mx-3 mb-2 border-b border-line bg-bg/95 px-3 pb-2 pt-1 backdrop-blur sm:-mx-4 sm:px-4">
       <div className="flex items-center justify-between text-sm">
@@ -161,7 +188,8 @@ function TopBar({ run }: { run: QuickRunState }) {
         <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-panel2" role="progressbar" aria-label={`Listeners toward ${legend.name}`} aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
           <div className={cx('h-full rounded-full transition-all duration-700', pct >= 100 ? 'bg-good' : 'bg-accent')} style={{ width: `${pct}%` }} />
         </div>
-        <span className="text-xs text-muted">{run.legendUnlocked ? '📞' : `🏆 ${compact(QR_LEGEND_AT)}`}</span>
+        <span className="flex items-center gap-1 text-xs text-muted" title={`${legend.name} calls at ${compact(QR_LEGEND_AT)} listeners`}><GuestFace guest={legend} expr="neutral" size={22} />{run.legendUnlocked ? '📞' : compact(QR_LEGEND_AT)}</span>
+        <span className="text-xs font-bold text-good" aria-label={`$${(run.cash ?? 0).toLocaleString('en-US')} to spend`}>💵{compact(run.cash ?? 0)}</span>
         <span className="text-xs font-bold" title="Loyal fans never drift away, and bring friends" aria-label={`${compact(run.loyal ?? 0)} loyal fans`}>💛 {compact(run.loyal ?? 0)}</span>
       </div>
       {save.kind !== 'ok' && <p role="status" className="mt-1 rounded bg-warn/15 px-2 py-1 text-[11px] text-warn">{save.kind === 'memory' ? '⚠️ This browser isn’t keeping saves: finish the run before you close the page.' : `⚠️ ${save.message}`}</p>}
@@ -176,6 +204,7 @@ function RunView({ run }: { run: QuickRunState }) {
     <>
       <TopBar run={run} />
       {run.phase === 'pick' && <PickGuest run={run} />}
+      {run.phase === 'event' && <EventCard run={run} />}
       {run.phase === 'interview' && <Interview run={run} />}
       {run.phase === 'recap' && <Recap run={run} />}
       {error && <p role="alert" className="mt-3 text-center text-sm text-bad">{error}</p>}
@@ -201,7 +230,7 @@ function GuestCard({ run, g, i }: { run: QuickRunState; g: QRGuest; i: number })
   const badge = bonus ? (g.returning ? '🔁' : '🤝') : TIER_ICON[tier]
   const badgeName = bonus ? (g.returning ? 'Back by popular demand' : `Referred by ${g.referredBy}`) : TIER_NAME[tier]
   return (
-    <button disabled={!ok} onClick={() => act({ type: 'pick', index: i })} className={cx('qr-in relative flex w-full items-center gap-3 rounded-2xl border-2 bg-panel p-3 text-left transition', bonus ? 'border-accent2 bg-accent2/10' : 'border-line', ok ? 'hover:border-accent active:scale-[0.98]' : 'cursor-not-allowed opacity-45')} style={{ animationDelay: `${i * 0.06}s` }}>
+    <button data-testid="guest" disabled={!ok} onClick={() => act({ type: 'pick', index: i })} className={cx('qr-in relative flex w-full items-center gap-3 rounded-2xl border-2 bg-panel p-3 text-left transition', bonus ? 'border-accent2 bg-accent2/10' : 'border-line', ok ? 'hover:border-accent active:scale-[0.98]' : 'cursor-not-allowed opacity-45')} style={{ animationDelay: `${i * 0.06}s` }}>
       <span className="relative shrink-0">
         <GuestFace guest={g} expr={quirk?.id === 'nervous' ? 'nervous' : quirk?.id === 'deadpan' ? 'neutral' : 'happy'} size={64} />
         <span className="absolute -bottom-1 -right-1 rounded-full bg-bg px-0.5 text-xl leading-none" title={badgeName} aria-label={badgeName}>{badge}</span>
@@ -222,14 +251,14 @@ function GuestCard({ run, g, i }: { run: QuickRunState; g: QRGuest; i: number })
 
 function PickGuest({ run }: { run: QuickRunState }) {
   const act = useQuickRun((s) => s.act)
-  const legend = legendGuest(run.real)
+  const legend = legendGuest(run.real, run.target)
   return (
     <>
       <StudioStage listeners={run.listeners} live={false} host={HOST_BY_ID.get(run.host)!} guest={null} />
       {legendReady(run) && (
         <div className="qr-pop mb-4 rounded-2xl border-2 border-[#f5b301] bg-[#f5b301]/10 p-4 text-center">
-          <div aria-hidden className="qr-bob text-5xl">📞</div>
-          <div className="text-xl font-black">{legend.name} is calling!</div>
+          <div className="qr-bob mx-auto w-fit"><GuestFace guest={legend} expr="happy" size={72} /></div>
+          <div className="mt-1 text-xl font-black">📞 {legend.name} is calling!</div>
           <p className="mb-3 text-sm text-muted">5 questions · need {QR_FINAL_PASS} points · miss = wait {QR_RETRY_WEEKS} weeks</p>
           <Button variant="primary" className="w-full py-3 text-lg font-black" onClick={() => act({ type: 'callLegend' })}>Take the interview</Button>
           <p className="mt-2 text-xs text-muted">or book one more guest ↓</p>
@@ -240,7 +269,80 @@ function PickGuest({ run }: { run: QuickRunState }) {
         {offers(run).map((g, i) => <GuestCard key={g.id + i} run={run} g={g} i={i} />)}
       </div>
       <p className="mt-2 text-center text-xs text-muted" aria-label="Key">🌱 easy · 📈 fair · ⭐ big but tough · 🤝 favour</p>
+      {canGuestSpot(run) && (
+        <button data-testid="guest-spot" onClick={() => act({ type: 'guestSpot' })} className="qr-in mt-3 flex w-full items-center gap-3 rounded-2xl border-2 border-dashed border-accent2 bg-accent2/10 p-3 text-left active:scale-[0.98]">
+          <span aria-hidden className="text-4xl">🎙️</span>
+          <span className="min-w-0 flex-1"><span className="block font-black">Be the guest on {spotShow(run)}</span><span className="text-sm">Skip your show this week · <b className="text-good">~+{compact(spotEstimate(run))} 🎧</b></span></span>
+        </button>
+      )}
+      <Shop run={run} />
     </>
+  )
+}
+
+/** Gear: one tap to buy, kept for the run. */
+function Shop({ run }: { run: QuickRunState }) {
+  const act = useQuickRun((s) => s.act)
+  return (
+    <div className="mt-3">
+      <h3 className="mb-1 text-center text-xs font-bold uppercase tracking-wide text-muted">🛒 Gear · 💵 ${(run.cash ?? 0).toLocaleString('en-US')}</h3>
+      <div className="grid grid-cols-4 gap-1.5">
+        {QR_GEAR.map((g) => {
+          const owned = has(run, g.id)
+          const afford = (run.cash ?? 0) >= g.price
+          return (
+            <button key={g.id} data-testid="gear" disabled={owned || !afford} onClick={() => act({ type: 'buy', id: g.id })} title={`${g.name}: ${g.effect}`} aria-label={`${g.name}, ${g.effect}, ${owned ? 'owned' : `$${g.price}`}`}
+              className={cx('flex flex-col items-center rounded-xl border-2 p-1.5 text-center transition', owned ? 'border-good bg-good/10' : afford ? 'qr-pop border-accent bg-panel active:scale-95' : 'border-line bg-panel opacity-50')}>
+              <span aria-hidden className="text-2xl">{g.icon}</span>
+              <span className="text-[10px] font-bold leading-tight">{g.name}</span>
+              <span className={cx('text-[11px] font-black', owned ? 'text-good' : 'text-muted')}>{owned ? '✓' : `$${compact(g.price)}`}</span>
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+/** The surprise of the run: one card, two big choices. */
+function EventCard({ run }: { run: QuickRunState }) {
+  const act = useQuickRun((s) => s.act)
+  const ev = QR_EVENT_BY_ID.get(run.event!.id)!
+  const g = offers(run)[run.event!.index]!
+  return (
+    <div className="qr-pop text-center">
+      <StudioStage listeners={run.listeners} live={false} host={HOST_BY_ID.get(run.host)!} guest={g} expr="shocked" shake beat={run.week} />
+      <div className="text-xs font-black uppercase tracking-widest text-accent2">⚡ Surprise!</div>
+      <div aria-hidden className="text-6xl">{ev.icon}</div>
+      <h2 className="mt-1 text-2xl font-black">{ev.title.replace('{name}', g.name.split(' ')[0]!)}</h2>
+      <div className="mt-4 grid grid-cols-2 gap-2">
+        {ev.choices.map((c, i) => (
+          <button key={i} data-testid="event-choice" onClick={() => act({ type: 'event', choice: i as 0 | 1 })} className="flex flex-col items-center rounded-2xl border-2 border-line bg-panel px-2 py-4 active:scale-95">
+            <span aria-hidden className="text-4xl">{c.icon}</span>
+            <span className="mt-1 font-black">{c.label}</span>
+            <span className="text-[11px] text-muted">{c.odds >= 1 ? 'safe' : 'risky'}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** A viral clip, styled like a phone video: worth a screenshot. */
+function ClipCard({ guest, views, quote, show }: { guest: QRGuest | QREpisode['guest']; views: number; quote?: string; show: string }) {
+  return (
+    <div data-testid="clip-card" className="qr-pop mx-auto my-2 w-full max-w-[16rem] overflow-hidden rounded-2xl border-2 border-[#ff3b5c] bg-black text-left text-white shadow-xl">
+      <div className="relative flex h-28 items-center justify-center bg-gradient-to-br from-[#ff3b5c]/50 via-[#7c3aed]/40 to-black">
+        <GuestFace guest={guest as QRGuest} expr="laugh" size={64} />
+        <span className="absolute left-2 top-2 rounded bg-[#ff3b5c] px-1.5 text-[10px] font-black">🔥 VIRAL</span>
+        <span aria-hidden className="absolute bottom-1 right-2 text-2xl opacity-90">▶</span>
+      </div>
+      <div className="p-2">
+        {quote && <p className="line-clamp-2 text-xs italic">“{quote}”</p>}
+        <p className="mt-1 text-lg font-black">▶ {compact(views)} views</p>
+        <p className="text-[10px] text-white/60">{show} · {guest.name}</p>
+      </div>
+    </div>
   )
 }
 
@@ -257,6 +359,7 @@ function Bubble({ t, guest }: { t: QRTurn; guest: QRGuest }) {
         </span>
         <span className="sr-only">{guest.name.split(' ')[0]}: </span>“{t.reply}”
         {t.hook && <p className="mt-1 text-xs font-bold text-accent2">🔓 They let something slip…</p>}
+        {t.walkout && <p className="mt-1 text-xs font-black text-bad">🚪 Interview over!</p>}
         {t.bombshell && <p className="mt-1 text-xs font-bold">{t.bombshell === 'checked' ? '✅ Fact-checked. Respect.' : t.bombshell === 'rode-good' ? '💥 The internet explodes!' : '📉 It backfires.'}</p>}
       </div>
     </div>
@@ -270,7 +373,7 @@ function Interview({ run }: { run: QuickRunState }) {
   const end = useRef<HTMLDivElement>(null)
   useEffect(() => { end.current?.scrollIntoView?.({ behavior: 'smooth', block: 'end' }) }, [iv.turns.length, iv.bombshell])
   useEffect(() => { if (iv.bombshell) play('gasp') }, [iv.bombshell])
-  const pts = iv.turns.reduce((a, t) => a + t.points, 0) + iv.headStart
+  const pts = iv.turns.reduce((a, t) => a + t.points, 0) + iv.headStart + (iv.eventPts ?? 0)
   const last = iv.turns.at(-1)
   const beat = iv.turns.length + (iv.bombshell ? 100 : 0)
   const reaction = iv.bombshell ? { emoji: '😱', tone: 'bad' as const } : last ? { emoji: last.story && last.mood === 'good' ? '🥹' : last.clip ? '🎬' : last.mood === 'good' ? '😂' : last.mood === 'bad' ? '😬' : '🤔', tone: last.mood } : null
@@ -286,10 +389,11 @@ function Interview({ run }: { run: QuickRunState }) {
       <div className="mb-3 flex gap-1" aria-label={`Question ${Math.min(iv.q + 1, iv.total)} of ${iv.total}`}>
         {Array.from({ length: iv.total }, (_, i) => <span key={i} className={cx('h-2 flex-1 rounded-full', i < iv.turns.length ? (iv.turns[i]!.mood === 'good' ? 'bg-good' : iv.turns[i]!.mood === 'bad' ? 'bg-bad' : 'bg-muted') : i === iv.q ? 'bg-accent' : 'bg-panel2')} />)}
       </div>
+      {iv.eventNote && !latest && <p className={cx('qr-pop mb-2 text-center text-sm font-bold', iv.eventNote.good ? 'text-good' : 'text-bad')}>{iv.eventNote.icon} {iv.eventNote.text}{iv.eventPts ? ` ${signed(iv.eventPts)}` : ''}</p>}
       {iv.final && iv.headStart > 0 && !latest && <p className="qr-pop mb-2 text-center text-sm font-bold text-[#f5b301]" title={iv.headStartWhy.join(' · ')}>⭐ Head start +{iv.headStart}</p>}
       <div className="min-h-[5.5rem]" aria-live="polite">
         {latest
-          ? <Bubble key={iv.turns.length} t={latest} guest={g} />
+          ? <><Bubble key={iv.turns.length} t={latest} guest={g} />{latest.clip && latest.views ? <ClipCard key={`c${iv.turns.length}`} guest={g} views={latest.views} quote={latest.reply} show={run.showName} /> : null}</>
           : iv.opener && <p className="qr-in mr-4 rounded-2xl rounded-bl-sm border border-line bg-panel px-3 py-2 text-[15px]"><span className="sr-only">{g.name.split(' ')[0]}: </span>“{iv.opener}”</p>}
       </div>
       {iv.bombshell ? (
@@ -314,10 +418,10 @@ function Interview({ run }: { run: QuickRunState }) {
               const info = optionInfo(m)
               const special = !(m in MOVE_INFO)
               return (
-                <button key={m} data-testid="move" title={iv.questions[m]} onClick={() => act({ type: 'ask', move: m })} className={cx('qr-in flex flex-col items-center justify-center rounded-2xl border-2 bg-panel px-2 py-3 text-center transition hover:border-accent active:scale-[0.96]', special ? 'col-span-2 border-accent2 bg-accent2/10' : 'border-line', !special && normals.length % 2 === 1 && m === normals.at(-1) && 'col-span-2')}>
+                <button key={m} data-testid="move" title={iv.questions[m]} onClick={() => act({ type: 'ask', move: m })} className={cx('qr-in flex flex-col items-center justify-center rounded-2xl border-2 bg-panel px-2 py-3 text-center transition hover:border-accent active:scale-[0.96]', m === 'bold' ? 'col-span-2 border-bad bg-bad/10' : special ? 'col-span-2 border-accent2 bg-accent2/10' : 'border-line', !special && normals.length % 2 === 1 && m === normals.at(-1) && 'col-span-2')}>
                   <span aria-hidden className="text-4xl leading-none">{info.icon}</span>
                   <span className="mt-1 text-sm font-black">{info.label}</span>
-                  {special && <span className="text-[11px] font-semibold text-accent2">{info.hint}</span>}
+                  {special && <span className={cx('text-[11px] font-semibold', m === 'bold' ? 'text-bad' : 'text-accent2')}>{info.hint}</span>}
                 </button>
               )
             })}
@@ -333,10 +437,10 @@ function Recap({ run }: { run: QuickRunState }) {
   const act = useQuickRun((s) => s.act)
   const ep = run.episodes[run.episodes.length - 1]!
   const rc = run.recap!
-  const legend = legendGuest(run.real)
+  const legend = legendGuest(run.real, run.target)
   const lastWeek = run.week >= QR_WEEKS
   useEffect(() => { if (rc.studioUp) play('studioUp') }, [rc.studioUp])
-  const head = ep.final ? { icon: '😔', text: `${legend.name.split(' ')[0]} passed… for now` } : ep.result === 'hit' ? { icon: ep.clip ? '🔥' : ep.story ? '🥹' : '🎉', text: ep.clip ? 'It went viral!' : ep.story ? 'They told you everything' : 'Banger episode!' } : ep.result === 'ok' ? { icon: '👍', text: 'Decent episode' } : rc.gained >= 0 ? { icon: '😐', text: 'Quiet episode' } : { icon: '📉', text: 'Rough episode' }
+  const head = ep.spot ? (rc.spot?.good ? { icon: '🤩', text: `You killed it on ${rc.spot.show}!` } : { icon: '🙂', text: `You were on ${rc.spot?.show ?? 'another show'}` }) : ep.walkout ? { icon: '🚪', text: 'They walked out!' } : ep.final ? { icon: '😔', text: `${legend.name.split(' ')[0]} passed… for now` } : ep.result === 'hit' ? { icon: ep.clip ? '🔥' : ep.story ? '🥹' : '🎉', text: ep.clip ? 'It went viral!' : ep.story ? 'They told you everything' : 'Banger episode!' } : ep.result === 'ok' ? { icon: '👍', text: 'Decent episode' } : rc.gained >= 0 ? { icon: '😐', text: 'Quiet episode' } : { icon: '📉', text: 'Rough episode' }
   const lv = studio(run)
   const studioImg = visualPath('studios', `level-${lv.level}`)
   const chip = 'flex items-center gap-1 rounded-full bg-panel px-2.5 py-1 text-sm font-bold'
@@ -345,10 +449,11 @@ function Recap({ run }: { run: QuickRunState }) {
       {(ep.clip || rc.studioUp) && <Confetti beat={run.week} />}
       <div aria-hidden className="qr-pop text-7xl">{head.icon}</div>
       <h2 className="mt-1 text-2xl font-black">{head.text}</h2>
-      <div className="mt-1 flex items-center justify-center gap-2 text-sm text-muted">
-        <GuestFace guest={ep.guest} expr={ep.result === 'hit' ? 'happy' : ep.result === 'miss' ? 'nervous' : 'neutral'} size={28} />
+      {!ep.spot && <div className="mt-1 flex items-center justify-center gap-2 text-sm text-muted">
+        <GuestFace guest={ep.guest as QRGuest} expr={ep.result === 'hit' ? 'happy' : ep.result === 'miss' ? 'nervous' : 'neutral'} size={28} />
         <span>{ep.guest.name}</span>
-      </div>
+      </div>}
+      {!ep.final && ep.views ? <ClipCard guest={ep.guest} views={ep.views} show={run.showName} /> : null}
       {!ep.final && (
         <>
           <div className={cx('my-3 text-5xl font-black tabular-nums', rc.gained >= 0 ? 'text-good' : 'text-bad')}><CountUp to={rc.gained} format={signed} /> <span aria-hidden className="text-3xl">🎧</span><span className="sr-only">listeners</span></div>
@@ -357,6 +462,7 @@ function Recap({ run }: { run: QuickRunState }) {
             {!!rc.wordOfMouth && <span className={chip} title="Loyal fans brought friends" aria-label={`Loyal fans brought friends ${signed(rc.wordOfMouth)}`}>🗣️ <span className="text-good">{signed(rc.wordOfMouth)}</span></span>}
             {!!rc.loyalGained && <span className={chip} title="New loyal fans" aria-label={`New loyal fans ${compact(rc.loyalGained)}`}>💛 +{compact(rc.loyalGained)}</span>}
             <span className={chip} title="Total listeners" aria-label={`Total listeners ${compact(run.listeners)}`}>🎧 {compact(run.listeners)}</span>
+            {!!rc.cash && <span className={chip} title="Earnings" aria-label={`Earned $${rc.cash}`}>💵 <span className="text-good">+${compact(rc.cash)}</span></span>}
           </div>
         </>
       )}
@@ -380,11 +486,11 @@ function Recap({ run }: { run: QuickRunState }) {
 
 function ResultCard({ run }: { run: QuickRunState }) {
   const setMenu = useGame((s) => s.setMenu)
-  const { abandon, start, stats } = useQuickRun()
+  const { abandon, start, stats, reward } = useQuickRun()
   const m = summary(run)
   const [copied, setCopied] = useState<string | null>(null)
   const landed = !!run.result?.landed
-  const legend = legendGuest(run.real)
+  const legend = legendGuest(run.real, run.target)
   const lv = studio(run)
   const share = async () => {
     const text = shareText(run, PUBLIC_URL)
@@ -398,7 +504,7 @@ function ResultCard({ run }: { run: QuickRunState }) {
       setCopied(text)
     }
   }
-  const again = () => start({ seed: hashSeed(`quick:${Date.now()}:${Math.random()}`), real: run.real, host: run.host, daily: null })
+  const again = () => start({ seed: hashSeed(`quick:${Date.now()}:${Math.random()}`), real: run.real, host: run.host, daily: null, target: run.target })
   const img = visualPath('studios', `level-${lv.level}`)
   return (
     <div className="pt-2">
@@ -412,10 +518,13 @@ function ResultCard({ run }: { run: QuickRunState }) {
           <div className="mt-3 flex items-center justify-center gap-3">
             <div><div className="text-5xl font-black">{m.grade}</div><div className="text-[10px] uppercase text-muted">grade</div></div>
             <div className="h-12 w-px bg-line" />
+            <div><div className="text-3xl font-black text-accent">{m.score}</div><div className="text-[10px] uppercase text-muted">score</div></div>
+            <div className="h-12 w-px bg-line" />
             <div><div className="text-2xl font-black">{m.record}</div><div className="text-[10px] uppercase text-muted">record</div></div>
             <div className="h-12 w-px bg-line" />
             <div><div className="text-2xl font-black">{compact(m.listeners)}</div><div className="text-[10px] uppercase text-muted">listeners</div></div>
           </div>
+          {reward?.newBest && <div className="qr-pop mx-auto mt-2 w-fit rounded-full bg-accent px-3 py-0.5 text-sm font-black text-black">🏅 NEW PERSONAL BEST!</div>}
           <div className="mt-3 break-all text-2xl tracking-wider" aria-label="Season, week by week">{m.row}</div>
           <div className="mt-3 flex flex-wrap justify-center gap-1.5 text-sm font-bold">
             <span className="rounded-full bg-black/20 px-2.5 py-1" aria-label={`${compact(m.loyal)} loyal fans`}>💛 {compact(m.loyal)}</span>
@@ -427,6 +536,15 @@ function ResultCard({ run }: { run: QuickRunState }) {
           <p className="mt-2 text-xs text-muted">{run.showName}</p>
         </div>
       </div>
+      {m.topClip && <ClipCard guest={{ id: m.topClip.guest, name: m.topClip.guest, real: run.episodes.find((e) => e.guest.name === m.topClip!.guest)?.guest.real ?? false, fame: 50, title: '' }} views={m.topClip.views} show={run.showName} />}
+      {reward && (
+        <div className="qr-pop mt-3 rounded-2xl border-2 border-accent bg-panel p-3 text-center" data-testid="reward">
+          <div className="text-2xl font-black">⭐ +{reward.stars}</div>
+          {reward.unlocked.length > 0
+            ? reward.unlocked.map((u) => <div key={u.id} className="mt-1 text-lg font-black">🎁 Unlocked: {u.icon} {u.name}!</div>)
+            : (() => { const n = unlockState(stats.stars ?? 0).next; return n ? <div className="text-xs text-muted">Next: {n.icon} {n.name} at {n.at} ⭐ ({stats.stars ?? 0}/{n.at})</div> : null })()}
+        </div>
+      )}
       <div className="mt-4 grid gap-2">
         <Button variant="primary" className="text-base" onClick={share}>📤 Share and challenge a friend</Button>
         {copied && <p className="whitespace-pre-wrap break-all rounded-lg bg-panel2 p-2 text-center text-xs" role="status">{copied}</p>}

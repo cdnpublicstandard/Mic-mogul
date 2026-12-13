@@ -6,6 +6,8 @@ import { hash, initials, shade } from '../art'
 import { visualPath } from '../visualAssets'
 import { cx } from './kit'
 import { CHAT, STUDIO_LEVELS } from '../../engine/content/quickRunStories'
+import { unlockState } from '../../engine/quickRun'
+import { useQuickRun } from '../../store/quickRun'
 import type { QRGuest } from '../../engine/quickRun'
 
 import type { Expr } from '../studioMood'
@@ -97,6 +99,13 @@ const MIC = ({ x, flip }: { x: number; flip?: boolean }) => (
   </g>
 )
 
+/** Unlockable studio looks (cosmetic overlays). */
+const LOOKS: Record<string, string> = {
+  'look-neon': 'bg-gradient-to-tr from-fuchsia-600/35 via-transparent to-cyan-400/35',
+  'look-sunset': 'bg-gradient-to-b from-orange-400/35 via-pink-500/15 to-transparent',
+  'look-space': 'bg-gradient-to-b from-indigo-950/70 via-violet-900/30 to-transparent',
+}
+
 export interface StageProps {
   listeners: number
   live: boolean
@@ -120,6 +129,8 @@ export interface StageProps {
 export function StudioStage({ listeners, live, host, guest, expr = 'neutral', beat = 0, reaction, chat, flash, shake, final, score, trust }: StageProps) {
   const level = STUDIO_LEVELS.reduce((lv, s, i) => (listeners >= s.at ? i + 1 : lv), 1)
   const bg = visualPath('studios', `level-${level}`)
+  const stars = useQuickRun((st) => st.stats.stars ?? 0)
+  const un = unlockState(stars)
   const chips = useMemo(() => {
     if (!chat) return []
     const pool = CHAT[chat]
@@ -128,6 +139,7 @@ export function StudioStage({ listeners, live, host, guest, expr = 'neutral', be
   return (
     <div className={cx('relative mb-3 h-44 w-full overflow-hidden rounded-2xl border-2 bg-panel2 sm:h-52', final ? 'border-[#f5b301]' : live ? 'border-bad/60' : 'border-line', shake && 'qr-shake')} key={shake ? `s${beat}` : undefined}>
       {bg && <img src={bg} alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover opacity-90" />}
+      {un.look && <div aria-hidden data-look={un.look.id} className={cx('absolute inset-0', LOOKS[un.look.id])} />}
       <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-black/60" />
       {/* on-air light */}
       <div className={cx('absolute left-1/2 top-2 -translate-x-1/2 rounded-md border px-2.5 py-0.5 text-[11px] font-black tracking-[0.2em]', live ? 'qr-onair border-red-300 bg-red-600 text-white' : 'border-white/20 bg-black/50 text-white/40')} aria-label={live ? 'On air' : 'Off air'}>
@@ -144,6 +156,7 @@ export function StudioStage({ listeners, live, host, guest, expr = 'neutral', be
       {/* host */}
       <div className="absolute bottom-[22%] left-[9%] flex flex-col items-center">
         <div className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-accent bg-black/60 text-3xl shadow-lg sm:h-16 sm:w-16" aria-label={`You, ${host.name}`}>{host.icon}</div>
+        {un.mic && <span className="absolute -right-2 top-8 text-lg" title={un.mic.name} aria-label={un.mic.name}>{un.mic.icon}</span>}
         <span className="mt-0.5 rounded bg-black/60 px-1.5 text-[10px] font-bold text-white">YOU</span>
       </div>
       {/* guest */}

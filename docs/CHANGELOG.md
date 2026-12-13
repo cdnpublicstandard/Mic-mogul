@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.4.0 — 2026-12-13 (Quick Run: tension and reasons to come back)
+Owner asked for all five "tension and return" ideas plus three more. Each is one tap or one card.
+- **🎲 Bold question.** Most episodes offer one gamble: it lands (+5 and a guaranteed viral clip) or the interview ends on the spot. Fictional guests storm out; real people and the final guest just wrap it up politely.
+- **🔥 Viral clip cards.** Every clip has a view count, shown as a phone-video style card in the interview, the recap and on the result screen (top clip).
+- **🎁 Unlocks between runs.** Every finished run earns stars (1, plus hits, stories, clips, +5 for landing). Stars unlock cosmetic mics (shown on your host badge), studio looks (colour overlays) and host titles. Nothing changes the rules.
+- **🏅 Score and personal best.** Each run has a score (interview points, audience size, a bonus for landing early). The start screen shows ⭐ stars, 🔥 daily streak and 🏅 best; beating it shows "NEW PERSONAL BEST!". Daily results remember their score.
+- **⚡ One surprise per run** (week 3–9): mic dies, power cut, last-minute cancellation, and for fictional guests only: shows up tipsy, brings a camera crew, brings a barking dog. Two big choices, one safe and one risky.
+- **🎯 Dream guest.** The final interview can be any of the ten ultimate guests (real people, or their fictional counterparts in fictional mode). Tap the dream-guest chip to choose; the daily rotates one for everyone. The top bar shows who you're aiming for. Challenge links carry the choice.
+- **🎙️ Be the guest.** Every 3 weeks you can skip hosting and appear on another (fictional) show instead: their audience hears you; two spots also count toward the final's head start.
+- **🛒 Gear.** Episodes earn money; buy a Pro mic (+10% new listeners), Guest headphones (+1 💛 at the start), Video camera (more clips), Soundproofing (fewer flops). To keep balance, the final now needs 12 points (was 11).
+- Quick Run saves are now v3 (v2 runs upgrade: no gear, the Legend as final guest). Challenge links are rules 3.
+
 ## 2.3.1 — 2026-12-13 (Quick Run: fewer words, more pictures)
 Owner feedback: Quick Run still felt busy and wordy. No rule or balance changes (engine untouched), only the screens:
 - **Start:** title, "Land the Legend in 12 weeks", a five-icon path (🎟️ › 🎤 › 📈 › 📞 › 🏆) and one big "Start today's challenge" button. Daily/Random and Real/Fiction are two small toggles; host styles are big icon tiles. The real-people notice is one short line with the full wording a tap away.

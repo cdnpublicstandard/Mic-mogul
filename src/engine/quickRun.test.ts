@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { canBook, challengeUrl, dailyHost, dailySeed, decodeChallenge, encodeChallenge, legendReady, newQuickRun, offers, quickApply, restoreRun, shareText, signed, summary, QR_WEEKS, type QRAction, type QuickRunState } from './quickRun'
+import { QR_START_CASH, QR_TARGETS, canBook, canGuestSpot, challengeUrl, dailyHost, dailyTarget, has, legendGuest, runScore, runStars, unlockState, dailySeed, decodeChallenge, encodeChallenge, legendReady, newQuickRun, offers, quickApply, restoreRun, shareText, signed, summary, QR_WEEKS, type QRAction, type QuickRunState } from './quickRun'
 import { ARCS } from './content/quickRunStories'
+import { QR_EVENTS, QR_GEAR } from './content/quickRunExtras'
 import { REAL_PEOPLE } from './content/realPeople'
 
 /** Plays a whole run following the read-the-room hint and booking the biggest guest available. */
@@ -9,10 +10,13 @@ function play(seed: number, real: boolean, host: 'comic' | 'heart' | 'nerd' | 'f
   const actions: QRAction[] = []
   for (let i = 0; i < 400 && s.phase !== 'over'; i++) {
     let a: QRAction
-    if (s.phase === 'pick') {
+    const buy = s.phase === 'pick' ? QR_GEAR.find((g) => !has(s, g.id) && (s.cash ?? 0) >= g.price) : undefined
+    if (buy) a = { type: 'buy', id: buy.id }
+    else if (s.phase === 'pick') {
       if (legendReady(s)) a = { type: 'callLegend' }
       else { const os = offers(s).map((g, index) => ({ g, index })).filter((x) => canBook(s, x.g)); a = { type: 'pick', index: os[os.length - 1]!.index } }
     } else if (s.phase === 'interview') a = s.interview!.bombshell ? { type: 'bombshell', choice: 'ride' } : { type: 'ask', move: s.interview!.readMove! }
+    else if (s.phase === 'event') a = { type: 'event', choice: 1 }
     else a = { type: 'next' }
     const r = quickApply(s, a)
     expect(r.error).toBeNull()
@@ -99,7 +103,8 @@ describe('Quick Run v2: interviews with a shape', () => {
             const sp = iv.options.find((o) => o === 'story')
             a = { type: 'ask', move: sp ?? iv.readMove! }
           }
-        } else a = { type: 'next' }
+        } else if (s.phase === 'event') a = { type: 'event', choice: 0 }
+        else a = { type: 'next' }
         const r = quickApply(s, a)
         expect(r.error).toBeNull()
         s = r.state
@@ -132,6 +137,7 @@ describe('Quick Run v2: interviews with a shape', () => {
           if (s.bonus) { expect(canBook(s, s.bonus)).toBe(true); referrals++ }
           a = legendReady(s) ? { type: 'callLegend' } : { type: 'pick', index: s.bonus ? 3 : 0 }
         } else if (s.phase === 'interview') a = s.interview!.bombshell ? { type: 'bombshell', choice: 'check' } : { type: 'ask', move: s.interview!.options.find((o) => o === 'story' || o === 'follow') ?? s.interview!.readMove! }
+        else if (s.phase === 'event') a = { type: 'event', choice: 0 }
         else a = { type: 'next' }
         s = quickApply(s, a).state
       }
@@ -153,12 +159,12 @@ describe('Quick Run v2: fair daily challenge and challenge links', () => {
   })
   it('challenge codes round-trip and reject junk', () => {
     const d = '2026-12-13'
-    for (const c of [{ daily: d, seed: dailySeed(d), real: true, host: dailyHost(d) }, { daily: null, seed: 123456789, real: false, host: 'firebrand' as const }, { daily: null, seed: 0xffffffff, real: true, host: 'comic' as const }]) {
+    for (const c of [{ daily: d, seed: dailySeed(d), real: true, host: dailyHost(d), target: dailyTarget(d) }, { daily: null, seed: 123456789, real: false, host: 'firebrand' as const, target: 'broadcast' as const }, { daily: null, seed: 0xffffffff, real: true, host: 'comic' as const, target: 'songwriter' as const }]) {
       expect(decodeChallenge(encodeChallenge(c))).toEqual(c)
     }
-    for (const bad of ['', '1.d.20261213.m', '2.d.20261340.m', '2.r.zzzzzzzz.m.c', '2.r.abc.x.c', '2.r.abc.m.q', '<script>', 'x'.repeat(100)]) expect(decodeChallenge(bad)).toBeNull()
+    for (const bad of ['', '1.d.20261213.m', '2.d.20261340.m', '2.r.zzzzzzzz.m.c', '2.r.abc.x.c', '2.r.abc.m.q', '3.r.abc.m.c.x', '3.r.abc.m.c.12', '<script>', 'x'.repeat(100)]) expect(decodeChallenge(bad)).toBeNull()
     const s = newQuickRun({ seed: 99, real: true, host: 'nerd' })
-    expect(challengeUrl('https://example.test/#old', s)).toBe(`https://example.test/#qr=${encodeChallenge({ daily: null, seed: 99, real: true, host: 'nerd' })}`)
+    expect(challengeUrl('https://example.test/#old', s)).toBe(`https://example.test/#qr=${encodeChallenge({ daily: null, seed: 99, real: true, host: 'nerd', target: 'broadcast' })}`)
   })
   it('signed numbers never print "+-"', () => {
     expect(signed(-1234)).toBe('−1.2K')
@@ -189,13 +195,140 @@ describe('Quick Run v2: saved runs', () => {
     const r = restoreRun(v1)
     expect(r.error).toBeNull()
     let run = r.run!
-    expect(run.v).toBe(2)
+    expect(run.v).toBe(3)
     for (let i = 0; i < 400 && run.phase !== 'over'; i++) {
-      const a: QRAction = run.phase === 'pick' ? (legendReady(run) ? { type: 'callLegend' } : { type: 'pick', index: 0 }) : run.phase === 'interview' ? (run.interview!.bombshell ? { type: 'bombshell', choice: 'check' } : { type: 'ask', move: run.interview!.options[0]! }) : { type: 'next' }
+      const a: QRAction = run.phase === 'pick' ? (legendReady(run) ? { type: 'callLegend' } : { type: 'pick', index: 0 }) : run.phase === 'interview' ? (run.interview!.bombshell ? { type: 'bombshell', choice: 'check' } : { type: 'ask', move: run.interview!.options[0]! }) : run.phase === 'event' ? { type: 'event', choice: 0 } : { type: 'next' }
       const x = quickApply(run, a)
       expect(x.error).toBeNull()
       run = x.state
     }
     expect(run.phase).toBe('over')
+  })
+})
+
+describe('Quick Run v3: tension, unlocks, dream guest, guest spots, gear', () => {
+  const findBold = (real: boolean) => {
+    for (let seed = 1; seed < 400; seed++) {
+      let s = newQuickRun({ seed, real, host: 'heart' })
+      for (let i = 0; i < 40 && s.phase !== 'over'; i++) {
+        if (s.phase === 'interview' && s.interview!.options.includes('bold')) return s
+        const a: QRAction = s.phase === 'pick' ? { type: 'pick', index: offers(s).findIndex((g) => canBook(s, g)) } : s.phase === 'event' ? { type: 'event', choice: 0 } : s.phase === 'interview' ? (s.interview!.bombshell ? { type: 'bombshell', choice: 'check' } : { type: 'ask', move: s.interview!.readMove! }) : { type: 'next' }
+        s = quickApply(s, a).state
+      }
+    }
+    throw new Error('no bold question found')
+  }
+
+  it('the bold question either goes viral with a view count or ends the interview on the spot', () => {
+    let good = 0, bad = 0
+    for (let k = 0; k < 30; k++) {
+      let s = findBold(k % 2 === 0)
+      s = { ...s, seed: s.seed } // same state, try it
+      const before = s.interview!.turns.length
+      const r = quickApply(s, { type: 'ask', move: 'bold' })
+      expect(r.error).toBeNull()
+      const ep = r.state.interview ? null : r.state.episodes.at(-1)!
+      const t = (r.state.interview?.turns ?? ep!.turns)[before]!
+      if (t.mood === 'good') { good++; expect(t.clip).toBe(true); expect(t.views).toBeGreaterThan(0); expect(t.points).toBe(5) }
+      else { bad++; expect(t.walkout).toBe(true); expect(r.state.phase).toBe('recap') }
+      if (t.walkout && (ep!.guest.real)) expect(['Ha. I think that’s a good place to wrap it up.', 'Let’s leave it there for today. Thanks for having me.']).toContain(t.reply)
+    }
+    expect(good + bad).toBe(30)
+  })
+
+  it('one surprise event per run, and the embarrassing ones only ever happen to fictional guests', () => {
+    const fictionalOnly = new Set(QR_EVENTS.filter((e) => e.fictionalOnly).map((e) => e.id))
+    for (let seed = 1; seed <= 80; seed++) {
+      let s = newQuickRun({ seed, real: true, host: 'comic' })
+      let events = 0
+      for (let i = 0; i < 400 && s.phase !== 'over'; i++) {
+        if (s.phase === 'event') {
+          events++
+          const g = offers(s)[s.event!.index]!
+          if (g.real || g.legend) expect(fictionalOnly.has(s.event!.id)).toBe(false)
+        }
+        const a: QRAction = s.phase === 'pick' ? (legendReady(s) ? { type: 'callLegend' } : { type: 'pick', index: offers(s).findIndex((g) => canBook(s, g)) }) : s.phase === 'event' ? { type: 'event', choice: (seed % 2) as 0 | 1 } : s.phase === 'interview' ? (s.interview!.bombshell ? { type: 'bombshell', choice: 'check' } : { type: 'ask', move: s.interview!.readMove! }) : { type: 'next' }
+        const r = quickApply(s, a)
+        expect(r.error).toBeNull()
+        s = r.state
+      }
+      expect(events).toBeLessThanOrEqual(1)
+    }
+  })
+
+  it('any of the ten dream guests can be the final interview, and they never show up as an ordinary booking', () => {
+    for (const target of QR_TARGETS) {
+      for (const real of [true, false]) {
+        const s = newQuickRun({ seed: 7, real, host: 'heart', target })
+        expect(s.target).toBe(target)
+        const g = legendGuest(real, target)
+        expect(g.legend).toBe(true)
+        expect(g.fame).toBe(99)
+        expect(s.schedule.flat().some((x) => x.id === g.id)).toBe(false)
+        if (real) expect(g.real).toBe(true)
+        else expect(g.real).toBe(false)
+      }
+    }
+    expect(legendGuest(true, 'kitchen').name).toBe('Gordon Ramsay')
+    expect(legendGuest(true).name).toBe('Joe Rogan')
+    // the daily has one dream guest for everyone
+    const d = newQuickRun({ seed: dailySeed('2026-12-14'), real: true, host: 'nerd', target: 'kitchen', daily: '2026-12-14' })
+    expect(d.target).toBe(dailyTarget('2026-12-14'))
+  })
+
+  it('a guest spot grows the show, takes the week, and can’t be repeated straight away', () => {
+    const s = newQuickRun({ seed: 3, real: true, host: 'heart' })
+    expect(canGuestSpot(s)).toBe(true)
+    const r = quickApply(s, { type: 'guestSpot' })
+    expect(r.error).toBeNull()
+    expect(r.state.listeners).toBeGreaterThan(s.listeners)
+    expect(r.state.phase).toBe('recap')
+    expect(r.state.recap!.spot!.show).toBeTruthy()
+    const next = quickApply(r.state, { type: 'next' }).state
+    expect(canGuestSpot(next)).toBe(false)
+    expect(quickApply(next, { type: 'guestSpot' }).error).toBeTruthy()
+    expect(summary(r.state).row).toBe('🎤')
+  })
+
+  it('gear costs money, is bought once, and the show earns money each week', () => {
+    let s = newQuickRun({ seed: 4, real: false, host: 'heart' })
+    expect(quickApply(s, { type: 'buy', id: 'camera' }).error).toMatch(/need/)
+    s = { ...s, cash: 900 }
+    const r = quickApply(s, { type: 'buy', id: 'mic' })
+    expect(r.error).toBeNull()
+    expect(r.state.cash).toBe(100)
+    expect(r.state.gear).toEqual(['mic'])
+    expect(quickApply({ ...r.state, cash: 5000 }, { type: 'buy', id: 'mic' }).error).toMatch(/already/)
+    const played = play(11, true).s
+    expect(played.episodes.length).toBeGreaterThan(0)
+    expect((played.cash ?? 0) + QR_GEAR.filter((g) => played.gear?.includes(g.id)).reduce((a, g) => a + g.price, 0)).toBeGreaterThan(QR_START_CASH)
+  })
+
+  it('every finished run earns stars and a score; unlocks are cosmetic and ordered', () => {
+    const { s } = play(21, true)
+    expect(runStars(s)).toBeGreaterThanOrEqual(1)
+    expect(Number.isFinite(runScore(s))).toBe(true)
+    expect(summary(s).score).toBe(runScore(s))
+    expect(unlockState(0).title.name).toBe('Rookie Host')
+    expect(unlockState(0).mic).toBeNull()
+    expect(unlockState(4).mic?.name).toBe('Silver mic')
+    expect(unlockState(1000).next).toBeNull()
+    expect(unlockState(1000).title.name).toBe('Mic Mogul')
+  })
+
+  it('a v2 save in the middle of an interview upgrades to v3 and can be finished', () => {
+    const s = newQuickRun({ seed: 8, real: true, host: 'heart' })
+    const v2 = JSON.parse(JSON.stringify(quickApply(s, { type: 'pick', index: 0 }).state))
+    v2.v = 2
+    for (const k of ['event', 'target', 'cash', 'gear', 'spots', 'lastSpot']) delete v2[k]
+    if (v2.phase === 'event') return
+    const up = restoreRun(v2)
+    expect(up.error).toBeNull()
+    expect(up.run!.v).toBe(3)
+    expect(up.run!.target).toBe('broadcast')
+    expect(up.run!.interview!.options).not.toContain('bold')
+    let run = up.run!
+    for (let i = 0; i < 6 && run.phase === 'interview'; i++) run = quickApply(run, run.interview!.bombshell ? { type: 'bombshell', choice: 'check' } : { type: 'ask', move: run.interview!.options[0]! }).state
+    expect(run.phase).toBe('recap')
   })
 })

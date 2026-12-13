@@ -1,5 +1,15 @@
 # Progress
 
+## 2.4.0 checks: Quick Run tension and return features (actually executed on 2026-12-13)
+| Check | Result |
+|---|---|
+| `npm run build` | passed |
+| Unit tests (`npx vitest run`) | 317/317 passed (7 new Quick Run v3 tests) |
+| Browser tests (`npx playwright test`, desktop + mobile + tablet) | 62/62 passed |
+| Quick Run bots (`npx tsx scripts/qr-sim.ts 400 1`) | random 9.3%, smallest-random 0%, cue-big 60.0%, small-smart 90.0%, smart 97.3% (final needs 12) |
+| Phone walkthrough (iPhone 13: dream-guest picker, shop, guest spot, surprise, bold question, clip card, result with unlocks) | no console errors |
+| Career engine / sims | unchanged (no career engine files touched) |
+
 ## 2.3.1 checks: Quick Run visual simplification (actually executed on 2026-12-13)
 | Check | Result |
 |---|---|

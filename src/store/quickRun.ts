@@ -1,13 +1,14 @@
 import { create } from 'zustand'
-import { decodeChallenge, quickApply, newQuickRun, restoreRun, summary, type Challenge, type QRAction, type QuickRunInput, type QuickRunState } from '../engine/quickRun'
+import { decodeChallenge, quickApply, newQuickRun, restoreRun, summary, unlockState, type Challenge, type QRAction, type QuickRunInput, type QuickRunState } from '../engine/quickRun'
 import { gameStorage, storageError, storageIsPersistent } from './game'
 import { play } from '../ui/sfx'
+import type { Unlock } from '../engine/content/quickRunExtras'
 
 const CURRENT = 'mic-mogul/quickrun/current'
 const STATS = 'mic-mogul/quickrun/stats'
 
-export interface QRStats { runs: number; landed: number; bestWeek: number | null; daily: Record<string, { grade: string; title: string; row: string }>; streak?: number; lastDaily?: string | null }
-const EMPTY: QRStats = { runs: 0, landed: 0, bestWeek: null, daily: {}, streak: 0, lastDaily: null }
+export interface QRStats { runs: number; landed: number; bestWeek: number | null; daily: Record<string, { grade: string; title: string; row: string; score?: number }>; streak?: number; lastDaily?: string | null; stars?: number; bestScore?: number; bestDaily?: number }
+const EMPTY: QRStats = { runs: 0, landed: 0, bestWeek: null, daily: {}, streak: 0, lastDaily: null, stars: 0, bestScore: 0, bestDaily: 0 }
 
 /** 'ok': saved; 'memory': this browser isn't keeping data; 'failed': the last write failed (message says why). */
 export type SaveStatus = { kind: 'ok' | 'memory' | 'failed'; message?: string }
@@ -31,6 +32,7 @@ function readStats(): QRStats {
   return {
     runs: n(o.runs), landed: n(o.landed), bestWeek: typeof o.bestWeek === 'number' ? o.bestWeek : null,
     daily: o.daily && typeof o.daily === 'object' ? o.daily : {}, streak: n(o.streak), lastDaily: typeof o.lastDaily === 'string' ? o.lastDaily : null,
+    stars: n(o.stars), bestScore: n(o.bestScore), bestDaily: n(o.bestDaily),
   }
 }
 
@@ -54,6 +56,8 @@ interface QRStore {
   notice: string | null
   /** A challenge someone shared with you, waiting on the setup screen. */
   invite: Challenge | null
+  /** What the run that just ended earned: stars, unlocks, and whether it beat your best. */
+  reward: { stars: number; unlocked: Unlock[]; newBest: boolean; newDailyBest: boolean } | null
   setInvite: (c: Challenge | null) => void
   start: (input: QuickRunInput) => void
   act: (a: QRAction) => void
@@ -69,8 +73,9 @@ export const useQuickRun = create<QRStore>((set, get) => ({
   save: { kind: storageIsPersistent ? 'ok' : 'memory' },
   notice: null,
   invite: null,
+  reward: null,
   setInvite: (invite) => set({ invite }),
-  start: (input) => { const run = newQuickRun(input); set({ run, error: null, invite: null, save: write(CURRENT, run) }); play('onAir') },
+  start: (input) => { const run = newQuickRun(input); set({ run, error: null, invite: null, reward: null, save: write(CURRENT, run) }); play('onAir') },
   act: (a) => {
     const prev = get().run
     if (!prev) return
@@ -81,21 +86,31 @@ export const useQuickRun = create<QRStore>((set, get) => ({
     if (a.type === 'bombshell') play(last?.bombshell === 'rode-good' ? 'clip' : last?.bombshell === 'rode-bad' ? 'weekDown' : 'tap')
     if (a.type === 'callLegend' || a.type === 'pick') play('onAir')
     if (a.type === 'next' && state.phase === 'pick') play('weekUp')
+    if (a.type === 'pick' && state.phase === 'event') play('gasp')
+    if (a.type === 'event') play(state.interview?.eventNote?.good ? 'clip' : 'weekDown')
+    if (a.type === 'buy') play('studioUp')
+    if (a.type === 'guestSpot') play(state.recap?.spot?.good ? 'laugh' : 'tap')
+    let reward = get().reward
     let stats = get().stats
     if (state.phase === 'over' && prev.phase !== 'over') {
       const m = summary(state)
       const won = !!state.result?.landed
-      stats = { ...stats, runs: stats.runs + 1, landed: stats.landed + (won ? 1 : 0), bestWeek: won ? Math.min(stats.bestWeek ?? 99, state.result!.week!) : stats.bestWeek }
+      const before = unlockState(stats.stars ?? 0).owned.length
+      const stars = (stats.stars ?? 0) + m.stars
+      const newBest = m.score > (stats.bestScore ?? 0)
+      const newDailyBest = !!state.daily && m.score > (stats.bestDaily ?? 0)
+      reward = { stars: m.stars, unlocked: unlockState(stars).owned.slice(before), newBest, newDailyBest }
+      stats = { ...stats, runs: stats.runs + 1, landed: stats.landed + (won ? 1 : 0), bestWeek: won ? Math.min(stats.bestWeek ?? 99, state.result!.week!) : stats.bestWeek, stars, bestScore: Math.max(stats.bestScore ?? 0, m.score), bestDaily: state.daily ? Math.max(stats.bestDaily ?? 0, m.score) : stats.bestDaily }
       if (state.daily && !stats.daily[state.daily]) {
         // a streak counts days you played the daily; missing a day just starts a new one (no penalty)
         const streak = stats.lastDaily === dayBefore(state.daily) ? (stats.streak ?? 0) + 1 : 1
-        stats = { ...stats, daily: { ...stats.daily, [state.daily]: { grade: m.grade, title: m.title, row: m.row } }, streak, lastDaily: state.daily }
+        stats = { ...stats, daily: { ...stats.daily, [state.daily]: { grade: m.grade, title: m.title, row: m.row, score: m.score } }, streak, lastDaily: state.daily }
       }
       write(STATS, stats)
       play(won ? 'achievement' : 'weekDown')
     }
     const save = write(CURRENT, state.phase === 'over' ? null : state)
-    set({ run: state, stats, error: null, save })
+    set({ run: state, stats, error: null, save, reward })
   },
   abandon: () => { write(CURRENT, null); set({ run: null, error: null }) },
   savedRun: () => {
