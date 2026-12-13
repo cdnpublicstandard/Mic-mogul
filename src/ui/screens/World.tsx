@@ -1,3 +1,4 @@
+import { PromoBanner } from '../components/promo'
 import { RivalIntelCard } from '../components/bidding'
 import { VisualArt } from '../components/VisualArt'
 import { podcastMark } from '../visualAssets'
@@ -139,6 +140,7 @@ export function NewsScreen() {
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">News & trends</h1>
+      <PromoBanner id="newsroom" className="max-h-40" />
       <div className="grid gap-4 lg:grid-cols-[1fr_2fr]">
         <WorldModeCard />
         <TrendingStories />

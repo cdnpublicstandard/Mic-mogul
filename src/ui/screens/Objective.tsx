@@ -1,3 +1,4 @@
+import { PromoBanner } from '../components/promo'
 import { VisualArt } from '../components/VisualArt'
 import { useState } from 'react'
 import { useGame } from '../../store/game'
@@ -36,6 +37,7 @@ export function ObjectiveScreen() {
   ]
   return (
     <div className="space-y-4">
+      {!acc.eligible && <PromoBanner id="interview" className="max-h-40" />}
       <div className="flex flex-wrap items-center gap-4">
         <Ring value={legendProgressPct(g)} size={84} label="Progress toward the interview" hideLabel color="var(--accent)">{legendProgressPct(g)}%</Ring>
         {t && <TargetArt id={t.id} size={84} />}

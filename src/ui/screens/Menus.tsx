@@ -11,6 +11,7 @@ import type { CareerLevel, CareerTargetId } from '../../engine/content/careerTar
 import { DEFAULT_TARGET, TargetPicker } from '../components/targets'
 import { legendDisplay } from '../../engine/licensing'
 import { AccountBar, CloudSaves, ImportLocalPrompt } from './Account'
+import { PromoBanner } from '../components/promo'
 import { checkPack, type PackCheck } from '../../engine/content/packs'
 
 export function MainMenu() {
@@ -23,12 +24,12 @@ export function MainMenu() {
   return (
     <div className="flex min-h-full items-center justify-center p-4">
       <div className="w-full max-w-lg text-center">
-        <div className="mb-2 text-5xl" aria-hidden>🎙️</div>
+        <PromoBanner id="cover" className="mb-4" />
         <h1 className="text-4xl font-black tracking-tight">MIC MOGUL</h1>
         <p className="mb-1 text-lg font-semibold text-accent">Podcast Empire</p>
         <AccountBar />
         <ImportLocalPrompt />
-        <p className="mb-8 text-sm text-muted">Start with nothing. Build a show, a reputation and an empire. Your one true goal: land, record and publish the interview with {legend.name}.</p>
+        <p className="mb-8 text-sm text-muted">Start with nothing. Build a show, a reputation and an empire. Your one true goal: land, record and publish the interview of your career with the legend you choose.</p>
         <div className="flex flex-col gap-2">
           {hasAuto && <Button variant="primary" onClick={() => { const e = load('autosave'); if (e) setErr(e) }}>Continue career</Button>}
           <Button variant={hasAuto ? 'subtle' : 'primary'} onClick={() => setMenu('new')}>New career</Button>
@@ -157,6 +158,7 @@ export function NewCareer() {
           <Button onClick={() => setMenu('main')}>Cancel</Button>
         </div>
       </div>
+      {style === null && <PromoBanner id="start" className="mb-4" />}
       {style === null && <StyleChoice onPick={(st) => { setStyle(st); setFull(st === 'indepth') }} />}
       {style === 'quick' && !full && (
         <Card>

@@ -7790,23 +7790,27 @@
       "bytes": 897
     }
   ],
-  "excluded": [
+  "countsNote": "All 497 files from the visual library v2 package are in this repository (the 4 owner photos were added after the owner confirmed rights on 2026-12-13).",
+  "ownerPhotos": [
     {
       "path": "assets/mic-mogul/visual-v2/promotional/01-mic-mogul-cover.webp",
-      "reason": "Owner-uploaded photographic export with upstream rights not yet verified; kept out of the public repository until cleared."
+      "rights": "Owner confirmed rights to use (2026-12-13).",
+      "usedIn": "Main menu"
     },
     {
       "path": "assets/mic-mogul/visual-v2/promotional/02-global-newsroom.webp",
-      "reason": "Owner-uploaded photographic export with upstream rights not yet verified; kept out of the public repository until cleared."
+      "rights": "Owner confirmed rights to use (2026-12-13).",
+      "usedIn": "News & trends"
     },
     {
       "path": "assets/mic-mogul/visual-v2/promotional/03-win-the-interview.webp",
-      "reason": "Owner-uploaded photographic export with upstream rights not yet verified; kept out of the public repository until cleared."
+      "rights": "Owner confirmed rights to use (2026-12-13).",
+      "usedIn": "Interview objective (before eligibility)"
     },
     {
       "path": "assets/mic-mogul/visual-v2/promotional/04-build-from-nothing.webp",
-      "reason": "Owner-uploaded photographic export with upstream rights not yet verified; kept out of the public repository until cleared."
+      "rights": "Owner confirmed rights to use (2026-12-13).",
+      "usedIn": "New career"
     }
-  ],
-  "countsNote": "Counts are for the files in this repository (493). The original package had 497; the 4 listed under \"excluded\" were left out."
+  ]
 }

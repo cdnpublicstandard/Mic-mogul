@@ -6,7 +6,7 @@ The owner's visual library v2 (`Mic_Mogul_Visual_Library_v2.zip`, 2026-12-12) is
 - The package shipped two patches (`apply-from-v1.2.0.patch`, `apply-from-v1.2.1.patch`). `git apply --check` failed for **both** against this codebase (the 2.0 phases changed `engine.ts`, `bot.ts`, `audience.ts`, `World.tsx`, and `StudioKit.tsx` does not exist here). Neither was force-applied.
 - The visual layer was merged by hand from the reviewed patch: `src/ui/visualAssets.ts` (id → path maps), `src/ui/components/VisualArt.tsx` (`VisualArt` lazy image, `VisualIcon` CSS mask), plus wiring in the screens below.
 - The patches' **Studio Kit gameplay** (studio-kit challenges, story packs) belongs to a different build of the game and was **not** merged. Nothing in this game depends on it.
-- **4 promotional WebP photos were left out** (`01-mic-mogul-cover`, `02-global-newsroom`, `03-win-the-interview`, `04-build-from-nothing`): the package marks them as owner Canva exports whose upstream rights are not verified, and this repository is public. They are listed under `excluded` in the manifest. 493 of the 497 files are in the repo.
+- **4 owner promotional photos** (`01-mic-mogul-cover`, `02-global-newsroom`, `03-win-the-interview`, `04-build-from-nothing`): first left out because their rights weren't verified; added on 2026-12-13 after the owner confirmed the rights. Shown as headers on the main menu, New career, News & trends and the interview objective (before you're eligible). They show studio gear only, no people. All 497 package files are now in the repo.
 - Every file was checked: hashes match the package manifest, no scripts, event handlers or external references (enforced by `src/ui/visualAssets.test.ts`).
 
 ## Where the art follows the game state
@@ -27,7 +27,7 @@ The owner's visual library v2 (`Mic_Mogul_Visual_Library_v2.zip`, 2026-12-12) is
 | Navigation icons (21) | — | Main navigation |
 | Career target emblems (10, v3) | the chosen ultimate interview target | Career picker, Objective, Dashboard goal, target's guest face |
 
-`careers-v3/` holds ten geometric emblem SVGs from the Career Expansion v3 package (no photos, no likenesses, no embedded scripts or images) plus its manifest. The package's Canva HTML export is not in the repo because it names real people. Files under `public/assets`: 505 = the 494 earlier files, unchanged, plus 10 emblems and the manifest. (The 4 photos with unverified rights remain outside the public repo, as before.)
+`careers-v3/` holds ten geometric emblem SVGs from the Career Expansion v3 package (no photos, no likenesses, no embedded scripts or images) plus its manifest. The package's Canva HTML export is not in the repo because it names real people. Files under `public/assets`: 509 = the 494 earlier files, the 4 owner photos, 10 emblems and the manifest.
 
 Art never creates events, stats or headlines: images appear only when the matching state exists.
 
