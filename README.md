@@ -2,11 +2,12 @@
 
 An original single-player management sim about building a podcast career from a spare-room mic to a media empire. The one career victory is booking, recording and publishing a successful long-form interview with the medium's biggest host on your own show.
 
-By default that host is a **fictional stand-in, Rex Calloway of "The Calloway Sessions."** Real-person content (for example Joe Rogan) is behind a licensing flag that is off by default and stays off until a license record says `granted`. See [docs/LICENSING.md](docs/LICENSING.md).
+**Real people are in the game by default (owner decision, 2026-12-13).** Quick Run and new careers start with "Real people + fictional cast": real, living public figures mixed into the fictional cast, with Joe Rogan as the Legend. They are simulated from their public persona, every line is written for the game, and the game says so on screen: not real quotes, no endorsement, no drawn likenesses, no elected officials, and politics stays neutral. Scandals, false claims, private-life stories and controversy belong only to the fictional cast. One tap ("Fictional cast only") switches to the fully fictional game, where the Legend is the fictional stand-in **Rex Calloway of "The Calloway Sessions."** Automated tests and balance simulations use the fictional cast. No licence agreements with the real people are held; see [docs/LICENSING.md](docs/LICENSING.md) and [docs/RELEASE_READINESS.md](docs/RELEASE_READINESS.md).
 
 Everything runs locally in the browser. No account, server or paid service is needed to play.
 
 ## What's in the game
+- **Quick Run** (the front door, about 10 minutes): twelve weeks to grow a tiny show and land the Legend. Guests have personalities and stories they hold back; follow up when an answer lands, steady things after a flop, and ask about it when they let something slip. Rising guests refer bigger names and build loyal fans. A daily challenge (same guests and host style for everyone, new at 00:00 UTC) and share links that replay the exact season.
 - A weekly career loop: plan 168 hours, record solo or guest episodes, publish, grow 20 audience segments, manage money, health and reputation.
 - 500 fictional guests with politics, relationships, feuds and alliances; round-based interviews with prep, revelations and clip moments.
 - 100 rival shows that grow, poach guests, copy your hits and sometimes collapse.

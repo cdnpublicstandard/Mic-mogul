@@ -72,6 +72,8 @@ export const MIGRATIONS: Record<number, Migration> = {
   // 16 -> 17: social media starts with followers in line with the audience
   // v20: interview turns gained optional reply/read text; nothing to convert
   19: (s) => s,
+  // 20 -> 21: counter-offers are stored in the game so each can be accepted once (none pending in old saves)
+  20: (s) => ({ ...s, pendingCounters: [] }),
   18: (s) => ({ ...s, endgame: { ...(s.endgame as object), road: emptyRoad() } }),
   17: (s) => ({ ...s, career: emptyCareer(((s.audience as { totalListeners?: number })?.totalListeners) ?? 0), ventures: [], life: emptyLife(), events: [] }),
   16: (s) => ({ ...s, social: emptySocial(Math.round((((s.audience as { totalListeners?: number })?.totalListeners) ?? 0) * 0.3)) }),
@@ -91,15 +93,43 @@ export function migrate(raw: Record<string, unknown>): GameState {
   return s as unknown as GameState
 }
 
+const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x)
+const isNum = (x: unknown) => typeof x === 'number' && Number.isFinite(x)
+const STATUSES = new Set(['active', 'won', 'lost'])
+
+/**
+ * Structural check of a save before it is migrated and used. It checks the parts every system reads
+ * (config, player, podcast, audience, finance, the world lists and their ids), so a damaged or
+ * hand-edited save is refused with a reason instead of crashing the game later.
+ */
 export function validateState(s: unknown): string | null {
-  if (!s || typeof s !== 'object') return 'Save is not an object.'
-  const o = s as Record<string, unknown>
-  const required = ['saveVersion', 'seed', 'rngState', 'week', 'player', 'podcast', 'audience', 'finance', 'guests', 'competitors', 'status']
+  if (!isObj(s)) return 'Save is not an object.'
+  const o = s
+  const required = ['saveVersion', 'seed', 'rngState', 'week', 'config', 'player', 'podcast', 'audience', 'finance', 'guests', 'competitors', 'status']
   for (const k of required) if (!(k in o)) return `Save is missing “${k}”.`
-  if (typeof o.week !== 'number' || o.week < 0) return 'Invalid week.'
+  if (!isNum(o.saveVersion) || (o.saveVersion as number) < 0) return 'Invalid save version.'
+  if (!isNum(o.seed)) return 'Invalid seed.'
+  if (!isNum(o.week) || (o.week as number) < 0 || !Number.isInteger(o.week)) return 'Invalid week.'
+  if (typeof o.status !== 'string' || !STATUSES.has(o.status)) return 'Invalid career status.'
+  const cfg = o.config
+  if (!isObj(cfg) || typeof cfg.difficulty !== 'string') return 'Invalid game settings.'
+  const player = o.player
+  if (!isObj(player) || typeof player.name !== 'string' || !isObj(player.skills)) return 'Invalid player data.'
+  const pod = o.podcast
+  if (!isObj(pod) || typeof pod.name !== 'string') return 'Invalid show data.'
+  const aud = o.audience
+  if (!isObj(aud) || !isNum(aud.totalListeners) || (aud.totalListeners as number) < 0 || !Array.isArray(aud.segments)) return 'Invalid audience data.'
+  const fin = o.finance
+  if (!isObj(fin) || !isNum(fin.cash)) return 'Invalid finances.'
   if (!Array.isArray(o.guests) || !Array.isArray(o.competitors)) return 'Corrupt world data.'
-  const fin = o.finance as Record<string, unknown>
-  if (typeof fin.cash !== 'number' || !Number.isFinite(fin.cash)) return 'Invalid finances.'
+  const ids = new Set<string>()
+  for (const g of o.guests) {
+    if (!isObj(g) || typeof g.id !== 'string' || typeof g.name !== 'string' || !isNum(g.fame)) return 'Corrupt guest data.'
+    if (ids.has(g.id)) return `Duplicate guest “${g.id}”.`
+    ids.add(g.id)
+  }
+  for (const k of ['bookings', 'episodes'] as const) if (k in o && !Array.isArray(o[k])) return `Corrupt ${k}.`
+  if (Array.isArray(o.bookings)) for (const b of o.bookings) if (!isObj(b) || typeof b.guestId !== 'string' || !isNum(b.week)) return 'Corrupt bookings.'
   return null
 }
 
@@ -116,7 +146,10 @@ export function deserialize(text: string): GameState {
   if (file.format !== 'mic-mogul-save' || !file.state) throw new Error('Not a Mic Mogul save file.')
   const err = validateState(file.state)
   if (err) throw new Error(err)
-  return migrate(file.state as unknown as Record<string, unknown>)
+  const state = migrate(file.state as unknown as Record<string, unknown>)
+  const after = validateState(state)
+  if (after) throw new Error(`Save could not be upgraded: ${after}`)
+  return state
 }
 
 // ---- localStorage slots (browser only)

@@ -41,5 +41,10 @@ Phases 12 and 13 did not change the save shape.
 ## Tests
 `src/engine/phase13.test.ts` takes a current career, labels it with every older version from 1 to 18 in turn, migrates it and checks it validates. Focused tests check what individual steps fill in (versions 6, 8, 9, 10, 13, 16 and 18 in `legacy`, `quick`, `phase1`, `phase2`, `phase5`, `phase9` and `phase11` tests), and `engine.test.ts` checks that a save from a newer version is refused. See `docs/PROGRESS.md` for the latest executed results.
 
+## Version 21 (2.3.0)
+The game now stores counter-offers it makes (`pendingCounters`), so each can be accepted once, in the week it was made, on its own terms. Migration 20 → 21 adds an empty list. Saves are also checked more strictly on load (config, player, show, audience, finances, guest ids, bookings, status) before and after migration, so a damaged file is refused with a reason.
+
+Quick Run keeps its own saved run (not part of `GameState`). Its format went from v1 to v2: `restoreRun` upgrades a v1 run, including one in the middle of an interview, and refuses a damaged one with a message instead of crashing.
+
 ## Version 20 (2.1.0)
 Interview turns gained optional `reply`, `read` and `speaker` text, and guests an optional `realKey`. Old saves need no conversion (migration 19 → 20 is a no-op).

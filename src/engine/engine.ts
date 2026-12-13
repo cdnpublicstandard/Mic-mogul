@@ -187,9 +187,9 @@ export function applyMut(state: GameState, action: Action): { message: string | 
     }
     case 'acceptCounter': {
       const g = guestById(state, action.input.guestId)
-      const fee = action.result.counterFee ?? 0
+      const fee = state.pendingCounters?.find((c) => c.guestId === action.input.guestId && c.week === state.week)?.fee ?? 0
       if (fee > state.finance.cash) { err('You cannot afford that fee.'); break }
-      err(acceptCounter(state, action.input, action.result))
+      err(acceptCounter(state, action.input))
       if (ok && g) message = `Booked ${g.name}.`
       break
     }
@@ -338,7 +338,13 @@ export function applyMut(state: GameState, action: Action): { message: string | 
       state.podcast.platforms = p.includes(action.platform) ? p.filter((x) => x !== action.platform) : [...p, action.platform]
       break
     }
-    case 'advanceWeek': message = advanceWeekMut(state, rng); break
+    case 'advanceWeek': {
+      // an unfinished recording blocks the week: report it as a failure, and change nothing
+      if (state.activeInterview && !state.activeInterview.ended) { err('Finish or end the current recording before advancing.'); break }
+      message = advanceWeekMut(state, rng)
+      state.pendingCounters = []
+      break
+    }
     case 'setPlayStyle': state.config.playStyle = action.playStyle === 'quick' ? 'quick' : 'indepth'; break
     case 'quickInvite': {
       if (state.flags.forcedRestWeeks) { err('You are on forced rest this week.'); break }

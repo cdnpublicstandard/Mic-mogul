@@ -5,7 +5,7 @@ import { tieBookingFactors } from './social'
 import { clamp, type Rng } from '../rng'
 import type { Booking, BookingFactor, BookingResult, GameState, Guest } from '../types'
 import { DIFFICULTY } from '../config'
-import { addRep, cancellationRisk, credibility, guestById, log, newId, politicalDistance, recentAvg, rel, remember, themeName } from './util'
+import { addRep, cancellationRisk, isProtected, credibility, guestById, log, newId, politicalDistance, recentAvg, rel, remember, themeName } from './util'
 import { proposeTerms, sweetenerFactors, type InviteSweeteners } from './contracts'
 import { guestHeat, readTopic } from './topics'
 import { earlySupport, isAvailable, unavailableReason } from './guestLife'
@@ -207,6 +207,8 @@ export function inviteGuest(state: GameState, input: InvitationInput, rng: Rng):
       const counterThemes = g.interests.slice(0, 2)
       result = { outcome: 'counter', score, factors, counterThemes, message: `${g.name} would rather talk about ${counterThemes.map(themeName).join(' and ')}.` }
     }
+    state.pendingCounters = (state.pendingCounters ?? []).filter((c) => c.guestId !== g.id)
+    state.pendingCounters.push({ guestId: g.id, week: state.week, fee: result.counterFee ?? input.fee, themes: result.counterThemes ? [...result.counterThemes] : null, weeksOut: input.weeksOut })
   } else if (score >= -10) {
     result = { outcome: 'needsInfo', score, factors, message: `${g.name}’s team asked for more information about your audience. Try again in a few weeks with more listeners or a warmer introduction.` }
   } else {
@@ -223,14 +225,19 @@ export function inviteGuest(state: GameState, input: InvitationInput, rng: Rng):
   return result
 }
 
-export function acceptCounter(state: GameState, input: InvitationInput, result: BookingResult): string | null {
+export function acceptCounter(state: GameState, input: InvitationInput, _result?: BookingResult): string | null {
   const g = guestById(state, input.guestId)
-  if (!g || result.outcome !== 'counter') return 'Nothing to accept.'
-  const fee = result.counterFee ?? input.fee
+  // the terms come from the engine's own record of the offer, never from the caller, and each offer works once
+  const pending = (state.pendingCounters ?? []).find((c) => c.guestId === input.guestId && c.week === state.week)
+  if (!g || !pending) return 'That offer is no longer on the table. Invite them again.'
+  if (g.id === 'legend') return 'The Legend is only booked through the road to the Legend.'
+  if (state.bookings.some((b) => b.guestId === g.id && b.status === 'scheduled')) return `${g.name} is already booked.`
+  const fee = pending.fee
   if (fee > 0 && availableCash(state) < fee) return 'Not enough uncommitted cash to promise that fee.'
-  const themes = result.counterThemes ?? input.themes
+  const themes = pending.themes ?? input.themes
   const week = state.week + 2
-  state.bookings.push({ id: newId(state, 'b'), guestId: g.id, week, feePaid: fee, agreedThemes: themes, conditions: result.counterThemes ? ['Guest chose topics'] : [], status: 'scheduled', isLegend: false, terms: proposeTerms(state, g, themes, week, input.sweeteners) })
+  state.pendingCounters = state.pendingCounters.filter((c) => c !== pending)
+  state.bookings.push({ id: newId(state, 'b'), guestId: g.id, week, feePaid: fee, agreedThemes: themes, conditions: pending.themes ? ['Guest chose topics'] : [], status: 'scheduled', isLegend: false, terms: proposeTerms(state, g, themes, week, input.sweeteners) })
   remember(state, g.id, 'Reached terms after negotiation.', 2)
   log(state, 'good', `Deal reached: ${g.name} will record ${weekLabel(state, week)}.`)
   return null
@@ -264,12 +271,22 @@ export function weeklyBookings(state: GameState, rng: Rng): void {
         log(state, 'info', `${g.name} rescheduled to ${weekLabel(state, b.week)}.`)
       } else {
         b.status = 'cancelled'
-        const why = risk > 40 ? 'citing the controversy around your show' : g.controversy > 55 ? 'saying their team wants them to lie low' : rng.pick(['citing a scheduling clash', 'because of illness', 'after a family emergency', 'after their agent double-booked them'])
+        const why = cancelReason(g, risk, rng)
         log(state, 'bad', `${g.name} cancelled their appearance, ${why}.`)
         if (b.week <= state.week + 2) offerStandIns(state, b.week, g, rng)
       }
     }
   }
+}
+
+/** Fictional guests can cancel for personal reasons; real people only ever get neutral, non-personal ones. */
+const FICTIONAL_REASONS = ['citing a scheduling clash', 'because of illness', 'after a family emergency', 'after their agent double-booked them']
+const NEUTRAL_REASONS = ['citing a scheduling clash', 'citing a change in their schedule', 'after their team double-booked them', 'citing other commitments']
+export function cancelReason(g: Pick<Guest, 'id' | 'isReal' | 'controversy'> & { realKey?: string }, risk: number, rng: Rng): string {
+  const protectedGuest = isProtected(g) || !!g.realKey
+  if (risk > 40) return 'citing the controversy around your show'
+  if (!protectedGuest && g.controversy > 55) return 'saying their team wants them to lie low'
+  return rng.pick(protectedGuest ? NEUTRAL_REASONS : FICTIONAL_REASONS)
 }
 
 export function upcomingBookings(state: GameState): Booking[] {

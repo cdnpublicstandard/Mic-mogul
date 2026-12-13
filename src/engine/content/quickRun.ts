@@ -27,13 +27,12 @@ export const MOVE_QUESTIONS: Record<QRMove, string[]> = {
   digging: ['Walk me through {t}, step by step. How does it actually work?', 'What’s a number about {t} that would surprise people?', 'What does a normal Tuesday look like for you?', 'What’s the one skill in {t} that took you longest to learn?'],
 }
 
-/** Read-the-room hints before a question: honest most of the time. */
-export const MOVE_READ: Record<QRMove, string> = {
-  warm: 'They’re relaxed. Something personal would land.',
-  tough: 'They look up for a fight. Push them a little.',
-  play: 'They’re in a silly mood. Keep it light.',
-  ideas: 'They’re in a thoughtful place. Zoom out.',
-  digging: 'They love the nuts and bolts. Ask for specifics.',
+/** The situational moves (they appear as a fourth card when the moment is right). */
+export const SPECIAL_INFO: Record<'follow' | 'recover' | 'story' | 'callback', { icon: string; label: string; hint: string }> = {
+  follow: { icon: '🔁', label: 'Follow up', hint: 'Ride the last answer' },
+  recover: { icon: '🩹', label: 'Steady it', hint: 'Safe, rebuilds trust' },
+  story: { icon: '🔓', label: 'Ask about it', hint: 'They hinted at a story' },
+  callback: { icon: '📼', label: 'Bring up your best episode', hint: 'Your track record' },
 }
 
 export interface HostStyle {
@@ -42,16 +41,16 @@ export interface HostStyle {
   name: string
   blurb: string
   bonus: Partial<Record<QRMove, number>>
-  /** How often your read-the-room hint is right (0..1). */
+  /** How often what you notice points at the move that will land best (0..1). */
   readAccuracy: number
   clipBonus: number
 }
 
 export const HOST_STYLES: HostStyle[] = [
-  { id: 'comic', icon: '😂', name: 'The Comic', blurb: 'Jokes land better and clips go viral more often.', bonus: { play: 0.22 }, readAccuracy: 0.78, clipBonus: 0.08 },
-  { id: 'heart', icon: '❤️', name: 'The Heart', blurb: 'Personal questions land better and you read the room best.', bonus: { warm: 0.22 }, readAccuracy: 0.92, clipBonus: 0 },
-  { id: 'nerd', icon: '🧠', name: 'The Nerd', blurb: 'Big-picture and detail questions land better.', bonus: { ideas: 0.17, digging: 0.17 }, readAccuracy: 0.8, clipBonus: 0 },
-  { id: 'firebrand', icon: '🔥', name: 'The Firebrand', blurb: 'Pushing back lands better, and drama pays off more.', bonus: { tough: 0.22 }, readAccuracy: 0.78, clipBonus: 0.04 },
+  { id: 'comic', icon: '😂', name: 'The Comic', blurb: 'Jokes land better and clips go viral more often.', bonus: { play: 0.22 }, readAccuracy: 0.64, clipBonus: 0.08 },
+  { id: 'heart', icon: '❤️', name: 'The Heart', blurb: 'Personal questions land better, you read the room best, and guests open up.', bonus: { warm: 0.22 }, readAccuracy: 0.8, clipBonus: 0 },
+  { id: 'nerd', icon: '🧠', name: 'The Nerd', blurb: 'Big-picture and detail questions land better.', bonus: { ideas: 0.17, digging: 0.17 }, readAccuracy: 0.68, clipBonus: 0 },
+  { id: 'firebrand', icon: '🔥', name: 'The Firebrand', blurb: 'Pushing back lands better, and drama pays off more.', bonus: { tough: 0.22 }, readAccuracy: 0.64, clipBonus: 0.04 },
 ]
 export const HOST_BY_ID = new Map(HOST_STYLES.map((h) => [h.id, h]))
 
@@ -110,6 +109,11 @@ export const NEWS_FLASHES: { text: string; effect: number }[] = [
   { text: '🔥 Your guest posts the episode to their followers.', effect: 0.1 },
   { text: '🧃 A fictional energy drink wants to sponsor you. The ads are terrible.', effect: -0.02 },
   { text: '🚌 Commuters discover you. Download numbers spike on Monday.', effect: 0.07 },
+  { text: '🎧 A rival show’s host admits on air that they listen to you.', effect: 0.05 },
+  { text: '🌧️ Rainy week. Everyone stays in and binges podcasts.', effect: 0.06 },
+  { text: '🏟️ A big sports final eats the whole weekend. Quiet downloads.', effect: -0.04 },
+  { text: '💬 A listener writes in: your show got them through a hard week.', effect: 0.03 },
+  { text: '🎙️ Your guest’s fans make a meme of your intro music.', effect: 0.05 },
 ]
 
 /** Result grade by landing week (12-week season). */

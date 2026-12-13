@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.3.0 — 2026-12-13 (make Quick Run worth coming back to; hardening)
+No new systems: this release makes the existing 10-minute Quick Run more entertaining and memorable, and fixes the save and safety findings of the independent v2.2.0 audit.
+
+**Interviews with a shape.** Fictional guests now have one of ten personalities (Storyteller, Deadpan, Hype machine, First-timer nerves, Professor, Scrapper, Dreamer, Gossip, Mentor, Grinder) that colours their opening line and answers and tilts what they love and hate, plus one of sixteen held-back stories. Every episode has one topic. Good answers build trust (💛); a good answer can be 🔁 followed up, a flop can be 🩹 steadied, and a guest who trusts you lets something slip, so you can 🔓 ask about it for a big moment. Real people get no personality or invented story: only a neutral "passion" thread about a topic from their public work.
+
+**Hints are observations, not answers.** "Read the room" is now "👀 You notice…": body language that usually points at the move that will land, sometimes at the runner-up, and sometimes a warning about what they dislike. Follow-ups and stories are never hinted. Host styles differ in how clear the cues are.
+
+**Small guests are worth booking.** Guests are 🌱 Rising, 📈 Mid-size or ⭐ Star. Casual listeners drift away each week (5%), loyal fans stay and bring friends; rising guests build the most loyal fans. A hit with a smaller guest often gets you 🤝 introduced to a bigger name next week, who needs no listener minimum. Favourites 🔁 come back. A flop with a star costs more.
+
+**A final that looks at your season.** The Legend's interview can open with your best episode (📼), and you start with a head start for a viral clip, a loyal audience and past guests who vouch for you. The bar is 11 points.
+
+**The studio.** A studio scene sits above the action: the room grows through seven levels with your audience (spare bedroom to flagship studio, with an upgrade moment), the ON AIR light glows when you're recording, fictional guests have expressive faces that react to each answer (happy, laughing, thinking, annoyed, shocked, nervous), a reaction pops up, live-chat comments float by, clips flash and stories get confetti. New synthesised sounds (laugh, gasp, studio upgrade). 🔊 mute and ✨ reduce-motion switches are on every Quick Run screen; reduced motion also follows the system setting.
+
+**Fair daily challenge and real challenge links.** One daily challenge worldwide, changing at 00:00 UTC, with the same guests and the same host style for everyone (the fictional-cast daily is its own challenge). Sharing now includes a link (`#qr=…`) that replays the exact season, daily or random; opening it shows "You've been challenged!". Numbers in shared text are signed properly (no more "+-"). Closing the share sheet no longer dumps the text on screen. Playing the daily on consecutive days shows a streak (missing a day has no penalty).
+
+**Home page.** A one-line pitch ("You're an unknown podcast host. Can you land the biggest interview in the world?"), one clear Quick Run button, Career mode in a single card, and saves and imports folded away.
+
+**Hardening (audit A02–A05, A07, A13).** Real people can no longer cancel "because of illness" or "after a family emergency": they only get neutral reasons, and a real ultimate-interview guest is marked as a real person. The engine reports a failure (and changes nothing) when you try to advance the week with an unfinished recording. Counter-offers are kept by the game and can be accepted once, that week, on their own terms (replayed or forged offers are refused; the Legend never comes through this route). Saves are validated much more strictly before and after migration. Storage-full and blocked-storage errors now say so, keep the previous save, and checkpoint after more decisions (bookings, purchases, sponsors) and when you quit. A damaged Quick Run save is refused with a message instead of crashing, and a warning shows if the browser isn't keeping Quick Run progress.
+
+Save version 21 (stored counter-offers). Quick Run's own save format v2 (v1 runs upgrade, even mid-interview).
+
 ## 2.2.0 — 2026-12-13 (Quick Run: the 10-minute front door)
 - **Quick Run** is now the first thing on the main menu. Twelve weeks, about 5–10 minutes: each week book one of three guests (a safe small name, a mid-size one, a big name that may need more listeners), then ask three questions by picking one of three moves (❤️ personal, 🔥 push back, 😂 have fun, 🌌 big picture, 🔍 details). A 👀 read-the-room hint before each question is right most of the time. Guests answer in their own words; fictional guests can drop a 💣 bombshell (fact-check it, or let it ride for a viral hit or a backlash). Real people never get bombshells and deflect contested pushes in character.
 - Reach 500K listeners and the Legend's producer calls: five questions, 9 points to land him. Miss, and you can try again two weeks later.

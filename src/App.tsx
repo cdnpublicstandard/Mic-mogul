@@ -6,12 +6,21 @@ import { cx } from './ui/components/kit'
 import { useAccount } from './store/account'
 import { SignInScreen } from './ui/screens/Account'
 import { QuickRunScreen } from './ui/screens/QuickRun'
+import { challengeFromLocation, useQuickRun } from './store/quickRun'
 
 export default function App() {
   const { game, menu, toasts, dismiss, theme } = useGame()
   useEffect(() => { document.documentElement.classList.toggle('light', theme === 'light') }, [theme])
   const account = useAccount((a) => a.status)
   useEffect(() => { void useAccount.getState().init() }, [])
+  // a shared challenge link (#qr=...) opens Quick Run with that challenge ready to play
+  useEffect(() => {
+    const c = challengeFromLocation()
+    if (!c) return
+    useQuickRun.getState().setInvite(c)
+    if (!useQuickRun.getState().run) useGame.getState().setMenu('quick')
+    try { history.replaceState(null, '', location.pathname + location.search) } catch { /* not critical */ }
+  }, [])
   const needSignIn = account === 'loading' || account === 'signedOut'
   return (
     <>
